@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
-import '../models/tab_ui_state.dart';
+import '../../data/models/tab_ui_state.dart';
+import 'project_screen.dart';
+import 'office_screen.dart';
+import 'company_screen.dart';
+import 'setting_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -14,14 +18,24 @@ class _HomeScreenState extends State<HomeScreen> {
   // 탭 목록을 관리하는 리스트
   final List<TabUiState> _tabs = [
     const TabUiState(
-      title: '홈',
-      icon: Icons.home,
-      screen: Center(child: Text('홈 화면')),
-    ),
-    const TabUiState(
       title: '프로젝트',
       icon: Icons.work,
-      screen: Center(child: Text('프로젝트 화면')),
+      screen: ProjectScreen(),
+    ),
+    const TabUiState(
+      title: '홈',
+      icon: Icons.home,
+      screen: OfficeScreen(),
+    ),
+    const TabUiState(
+      title: '회사',
+      icon: Icons.business,
+      screen: CompanyScreen(),
+    ),
+    const TabUiState(
+      title: '설정',
+      icon: Icons.settings,
+      screen: SettingScreen(),
     ),
   ];
 
