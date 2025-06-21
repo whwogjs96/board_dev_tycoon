@@ -12,4 +12,18 @@ class ResourceUiState {
     required this.value,
     required this.profitChange,
   });
+
+  ResourceUiState copyWith({
+    String? key,
+    IconData? icon,
+    int? value,
+    int? profitChange,
+  }) {
+    return ResourceUiState(
+      key: key ?? this.key,
+      icon: icon ?? this.icon,
+      value: value ?? this.value,
+      profitChange: profitChange ?? this.profitChange,
+    );
+  }
 } 

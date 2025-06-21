@@ -10,14 +10,14 @@ class OfficeViewModelImpl extends OfficeViewModel {
     _dollarUiState = ResourceUiState(
       key: 'dollar',
       icon: Icons.monetization_on,
-      value: 12000,
-      profitChange: 42,
+      value: 0,
+      profitChange: 0,
     );
     _codeUiState = ResourceUiState(
       key: 'code',
       icon: Icons.keyboard,
-      value: 12000,
-      profitChange: 1200,
+      value: 0,
+      profitChange: 0,
     );
   }
 
@@ -26,6 +26,12 @@ class OfficeViewModelImpl extends OfficeViewModel {
 
   @override
   ResourceUiState get codeUiState => _codeUiState;
+
+  @override
+  void incrementCode() {
+    _codeUiState = _codeUiState.copyWith(value: _codeUiState.value + 1);
+    notifyListeners();
+  }
 
   @override
   void testUpdate() {

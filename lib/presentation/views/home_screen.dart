@@ -23,7 +23,7 @@ class _HomeScreenState extends State<HomeScreen> {
       screen: ProjectScreen(),
     ),
     const TabUiState(
-      title: '홈',
+      title: '오피스',
       icon: Icons.home,
       screen: OfficeScreen(),
     ),
