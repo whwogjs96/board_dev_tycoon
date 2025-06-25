@@ -1,32 +1,45 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../../core/constants/app_colors.dart';
+import '../../viewmodels/project/project_viewmodel.dart';
+import '../../viewmodels/project/project_viewmodel_impl.dart';
+import '../../widgets/project_item_widget.dart';
 
 class ProjectScreen extends StatelessWidget {
   const ProjectScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: const Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.work,
-              size: 100,
-              color: Colors.green,
-            ),
-            SizedBox(height: 20),
-            Text(
-              '프로젝트 화면',
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-                color: Colors.black87,
+    return ChangeNotifierProvider<ProjectViewModel>(
+      create: (_) => ProjectViewModelImpl()..loadProjects(),
+      child: Consumer<ProjectViewModel>(
+        builder: (context, projectViewModel, child) {
+          return Scaffold(
+            backgroundColor: AppColors.background,
+            appBar: AppBar(
+              title: const Text(
+                '진행가능한 프로젝트',
+                style: TextStyle(
+                  color: AppColors.textPrimary,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
+              backgroundColor: AppColors.background,
+              elevation: 0,
+              iconTheme: const IconThemeData(color: AppColors.textPrimary),
             ),
-          ],
-        ),
+            body: ListView.builder(
+              padding: const EdgeInsets.symmetric(vertical: 8.0),
+              itemCount: projectViewModel.projects.length,
+              itemBuilder: (context, index) {
+                return ProjectItemWidget(
+                  project: projectViewModel.projects[index],
+                );
+              },
+            ),
+          );
+        },
       ),
     );
   }
