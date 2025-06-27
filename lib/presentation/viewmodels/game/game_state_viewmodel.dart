@@ -1,0 +1,22 @@
+import 'package:flutter/material.dart';
+
+abstract class GameStateViewModel extends ChangeNotifier {
+
+  // Formatted getters
+  String get formattedMoney;
+  String get formattedCode;
+  String get formattedMoneyChange;
+  String get formattedCodeChange;
+
+  // Update methods
+  void updateMoney(int newMoney);
+  void updateCode(int newCode);
+  void updateMoneyChange(int newChange);
+  void updateCodeChange(int newChange);
+
+  // Add/Subtract methods
+  void addMoney(int amount);
+  void subtractMoney(int amount);
+  void addCode(int amount);
+  void subtractCode(int amount);
+} 

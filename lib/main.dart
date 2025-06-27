@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'presentation/views/splash_screen.dart';
-import 'presentation/viewmodels/office/office_viewmodel.dart';
-import 'presentation/viewmodels/office/office_viewmodel_impl.dart';
+import 'presentation/viewmodels/game/game_state_viewmodel.dart';
+import 'presentation/viewmodels/game/game_state_viewmodel_impl.dart';
 
 void main() {
   runApp(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider<OfficeViewModel>(
-          create: (_) => OfficeViewModelImpl(),
+        ChangeNotifierProvider<GameStateViewModel>(
+          create: (_) => GameStateViewModelImpl(),
         ),
         // 다른 ViewModel이 추가되면 여기에 등록
       ],

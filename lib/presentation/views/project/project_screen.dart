@@ -5,6 +5,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../viewmodels/project/project_viewmodel.dart';
 import '../../viewmodels/project/project_viewmodel_impl.dart';
 import '../../widgets/project_item_widget.dart';
+import '../../widgets/resource_display_section.dart';
 
 class ProjectScreen extends StatelessWidget {
   const ProjectScreen({super.key});
@@ -29,14 +30,21 @@ class ProjectScreen extends StatelessWidget {
               elevation: 0,
               iconTheme: const IconThemeData(color: AppColors.textPrimary),
             ),
-            body: ListView.builder(
-              padding: const EdgeInsets.symmetric(vertical: 8.0),
-              itemCount: projectViewModel.projects.length,
-              itemBuilder: (context, index) {
-                return ProjectItemWidget(
-                  project: projectViewModel.projects[index],
-                );
-              },
+            body: Column(
+              children: [
+                const ResourceDisplaySection(),
+                Expanded(
+                  child: ListView.builder(
+                    padding: const EdgeInsets.symmetric(vertical: 8.0),
+                    itemCount: projectViewModel.projects.length,
+                    itemBuilder: (context, index) {
+                      return ProjectItemWidget(
+                        project: projectViewModel.projects[index],
+                      );
+                    },
+                  ),
+                ),
+              ],
             ),
           );
         },
