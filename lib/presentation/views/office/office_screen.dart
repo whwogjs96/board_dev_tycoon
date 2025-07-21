@@ -6,6 +6,7 @@ import '../../viewmodels/office/office_viewmodel.dart';
 import '../../viewmodels/office/office_viewmodel_impl.dart';
 import '../../widgets/resource_display_section.dart';
 import '../../../core/constants/app_colors.dart';
+import 'office_marquee_widget.dart';
 
 class OfficeScreen extends StatefulWidget {
   const OfficeScreen({super.key});
@@ -14,8 +15,7 @@ class OfficeScreen extends StatefulWidget {
   State<OfficeScreen> createState() => _OfficeScreenState();
 }
 
-class _OfficeScreenState extends State<OfficeScreen>
-    with SingleTickerProviderStateMixin {
+class _OfficeScreenState extends State<OfficeScreen> with SingleTickerProviderStateMixin {
   late AnimationController _animationController;
   late Animation<double> _scaleAnimation;
   Timer? _scrollTimer;
@@ -32,27 +32,29 @@ class _OfficeScreenState extends State<OfficeScreen>
       duration: const Duration(milliseconds: 100),
     );
     _scaleAnimation = Tween<double>(begin: 1.0, end: 0.9).animate(
-      CurvedAnimation(parent: _animationController, curve: Curves.easeIn),
+      CurvedAnimation(
+        parent: _animationController,
+        curve: Curves.easeIn,
+      ),
     );
   }
 
   void _startScrolling(OfficeViewModel officeViewModel) {
     if (_isScrollingStarted) return; // 이미 시작되었으면 중복 실행 방지
-
+    
     _isScrollingStarted = true;
     _scrollTimer?.cancel();
     _scrollTimer = Timer.periodic(const Duration(milliseconds: 50), (timer) {
       if (mounted) {
         setState(() {
           _scrollOffset -= textFlowWidth; // 왼쪽으로 이동
-
+          
           // 텍스트가 완전히 사라진 후에 위치 초기화
-          final restartPosition = officeViewModel
-              .calculateScrollRestartPosition();
+          final restartPosition = officeViewModel.calculateScrollRestartPosition();
           if (_scrollOffset < restartPosition) {
             _scrollOffset = officeViewModel.getMarqueeWidth();
             officeViewModel.updateScrollCount(officeViewModel.scrollCount + 1);
-
+            
             // 2번 완료되면 다음 메시지로 변경
             if (officeViewModel.scrollCount >= 2) {
               officeViewModel.changeToRandomMessage();
@@ -86,13 +88,10 @@ class _OfficeScreenState extends State<OfficeScreen>
       builder: (context, child) {
         // Provider가 생성된 후 스크롤 시작
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          final officeViewModel = Provider.of<OfficeViewModel>(
-            context,
-            listen: false,
-          );
+          final officeViewModel = Provider.of<OfficeViewModel>(context, listen: false);
           _startScrolling(officeViewModel);
         });
-
+        
         return Scaffold(
           backgroundColor: Colors.white,
           appBar: PreferredSize(
@@ -117,76 +116,11 @@ class _OfficeScreenState extends State<OfficeScreen>
                 // 전광판 텍스트
                 Consumer<OfficeViewModel>(
                   builder: (context, officeViewModel, child) {
-                    return IntrinsicHeight(
-                      child: Container(
-                        key: officeViewModel.marqueeKey,
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 12,
-                          horizontal: 16,
-                        ),
-                        margin: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.black87,
-                          borderRadius: BorderRadius.circular(8),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withOpacity(0.1),
-                              blurRadius: 4,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          children: [
-                            // 전광판 아이콘 (고정 위치)
-                            Container(
-                              width: 8,
-                              height: 8,
-                              decoration: const BoxDecoration(
-                                color: Colors.red,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            // 메시지 텍스트 (스크롤 애니메이션) - 고정된 공간에서만 스크롤
-                            Expanded(
-                              child: ClipRect(
-                                child: Transform.translate(
-                                  offset: Offset(_scrollOffset, 0),
-                                  child: Text(
-                                    key: _textKey,
-                                    officeViewModel.messages[officeViewModel
-                                        .currentMessageIndex],
-                                    style: const TextStyle(
-                                      color: Colors.green,
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w500,
-                                      fontFamily: 'monospace',
-                                    ),
-                                    softWrap: false,
-                                    overflow: TextOverflow.visible,
-                                    maxLines: 1,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            // 전광판 아이콘 (고정 위치)
-                            Container(
-                              width: 8,
-                              height: 8,
-                              decoration: const BoxDecoration(
-                                color: Colors.red,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                    return OfficeMarqueeWidget(
+                      officeViewModel: officeViewModel,
+                      scrollOffset: _scrollOffset,
+                      textKey: _textKey,
+                      textFlowWidth: textFlowWidth,
                     );
                   },
                 ),
