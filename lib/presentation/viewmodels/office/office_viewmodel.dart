@@ -10,7 +10,15 @@ abstract class OfficeViewModel extends ChangeNotifier {
   
   // 전광판 크기 측정용 키
   GlobalKey get marqueeKey;
-  
+
+  // 스크롤 애니메이션 상태
+  double get scrollOffset;
+  double get textFlowWidth;
+
+  // 애니메이션 타이머 제어
+  void startScrolling();
+  void stopScrolling();
+
   // 메시지 변경
   void changeToRandomMessage();
   

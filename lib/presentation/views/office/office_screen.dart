@@ -18,9 +18,6 @@ class OfficeScreen extends StatefulWidget {
 class _OfficeScreenState extends State<OfficeScreen> with SingleTickerProviderStateMixin {
   late AnimationController _animationController;
   late Animation<double> _scaleAnimation;
-  Timer? _scrollTimer;
-  double _scrollOffset = 0.0; // UI 애니메이션용 값
-  double textFlowWidth = 2.0;
   final GlobalKey _textKey = GlobalKey(); // 텍스트 크기 측정용
   bool _isScrollingStarted = false; // 스크롤 시작 여부 체크
 
@@ -39,37 +36,10 @@ class _OfficeScreenState extends State<OfficeScreen> with SingleTickerProviderSt
     );
   }
 
-  void _startScrolling(OfficeViewModel officeViewModel) {
-    if (_isScrollingStarted) return; // 이미 시작되었으면 중복 실행 방지
-    
-    _isScrollingStarted = true;
-    _scrollTimer?.cancel();
-    _scrollTimer = Timer.periodic(const Duration(milliseconds: 50), (timer) {
-      if (mounted) {
-        setState(() {
-          _scrollOffset -= textFlowWidth; // 왼쪽으로 이동
-          
-          // 텍스트가 완전히 사라진 후에 위치 초기화
-          final restartPosition = officeViewModel.calculateScrollRestartPosition();
-          if (_scrollOffset < restartPosition) {
-            _scrollOffset = officeViewModel.getMarqueeWidth();
-            officeViewModel.updateScrollCount(officeViewModel.scrollCount + 1);
-            
-            // 2번 완료되면 다음 메시지로 변경
-            if (officeViewModel.scrollCount >= 2) {
-              officeViewModel.changeToRandomMessage();
-              officeViewModel.resetScrollCount();
-            }
-          }
-        });
-      }
-    });
-  }
-
   @override
   void dispose() {
     _animationController.dispose();
-    _scrollTimer?.cancel();
+    // ViewModel의 stopScrolling은 자동 dispose에서 호출됨
     super.dispose();
   }
 
@@ -86,12 +56,13 @@ class _OfficeScreenState extends State<OfficeScreen> with SingleTickerProviderSt
     return ChangeNotifierProvider<OfficeViewModel>(
       create: (_) => OfficeViewModelImpl(),
       builder: (context, child) {
-        // Provider가 생성된 후 스크롤 시작
         WidgetsBinding.instance.addPostFrameCallback((_) {
           final officeViewModel = Provider.of<OfficeViewModel>(context, listen: false);
-          _startScrolling(officeViewModel);
+          if (!_isScrollingStarted) {
+            officeViewModel.startScrolling();
+            _isScrollingStarted = true;
+          }
         });
-        
         return Scaffold(
           backgroundColor: Colors.white,
           appBar: PreferredSize(
@@ -113,14 +84,13 @@ class _OfficeScreenState extends State<OfficeScreen> with SingleTickerProviderSt
             child: Column(
               children: [
                 const ResourceDisplaySection(),
-                // 전광판 텍스트
                 Consumer<OfficeViewModel>(
                   builder: (context, officeViewModel, child) {
                     return OfficeMarqueeWidget(
                       officeViewModel: officeViewModel,
-                      scrollOffset: _scrollOffset,
+                      scrollOffset: officeViewModel.scrollOffset,
                       textKey: _textKey,
-                      textFlowWidth: textFlowWidth,
+                      textFlowWidth: officeViewModel.textFlowWidth,
                     );
                   },
                 ),

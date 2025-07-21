@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'office_viewmodel.dart';
@@ -7,7 +8,11 @@ class OfficeViewModelImpl extends OfficeViewModel {
   late int _currentMessageIndex;
   int _scrollCount = 0;
   final GlobalKey _marqueeKey = GlobalKey();
-  
+  double _scrollOffset = 0.0;
+  double _textFlowWidth = 2.0;
+  Timer? _scrollTimer;
+  bool _isScrollingStarted = false;
+
   // 전광판에 표시될 메시지들
   final List<String> _messages = [
     "개발자들을 갈궈서 부자가 되어보세요!💰",
@@ -38,6 +43,38 @@ class OfficeViewModelImpl extends OfficeViewModel {
 
   @override
   GlobalKey get marqueeKey => _marqueeKey;
+
+  @override
+  double get scrollOffset => _scrollOffset;
+
+  @override
+  double get textFlowWidth => _textFlowWidth;
+
+  @override
+  void startScrolling() {
+    if (_isScrollingStarted) return;
+    _isScrollingStarted = true;
+    _scrollTimer?.cancel();
+    _scrollTimer = Timer.periodic(const Duration(milliseconds: 50), (timer) {
+      _scrollOffset -= _textFlowWidth;
+      notifyListeners();
+      final restartPosition = calculateScrollRestartPosition();
+      if (_scrollOffset < restartPosition) {
+        _scrollOffset = getMarqueeWidth();
+        updateScrollCount(_scrollCount + 1);
+        if (_scrollCount >= 2) {
+          changeToRandomMessage();
+          resetScrollCount();
+        }
+      }
+    });
+  }
+
+  @override
+  void stopScrolling() {
+    _isScrollingStarted = false;
+    _scrollTimer?.cancel();
+  }
 
   @override
   void changeToRandomMessage() {
@@ -88,5 +125,11 @@ class OfficeViewModelImpl extends OfficeViewModel {
     }
     // 측정 실패 시 기본값 반환
     return 350.0;
+  }
+
+  @override
+  void dispose() {
+    stopScrolling();
+    super.dispose();
   }
 } 
