@@ -1,3 +1,5 @@
+import 'package:dev_tycoon/domain/entities/developer.dart';
+
 enum ProjectType {
   continuous,   // 지속 프로젝트
   contract,     // 외주 프로젝트
@@ -10,6 +12,7 @@ class Project {
   final double currentCode;
   final double reward;
   final bool isCompleted;
+  final DeveloperType developerType;
   
   const Project({
     required this.name,
@@ -17,6 +20,7 @@ class Project {
     required this.requiredCode,
     required this.currentCode,
     required this.reward,
+    required this.developerType,
     this.isCompleted = false,
   });
   
@@ -27,6 +31,7 @@ class Project {
     double? currentCode,
     double? reward,
     bool? isCompleted,
+    developerType
   }) {
     return Project(
       name: name ?? this.name,
@@ -35,6 +40,7 @@ class Project {
       currentCode: currentCode ?? this.currentCode,
       reward: reward ?? this.reward,
       isCompleted: isCompleted ?? this.isCompleted,
+      developerType: developerType ?? this.developerType,
     );
   }
   
