@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../core/utils/number_display_utils.dart';
 import 'game_state_viewmodel.dart';
@@ -7,6 +8,11 @@ class GameStateViewModelImpl extends GameStateViewModel {
   int _code = 0;
   int _moneyChange = 0;
   int _codeChange = 0;
+  Timer? _ticker;
+
+  GameStateViewModelImpl() {
+    _startTicker();
+  }
 
   // Formatted getters
   @override
@@ -16,10 +22,12 @@ class GameStateViewModelImpl extends GameStateViewModel {
   String get formattedCode => NumberDisplayUtils.formatNumber(_code);
 
   @override
-  String get formattedMoneyChange => NumberDisplayUtils.formatChange(_moneyChange);
+  String get formattedMoneyChange =>
+      NumberDisplayUtils.formatChange(_moneyChange);
 
   @override
-  String get formattedCodeChange => NumberDisplayUtils.formatChange(_codeChange);
+  String get formattedCodeChange =>
+      NumberDisplayUtils.formatChange(_codeChange);
 
   // Update methods
   @override
@@ -70,4 +78,46 @@ class GameStateViewModelImpl extends GameStateViewModel {
     _code -= amount;
     notifyListeners();
   }
-} 
+
+  @override
+  void addMoneyChange(int amount) {
+    _moneyChange += amount;
+    notifyListeners();
+  }
+
+  @override
+  void subtractMoneyChange(int amount) {
+    _moneyChange -= amount;
+    notifyListeners();
+  }
+
+  @override
+  void addCodeChange(int amount) {
+    _codeChange += amount;
+    notifyListeners();
+  }
+
+  @override
+  void subtractCodeChange(int amount) {
+    _codeChange -= amount;
+    notifyListeners();
+  }
+
+  void _startTicker() {
+    _ticker?.cancel();
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (_moneyChange == 0 && _codeChange == 0) {
+        return;
+      }
+      _money += _moneyChange;
+      _code += _codeChange;
+      notifyListeners();
+    });
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    super.dispose();
+  }
+}

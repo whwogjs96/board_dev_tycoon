@@ -25,17 +25,19 @@ class EmployeeRepositoryImpl implements EmployeeRepository {
     int base;
     switch (type) {
       case DeveloperType.android:
+        base = 4;
+        break;
       case DeveloperType.ios:
-        base = 400;
+        base = 4;
         break;
       case DeveloperType.web:
-        base = 350;
+        base = 3;
         break;
       case DeveloperType.backend:
-        base = 500;
+        base = 4;
         break;
       case DeveloperType.dba:
-        base = 450;
+        base = 6;
         break;
     }
     switch (level) {
@@ -53,17 +55,19 @@ class EmployeeRepositoryImpl implements EmployeeRepository {
     int base;
     switch (type) {
       case DeveloperType.android:
-      case DeveloperType.ios:
-        base = 5;
-        break;
-      case DeveloperType.web:
         base = 4;
         break;
+      case DeveloperType.ios:
+        base = 4;
+        break;
+      case DeveloperType.web:
+        base = 3;
+        break;
       case DeveloperType.backend:
-        base = 7;
+        base = 4;
         break;
       case DeveloperType.dba:
-        base = 3;
+        base = 6;
         break;
     }
     switch (level) {
@@ -83,7 +87,9 @@ class EmployeeRepositoryImpl implements EmployeeRepository {
 
   @override
   void hire(DeveloperType type, DeveloperLevel level) {
-    final idx = _employeeList.indexWhere((e) => e.type == type && e.level == level);
+    final idx = _employeeList.indexWhere(
+      (e) => e.type == type && e.level == level,
+    );
     if (idx != -1) {
       final e = _employeeList[idx];
       _employeeList[idx] = e.copyWith(count: e.count + 1);
@@ -92,7 +98,9 @@ class EmployeeRepositoryImpl implements EmployeeRepository {
 
   @override
   void fire(DeveloperType type, DeveloperLevel level) {
-    final idx = _employeeList.indexWhere((e) => e.type == type && e.level == level);
+    final idx = _employeeList.indexWhere(
+      (e) => e.type == type && e.level == level,
+    );
     if (idx != -1) {
       final e = _employeeList[idx];
       if (e.count > 0) {
@@ -100,4 +108,4 @@ class EmployeeRepositoryImpl implements EmployeeRepository {
       }
     }
   }
-} 
+}

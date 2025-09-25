@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 abstract class GameStateViewModel extends ChangeNotifier {
-
   // Formatted getters
   String get formattedMoney;
   String get formattedCode;
@@ -19,4 +18,10 @@ abstract class GameStateViewModel extends ChangeNotifier {
   void subtractMoney(int amount);
   void addCode(int amount);
   void subtractCode(int amount);
-} 
+
+  // Change modifiers
+  void addMoneyChange(int amount);
+  void subtractMoneyChange(int amount);
+  void addCodeChange(int amount);
+  void subtractCodeChange(int amount);
+}
