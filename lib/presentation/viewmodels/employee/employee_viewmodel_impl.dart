@@ -8,8 +8,22 @@ class EmployeeViewModelImpl extends ChangeNotifier
     implements EmployeeViewModel {
   final EmployeeRepository repository;
   final GameStateViewModel _gameStateViewModel;
+  late final EmployeeChangeListener _changeListener;
+  bool _isDisposed = false;
 
-  EmployeeViewModelImpl(this.repository, this._gameStateViewModel);
+  EmployeeViewModelImpl(this.repository, this._gameStateViewModel) {
+    _changeListener = (totalSalary, totalCode) {
+      Future.microtask(() {
+        if (_isDisposed) {
+          return;
+        }
+        _gameStateViewModel.updateMoneyChange(-totalSalary);
+        _gameStateViewModel.updateCodeChange(totalCode);
+      });
+    };
+    repository.addChangeListener(_changeListener);
+    _gameStateViewModel.addListener(_handleGameStateChange);
+  }
 
   List<EmployeeInfo> _employeeList = [];
 
@@ -24,9 +38,11 @@ class EmployeeViewModelImpl extends ChangeNotifier
   @override
   void hire(DeveloperType type, DeveloperLevel level) {
     final info = _findEmployee(type, level);
-    if (info != null) {
-      _gameStateViewModel.subtractMoneyChange(info.salary);
-      _gameStateViewModel.addCodeChange(info.codePerSec);
+    if (info == null) {
+      return;
+    }
+    if (_gameStateViewModel.money < info.salary) {
+      return;
     }
     repository.hire(type, level);
     load();
@@ -34,12 +50,20 @@ class EmployeeViewModelImpl extends ChangeNotifier
 
   @override
   void fire(DeveloperType type, DeveloperLevel level) {
-    final info = _findEmployee(type, level);
-    if (info != null && info.count > 0) {
-      _gameStateViewModel.addMoneyChange(info.salary);
-      _gameStateViewModel.subtractCodeChange(info.codePerSec);
-    }
     repository.fire(type, level);
+    load();
+  }
+
+  void _handleGameStateChange() {
+    if (_gameStateViewModel.money > 0) {
+      return;
+    }
+    final hasEmployees = _employeeList.any((employee) => employee.count > 0);
+    if (!hasEmployees) {
+      return;
+    }
+
+    repository.fireAll();
     load();
   }
 
@@ -51,5 +75,13 @@ class EmployeeViewModelImpl extends ChangeNotifier
     } catch (_) {
       return null;
     }
+  }
+
+  @override
+  void dispose() {
+    _isDisposed = true;
+    repository.removeChangeListener(_changeListener);
+    _gameStateViewModel.removeListener(_handleGameStateChange);
+    super.dispose();
   }
 }

@@ -13,6 +13,11 @@ class EmployeeRepositoryImpl implements EmployeeRepository {
           codePerSec: _getCodePerSec(type, level),
         ),
   ];
+  final Set<EmployeeChangeListener> _listeners = {};
+
+  EmployeeRepositoryImpl() {
+    _notifyChange();
+  }
 
   // TODO: 직원 수를 로컬(SharedPreferences 등)에서 불러오도록 구현 예정
   static int _getSavedCount(DeveloperType type, DeveloperLevel level) {
@@ -93,6 +98,7 @@ class EmployeeRepositoryImpl implements EmployeeRepository {
     if (idx != -1) {
       final e = _employeeList[idx];
       _employeeList[idx] = e.copyWith(count: e.count + 1);
+      _notifyChange();
     }
   }
 
@@ -105,7 +111,52 @@ class EmployeeRepositoryImpl implements EmployeeRepository {
       final e = _employeeList[idx];
       if (e.count > 0) {
         _employeeList[idx] = e.copyWith(count: e.count - 1);
+        _notifyChange();
       }
     }
+  }
+
+  @override
+  void fireAll() {
+    for (var i = 0; i < _employeeList.length; i++) {
+      final employee = _employeeList[i];
+      if (employee.count > 0) {
+        _employeeList[i] = employee.copyWith(count: 0);
+      }
+    }
+    _notifyChange();
+  }
+
+  @override
+  void addChangeListener(EmployeeChangeListener listener) {
+    _listeners.add(listener);
+    listener(_calculateTotalSalary(), _calculateTotalCode());
+  }
+
+  @override
+  void removeChangeListener(EmployeeChangeListener listener) {
+    _listeners.remove(listener);
+  }
+
+  void _notifyChange() {
+    final totalSalary = _calculateTotalSalary();
+    final totalCode = _calculateTotalCode();
+    for (final listener in _listeners) {
+      listener(totalSalary, totalCode);
+    }
+  }
+
+  int _calculateTotalSalary() {
+    return _employeeList.fold<int>(
+      0,
+      (sum, employee) => sum + (employee.salary * employee.count),
+    );
+  }
+
+  int _calculateTotalCode() {
+    return _employeeList.fold<int>(
+      0,
+      (sum, employee) => sum + (employee.codePerSec * employee.count),
+    );
   }
 }

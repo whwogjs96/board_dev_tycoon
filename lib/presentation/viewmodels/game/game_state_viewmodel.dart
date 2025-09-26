@@ -7,6 +7,12 @@ abstract class GameStateViewModel extends ChangeNotifier {
   String get formattedMoneyChange;
   String get formattedCodeChange;
 
+  // Raw values
+  int get money;
+  int get code;
+  int get moneyChange;
+  int get codeChange;
+
   // Update methods
   void updateMoney(int newMoney);
   void updateCode(int newCode);

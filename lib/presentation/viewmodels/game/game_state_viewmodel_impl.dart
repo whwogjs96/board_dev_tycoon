@@ -29,6 +29,18 @@ class GameStateViewModelImpl extends GameStateViewModel {
   String get formattedCodeChange =>
       NumberDisplayUtils.formatChange(_codeChange);
 
+  @override
+  int get money => _money;
+
+  @override
+  int get code => _code;
+
+  @override
+  int get moneyChange => _moneyChange;
+
+  @override
+  int get codeChange => _codeChange;
+
   // Update methods
   @override
   void updateMoney(int newMoney) {
@@ -110,6 +122,9 @@ class GameStateViewModelImpl extends GameStateViewModel {
         return;
       }
       _money += _moneyChange;
+      if (_money <= 0) {
+        _money = 0;
+      }
       _code += _codeChange;
       notifyListeners();
     });
