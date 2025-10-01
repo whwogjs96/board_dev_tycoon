@@ -1,5 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'core/time/system_time_provider.dart';
+import 'data/datasources/local/game_state_local_data_source.dart';
+import 'data/repositories/game_persistence_repository_impl.dart';
+import 'domain/usecases/apply_offline_earnings_usecase.dart';
+import 'domain/usecases/save_settlement_usecase.dart';
 import 'presentation/views/splash_screen.dart';
 import 'presentation/viewmodels/game/game_state_viewmodel.dart';
 import 'presentation/viewmodels/game/game_state_viewmodel_impl.dart';
@@ -9,7 +14,23 @@ void main() {
     MultiProvider(
       providers: [
         ChangeNotifierProvider<GameStateViewModel>(
-          create: (_) => GameStateViewModelImpl(),
+          create: (_) {
+            final timeProvider = SystemTimeProvider();
+            final localDataSource = GameStateLocalDataSource();
+            final repository = GamePersistenceRepositoryImpl(localDataSource);
+            final applyOfflineEarnings = ApplyOfflineEarningsUseCase(
+              repository,
+              timeProvider,
+            );
+            final saveSettlement = SaveSettlementUseCase(
+              repository,
+              timeProvider,
+            );
+            return GameStateViewModelImpl(
+              applyOfflineEarningsUseCase: applyOfflineEarnings,
+              saveSettlementUseCase: saveSettlement,
+            )..initialize();
+          },
         ),
         // 다른 ViewModel이 추가되면 여기에 등록
       ],

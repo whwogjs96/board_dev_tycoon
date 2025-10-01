@@ -13,6 +13,8 @@ abstract class GameStateViewModel extends ChangeNotifier {
   int get moneyChange;
   int get codeChange;
 
+  Future<void> initialize();
+
   // Update methods
   void updateMoney(int newMoney);
   void updateCode(int newCode);

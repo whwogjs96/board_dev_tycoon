@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../viewmodels/game/game_state_viewmodel.dart';
@@ -15,7 +14,8 @@ class OfficeScreen extends StatefulWidget {
   State<OfficeScreen> createState() => _OfficeScreenState();
 }
 
-class _OfficeScreenState extends State<OfficeScreen> with SingleTickerProviderStateMixin {
+class _OfficeScreenState extends State<OfficeScreen>
+    with SingleTickerProviderStateMixin {
   late AnimationController _animationController;
   late Animation<double> _scaleAnimation;
   final GlobalKey _textKey = GlobalKey(); // 텍스트 크기 측정용
@@ -29,10 +29,7 @@ class _OfficeScreenState extends State<OfficeScreen> with SingleTickerProviderSt
       duration: const Duration(milliseconds: 100),
     );
     _scaleAnimation = Tween<double>(begin: 1.0, end: 0.9).animate(
-      CurvedAnimation(
-        parent: _animationController,
-        curve: Curves.easeIn,
-      ),
+      CurvedAnimation(parent: _animationController, curve: Curves.easeIn),
     );
   }
 
@@ -57,7 +54,10 @@ class _OfficeScreenState extends State<OfficeScreen> with SingleTickerProviderSt
       create: (_) => OfficeViewModelImpl(),
       builder: (context, child) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          final officeViewModel = Provider.of<OfficeViewModel>(context, listen: false);
+          final officeViewModel = Provider.of<OfficeViewModel>(
+            context,
+            listen: false,
+          );
           if (!_isScrollingStarted) {
             officeViewModel.startScrolling();
             _isScrollingStarted = true;

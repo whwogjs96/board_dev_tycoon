@@ -1,18 +1,33 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../../../core/utils/number_display_utils.dart';
+import '../../../domain/entities/offline_earnings.dart';
+import '../../../domain/usecases/apply_offline_earnings_usecase.dart';
+import '../../../domain/usecases/save_settlement_usecase.dart';
 import 'game_state_viewmodel.dart';
 
-class GameStateViewModelImpl extends GameStateViewModel {
+class GameStateViewModelImpl extends GameStateViewModel
+    with WidgetsBindingObserver {
+  GameStateViewModelImpl({
+    required ApplyOfflineEarningsUseCase applyOfflineEarningsUseCase,
+    required SaveSettlementUseCase saveSettlementUseCase,
+  }) : _applyOfflineEarningsUseCase = applyOfflineEarningsUseCase,
+       _saveSettlementUseCase = saveSettlementUseCase {
+    WidgetsBinding.instance.addObserver(this);
+    _startTicker();
+  }
+
+  final ApplyOfflineEarningsUseCase _applyOfflineEarningsUseCase;
+  final SaveSettlementUseCase _saveSettlementUseCase;
+
   int _money = 0;
   int _code = 0;
   int _moneyChange = 0;
   int _codeChange = 0;
   Timer? _ticker;
-
-  GameStateViewModelImpl() {
-    _startTicker();
-  }
+  bool _isPersistScheduled = false;
 
   // Formatted getters
   @override
@@ -41,6 +56,14 @@ class GameStateViewModelImpl extends GameStateViewModel {
   @override
   int get codeChange => _codeChange;
 
+  @override
+  Future<void> initialize() async {
+    final OfflineEarnings earnings = await _applyOfflineEarningsUseCase
+        .execute();
+    _applyOfflineReward(earnings);
+    await _persistSettlement();
+  }
+
   // Update methods
   @override
   void updateMoney(int newMoney) {
@@ -58,61 +81,69 @@ class GameStateViewModelImpl extends GameStateViewModel {
   void updateMoneyChange(int newChange) {
     _moneyChange = newChange;
     notifyListeners();
+    _queuePersistSettlement();
   }
 
   @override
   void updateCodeChange(int newChange) {
     _codeChange = newChange;
     notifyListeners();
+    _queuePersistSettlement();
   }
 
   // Add/Subtract methods
   @override
   void addMoney(int amount) {
-    _money += amount;
+    final updated = _money + amount;
+    _money = updated < 0 ? 0 : updated;
     notifyListeners();
+    _queuePersistSettlement();
   }
 
   @override
   void subtractMoney(int amount) {
-    _money -= amount;
-    notifyListeners();
+    addMoney(-amount);
   }
 
   @override
   void addCode(int amount) {
-    _code += amount;
+    final updated = _code + amount;
+    _code = updated < 0 ? 0 : updated;
     notifyListeners();
+    _queuePersistSettlement();
   }
 
   @override
   void subtractCode(int amount) {
-    _code -= amount;
-    notifyListeners();
+    addCode(-amount);
   }
 
   @override
   void addMoneyChange(int amount) {
     _moneyChange += amount;
     notifyListeners();
+    _queuePersistSettlement();
   }
 
   @override
   void subtractMoneyChange(int amount) {
     _moneyChange -= amount;
     notifyListeners();
+    _queuePersistSettlement();
   }
 
   @override
   void addCodeChange(int amount) {
     _codeChange += amount;
     notifyListeners();
+    _queuePersistSettlement();
   }
 
   @override
   void subtractCodeChange(int amount) {
     _codeChange -= amount;
     notifyListeners();
+    _queuePersistSettlement();
   }
 
   void _startTicker() {
@@ -121,18 +152,63 @@ class GameStateViewModelImpl extends GameStateViewModel {
       if (_moneyChange == 0 && _codeChange == 0) {
         return;
       }
-      _money += _moneyChange;
-      if (_money <= 0) {
-        _money = 0;
-      }
-      _code += _codeChange;
+      final updatedMoney = _money + _moneyChange;
+      _money = updatedMoney < 0 ? 0 : updatedMoney;
+
+      final updatedCode = _code + _codeChange;
+      _code = updatedCode < 0 ? 0 : updatedCode;
       notifyListeners();
+      _queuePersistSettlement();
     });
   }
 
   @override
   void dispose() {
     _ticker?.cancel();
+    _queuePersistSettlement();
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.detached) {
+      _queuePersistSettlement();
+    }
+  }
+
+  void _applyOfflineReward(OfflineEarnings earnings) {
+    if (!earnings.hasReward) {
+      return;
+    }
+    if (earnings.moneyDelta != 0) {
+      final updatedMoney = _money + earnings.moneyDelta;
+      _money = updatedMoney < 0 ? 0 : updatedMoney;
+    }
+    if (earnings.codeDelta != 0) {
+      final updatedCode = _code + earnings.codeDelta;
+      _code = updatedCode < 0 ? 0 : updatedCode;
+    }
+    notifyListeners();
+  }
+
+  Future<void> _persistSettlement() {
+    return _saveSettlementUseCase.execute(
+      moneyChange: _moneyChange,
+      codeChange: _codeChange,
+    );
+  }
+
+  void _queuePersistSettlement() {
+    if (_isPersistScheduled) {
+      return;
+    }
+    _isPersistScheduled = true;
+    scheduleMicrotask(() async {
+      _isPersistScheduled = false;
+      await _persistSettlement();
+    });
   }
 }

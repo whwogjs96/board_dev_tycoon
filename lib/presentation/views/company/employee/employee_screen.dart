@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../../../domain/entities/employee.dart';
 import '../../../../data/repositories/employee_repository_impl.dart';
 import '../../../viewmodels/employee/employee_viewmodel_impl.dart';
 import '../../../viewmodels/game/game_state_viewmodel.dart';
