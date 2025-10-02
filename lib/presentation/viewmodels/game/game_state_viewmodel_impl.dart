@@ -60,7 +60,18 @@ class GameStateViewModelImpl extends GameStateViewModel
   Future<void> initialize() async {
     final OfflineEarnings earnings = await _applyOfflineEarningsUseCase
         .execute();
-    _applyOfflineReward(earnings);
+    _money = earnings.baseMoney;
+    _code = earnings.baseCode;
+
+    if (earnings.hasReward) {
+      _applyOfflineReward(earnings);
+    } else {
+      notifyListeners();
+    }
+
+    if (earnings.appliedDuration >= const Duration(minutes: 1)) {
+      // TODO: 오프라인 수익 정산 결과를 사용자에게 보여주는 다이얼로그를 띄웁니다.
+    }
     await _persistSettlement();
   }
 
@@ -198,6 +209,8 @@ class GameStateViewModelImpl extends GameStateViewModel
     return _saveSettlementUseCase.execute(
       moneyChange: _moneyChange,
       codeChange: _codeChange,
+      currentMoney: _money,
+      currentCode: _code,
     );
   }
 

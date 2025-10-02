@@ -20,6 +20,8 @@ class GamePersistenceRepositoryImpl implements GamePersistenceRepository {
       ),
       moneyChange: stored.moneyChange,
       codeChange: stored.codeChange,
+      currentMoney: stored.moneyValue,
+      currentCode: stored.codeValue,
     );
   }
 
@@ -29,6 +31,8 @@ class GamePersistenceRepositoryImpl implements GamePersistenceRepository {
       timestampMillis: settlement.timestampUtc.millisecondsSinceEpoch,
       moneyChange: settlement.moneyChange,
       codeChange: settlement.codeChange,
+      moneyValue: settlement.currentMoney,
+      codeValue: settlement.currentCode,
     );
   }
 }

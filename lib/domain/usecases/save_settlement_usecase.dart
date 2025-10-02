@@ -11,12 +11,16 @@ class SaveSettlementUseCase {
   Future<void> execute({
     required int moneyChange,
     required int codeChange,
+    required int currentMoney,
+    required int currentCode,
   }) async {
     final DateTime nowUtc = await Future.value(_timeProvider.nowUtc());
     final settlement = GameSettlement(
       timestampUtc: nowUtc,
       moneyChange: moneyChange,
       codeChange: codeChange,
+      currentMoney: currentMoney,
+      currentCode: currentCode,
     );
     await _repository.saveSettlement(settlement);
   }
