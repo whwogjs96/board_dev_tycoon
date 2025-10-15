@@ -30,6 +30,17 @@ extension DeveloperLevelExtension on DeveloperLevel {
         return '시니어';
     }
   }
+
+  int get rank {
+    switch (this) {
+      case DeveloperLevel.entry:
+        return 0;
+      case DeveloperLevel.junior:
+        return 1;
+      case DeveloperLevel.senior:
+        return 2;
+    }
+  }
 }
 
 class EmployeeInfo {
@@ -47,11 +58,7 @@ class EmployeeInfo {
     required this.codePerSec,
   });
 
-  EmployeeInfo copyWith({
-    int? count,
-    int? salary,
-    int? codePerSec,
-  }) {
+  EmployeeInfo copyWith({int? count, int? salary, int? codePerSec}) {
     return EmployeeInfo(
       type: type,
       level: level,
@@ -60,4 +67,4 @@ class EmployeeInfo {
       codePerSec: codePerSec ?? this.codePerSec,
     );
   }
-} 
+}

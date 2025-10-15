@@ -1,8 +1,8 @@
-import 'package:dev_tycoon/domain/entities/developer.dart';
+import 'package:dev_tycoon/domain/entities/employee.dart';
 
 enum ProjectType {
-  continuous,   // 지속 프로젝트
-  contract,     // 외주 프로젝트
+  continuous, // 지속 프로젝트
+  contract, // 외주 프로젝트
 }
 
 class Project {
@@ -12,18 +12,18 @@ class Project {
   final double currentCode;
   final double reward;
   final bool isCompleted;
-  final DeveloperType developerType;
-  
+  final List<ProjectDeveloperRequirement> requirements;
+
   const Project({
     required this.name,
     required this.type,
     required this.requiredCode,
     required this.currentCode,
     required this.reward,
-    required this.developerType,
+    this.requirements = const [],
     this.isCompleted = false,
   });
-  
+
   Project copyWith({
     String? name,
     ProjectType? type,
@@ -31,7 +31,7 @@ class Project {
     double? currentCode,
     double? reward,
     bool? isCompleted,
-    developerType
+    List<ProjectDeveloperRequirement>? requirements,
   }) {
     return Project(
       name: name ?? this.name,
@@ -40,9 +40,40 @@ class Project {
       currentCode: currentCode ?? this.currentCode,
       reward: reward ?? this.reward,
       isCompleted: isCompleted ?? this.isCompleted,
-      developerType: developerType ?? this.developerType,
+      requirements: requirements ?? this.requirements,
     );
   }
-  
+
   double get progress => currentCode / requiredCode;
-} 
+
+  bool meetsRequirements(List<EmployeeInfo> employees) {
+    if (requirements.isEmpty) {
+      return true;
+    }
+    for (final requirement in requirements) {
+      final totalCount = employees
+          .where((employee) {
+            return employee.type == requirement.type &&
+                employee.level.rank >= requirement.minimumLevel.rank;
+          })
+          .fold<int>(0, (prev, element) => prev + element.count);
+
+      if (totalCount < requirement.minimumCount) {
+        return false;
+      }
+    }
+    return true;
+  }
+}
+
+class ProjectDeveloperRequirement {
+  final DeveloperType type;
+  final DeveloperLevel minimumLevel;
+  final int minimumCount;
+
+  const ProjectDeveloperRequirement({
+    required this.type,
+    required this.minimumLevel,
+    required this.minimumCount,
+  });
+}
