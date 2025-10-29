@@ -50,6 +50,16 @@ class Project {
     if (requirements.isEmpty) {
       return true;
     }
+    return unmetRequirements(employees).isEmpty;
+  }
+
+  List<ProjectDeveloperRequirement> unmetRequirements(
+    List<EmployeeInfo> employees,
+  ) {
+    if (requirements.isEmpty) {
+      return const [];
+    }
+    final List<ProjectDeveloperRequirement> missing = [];
     for (final requirement in requirements) {
       final totalCount = employees
           .where((employee) {
@@ -59,10 +69,10 @@ class Project {
           .fold<int>(0, (prev, element) => prev + element.count);
 
       if (totalCount < requirement.minimumCount) {
-        return false;
+        missing.add(requirement);
       }
     }
-    return true;
+    return missing;
   }
 }
 

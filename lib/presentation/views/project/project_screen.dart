@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../domain/repositories/employee_repository.dart';
 import '../../viewmodels/project/project_viewmodel.dart';
 import '../../viewmodels/project/project_viewmodel_impl.dart';
 import '../../widgets/project_item_widget.dart';
@@ -13,7 +14,15 @@ class ProjectScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider<ProjectViewModel>(
-      create: (_) => ProjectViewModelImpl()..loadProjects(),
+      create: (context) {
+        final employeeRepository = Provider.of<EmployeeRepository>(
+          context,
+          listen: false,
+        );
+        final viewModel = ProjectViewModelImpl(employeeRepository);
+        viewModel.loadProjects();
+        return viewModel;
+      },
       child: Consumer<ProjectViewModel>(
         builder: (context, projectViewModel, child) {
           return Scaffold(
@@ -51,4 +60,4 @@ class ProjectScreen extends StatelessWidget {
       ),
     );
   }
-} 
+}

@@ -26,6 +26,9 @@ class ProjectListUiState {
   final IconData projectIcon;
   final String projectDescription;
   final int amountOfCodeNeeded;
+  final bool isAvailable;
+  final List<String> requirements;
+  final List<String> unmetRequirements;
 
   const ProjectListUiState({
     required this.projectName,
@@ -33,5 +36,8 @@ class ProjectListUiState {
     required this.projectIcon,
     required this.projectDescription,
     required this.amountOfCodeNeeded,
+    required this.isAvailable,
+    required this.requirements,
+    required this.unmetRequirements,
   });
-} 
+}

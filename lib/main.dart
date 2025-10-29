@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'core/time/system_time_provider.dart';
 import 'data/datasources/local/game_state_local_data_source.dart';
+import 'data/repositories/employee_repository_impl.dart';
 import 'data/repositories/game_persistence_repository_impl.dart';
 import 'domain/usecases/apply_offline_earnings_usecase.dart';
 import 'domain/usecases/save_settlement_usecase.dart';
+import 'domain/repositories/employee_repository.dart';
 import 'presentation/views/splash_screen.dart';
 import 'presentation/viewmodels/game/game_state_viewmodel.dart';
 import 'presentation/viewmodels/game/game_state_viewmodel_impl.dart';
@@ -13,6 +15,7 @@ void main() {
   runApp(
     MultiProvider(
       providers: [
+        Provider<EmployeeRepository>(create: (_) => EmployeeRepositoryImpl()),
         ChangeNotifierProvider<GameStateViewModel>(
           create: (_) {
             final timeProvider = SystemTimeProvider();
