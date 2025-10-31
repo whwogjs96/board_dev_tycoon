@@ -37,7 +37,7 @@ class ProjectListUiState {
     required this.projectDescription,
     required this.amountOfCodeNeeded,
     required this.isAvailable,
-    required this.requirements,
-    required this.unmetRequirements,
+    this.requirements = const [],
+    this.unmetRequirements = const [],
   });
 }

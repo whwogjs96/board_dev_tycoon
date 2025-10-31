@@ -47,8 +47,20 @@ class ProjectScreen extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(vertical: 8.0),
                     itemCount: projectViewModel.projects.length,
                     itemBuilder: (context, index) {
+                      final project = projectViewModel.projects[index];
                       return ProjectItemWidget(
-                        project: projectViewModel.projects[index],
+                        project: project,
+                        onTap: () {
+                          if (project.isAvailable) {
+                            // TODO: 프로젝트 시작 로직 구현
+                          } else {
+                            final messenger = ScaffoldMessenger.of(context);
+                            messenger.hideCurrentSnackBar();
+                            messenger.showSnackBar(
+                              const SnackBar(content: Text('조건에 맞는 직원이 없습니다.')),
+                            );
+                          }
+                        },
                       );
                     },
                   ),
