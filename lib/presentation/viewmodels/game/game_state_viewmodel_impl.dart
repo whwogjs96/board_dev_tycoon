@@ -27,7 +27,6 @@ class GameStateViewModelImpl extends GameStateViewModel
   int _moneyChange = 0;
   int _codeChange = 0;
   Timer? _ticker;
-  bool _isPersistScheduled = false;
 
   // Formatted getters
   @override
@@ -92,14 +91,12 @@ class GameStateViewModelImpl extends GameStateViewModel
   void updateMoneyChange(int newChange) {
     _moneyChange = newChange;
     notifyListeners();
-    _queuePersistSettlement();
   }
 
   @override
   void updateCodeChange(int newChange) {
     _codeChange = newChange;
     notifyListeners();
-    _queuePersistSettlement();
   }
 
   // Add/Subtract methods
@@ -108,7 +105,6 @@ class GameStateViewModelImpl extends GameStateViewModel
     final updated = _money + amount;
     _money = updated < 0 ? 0 : updated;
     notifyListeners();
-    _queuePersistSettlement();
   }
 
   @override
@@ -121,7 +117,6 @@ class GameStateViewModelImpl extends GameStateViewModel
     final updated = _code + amount;
     _code = updated < 0 ? 0 : updated;
     notifyListeners();
-    _queuePersistSettlement();
   }
 
   @override
@@ -133,28 +128,24 @@ class GameStateViewModelImpl extends GameStateViewModel
   void addMoneyChange(int amount) {
     _moneyChange += amount;
     notifyListeners();
-    _queuePersistSettlement();
   }
 
   @override
   void subtractMoneyChange(int amount) {
     _moneyChange -= amount;
     notifyListeners();
-    _queuePersistSettlement();
   }
 
   @override
   void addCodeChange(int amount) {
     _codeChange += amount;
     notifyListeners();
-    _queuePersistSettlement();
   }
 
   @override
   void subtractCodeChange(int amount) {
     _codeChange -= amount;
     notifyListeners();
-    _queuePersistSettlement();
   }
 
   void _startTicker() {
@@ -169,14 +160,12 @@ class GameStateViewModelImpl extends GameStateViewModel
       final updatedCode = _code + _codeChange;
       _code = updatedCode < 0 ? 0 : updatedCode;
       notifyListeners();
-      _queuePersistSettlement();
     });
   }
 
   @override
   void dispose() {
     _ticker?.cancel();
-    _queuePersistSettlement();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -186,7 +175,7 @@ class GameStateViewModelImpl extends GameStateViewModel
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.inactive ||
         state == AppLifecycleState.detached) {
-      _queuePersistSettlement();
+      unawaited(_persistSettlement());
     }
   }
 
@@ -212,16 +201,5 @@ class GameStateViewModelImpl extends GameStateViewModel
       currentMoney: _money,
       currentCode: _code,
     );
-  }
-
-  void _queuePersistSettlement() {
-    if (_isPersistScheduled) {
-      return;
-    }
-    _isPersistScheduled = true;
-    scheduleMicrotask(() async {
-      _isPersistScheduled = false;
-      await _persistSettlement();
-    });
   }
 }
