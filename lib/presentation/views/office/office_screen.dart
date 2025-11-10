@@ -42,7 +42,10 @@ class _OfficeScreenState extends State<OfficeScreen>
 
   void _onTap() {
     final gameState = Provider.of<GameStateViewModel>(context, listen: false);
-    gameState.addCode(1); // 탭할 때마다 코드 1씩 증가
+    final currentIncrease = gameState.codeChange;
+    final percentIncrease = (currentIncrease / 100).floor();
+    final tapIncrement = percentIncrease < 1 ? 1 : percentIncrease;
+    gameState.addCode(tapIncrement); // 현재 증가치의 1%를 최소 1만큼 증가
     _animationController.forward().then((_) {
       _animationController.reverse();
     });
