@@ -119,6 +119,11 @@ class EmployeeListItem extends StatelessWidget {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 12),
+                  _HireImpactRow(
+                    salary: data.salary,
+                    codePerSec: data.codePerSec,
+                  ),
                   const SizedBox(height: 18),
                   // 고용/해고 버튼
                   Row(
@@ -215,4 +220,86 @@ class _InfoBox extends StatelessWidget {
       ),
     );
   }
-} 
+}
+
+class _HireImpactRow extends StatelessWidget {
+  final int salary;
+  final int codePerSec;
+
+  const _HireImpactRow({
+    required this.salary,
+    required this.codePerSec,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
+      decoration: BoxDecoration(
+        color: Colors.grey[50],
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            '1명당',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 20,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              _HireImpactValue(
+                icon: Icons.money_off,
+                value: '-$salary',
+                valueColor: Colors.red.shade600,
+              ),
+              _HireImpactValue(
+                icon: Icons.bolt,
+                value: '+$codePerSec',
+                valueColor: Colors.blue.shade600,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HireImpactValue extends StatelessWidget {
+  final IconData icon;
+  final String value;
+  final Color valueColor;
+
+  const _HireImpactValue({
+    required this.icon,
+    required this.value,
+    required this.valueColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 18, color: valueColor),
+        const SizedBox(width: 6),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+            color: valueColor,
+          ),
+        ),
+      ],
+    );
+  }
+}

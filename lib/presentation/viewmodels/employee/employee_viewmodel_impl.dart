@@ -30,6 +30,20 @@ class EmployeeViewModelImpl extends ChangeNotifier
   @override
   List<EmployeeInfo> get employeeList => _employeeList;
 
+  @override
+  int get totalSalaryUsage => _employeeList.fold(
+        0,
+        (previousValue, employee) =>
+            previousValue + (employee.salary * employee.count),
+      );
+
+  @override
+  int get totalCodeProduction => _employeeList.fold(
+        0,
+        (previousValue, employee) =>
+            previousValue + (employee.codePerSec * employee.count),
+      );
+
   void load() {
     _employeeList = repository.getEmployeeList();
     notifyListeners();
