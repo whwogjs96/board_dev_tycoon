@@ -1,16 +1,23 @@
-# dev_tycoon
+# 개발자 갈궈서 부자되기 기획서
 
-A new Flutter project.
+Flutter로 제작하는 개발사 경영 클리커 게임 기획 문서입니다.
 
-## Getting Started
+## 문서 목록
 
-This project is a starting point for a Flutter application.
+- [게임 개요](./게임%20개요.md)
+- [코어 루프](./코어%20루프.md)
+- [재화와 경제](./재화와%20경제.md)
+- [프로젝트 설정](./프로젝트%20설정.md)
+- [개발자 설정](./개발자%20설정.md)
+- [고용과 퇴사](./고용과%20퇴사.md)
+- [복지](./복지.md)
+- [인센티브와 버프](./인센티브와%20버프.md)
+- [이벤트](./이벤트.md)
+- [화면 설계](./화면%20설계.md)
+- [Flutter 구현 계획](./Flutter%20구현%20계획.md)
 
-A few resources to get you started if this is your first Flutter project:
+## 핵심 콘셉트
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+플레이어는 개발자이자 회사 대표입니다. 클릭으로 직접 코드를 입력하고, 개발자를 고용해 자동 코드 생산량을 늘리며, 프로젝트를 완료하거나 유지해서 돈을 벌어 회사를 키웁니다.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+코드는 저장되는 재화가 아니라 현재 진행 중인 프로젝트 또는 운영 중인 개발 프로젝트 유지에 즉시 투입되는 작업량입니다. 개발자를 무리하게 고용하면 월급 부담이 커지고, 복지가 부족하면 고용 가능한 인재 풀이 제한되며, 돈이 부족하면 직원이 퇴사합니다.
