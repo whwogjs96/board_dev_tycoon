@@ -1,0 +1,169 @@
+[
+  {
+    "id": "landing_page",
+    "type": "outsource",
+    "name": "랜딩 페이지 제작",
+    "description": "직원 없이 진행할 수 있는 첫 외주 프로젝트입니다.",
+    "grade": "d",
+    "difficulty": "beginner",
+    "requiredCode": 100,
+    "rewardMoney": 300,
+    "requiredParts": {}
+  },
+  {
+    "id": "internal_admin_page",
+    "type": "outsource",
+    "name": "사내 관리자 페이지",
+    "description": "직원 없이 진행할 수 있는 초급 백오피스 외주입니다.",
+    "grade": "d",
+    "difficulty": "beginner",
+    "requiredCode": 250,
+    "rewardMoney": 750,
+    "requiredParts": {}
+  },
+  {
+    "id": "shopping_mall_mvp",
+    "type": "outsource",
+    "name": "쇼핑몰 MVP",
+    "description": "웹과 서버 개발자가 필요한 중급 외주입니다.",
+    "grade": "c",
+    "difficulty": "normal",
+    "requiredCode": 800,
+    "rewardMoney": 2500,
+    "requiredParts": {
+      "web": 1,
+      "server": 1
+    }
+  },
+  {
+    "id": "delivery_app_clone",
+    "type": "outsource",
+    "name": "배달앱 클론",
+    "description": "모바일 양대 플랫폼과 서버 개발자가 필요한 앱 외주입니다.",
+    "grade": "b",
+    "difficulty": "advanced",
+    "requiredCode": 2500,
+    "rewardMoney": 9000,
+    "requiredParts": {
+      "android": 1,
+      "ios": 1,
+      "server": 1
+    }
+  },
+  {
+    "id": "fintech_dashboard",
+    "type": "outsource",
+    "name": "핀테크 대시보드",
+    "description": "숙련된 웹과 서버 개발팀이 필요한 고난도 외주입니다.",
+    "grade": "a",
+    "difficulty": "expert",
+    "requiredCode": 8000,
+    "rewardMoney": 35000,
+    "requiredParts": {
+      "web": 2,
+      "server": 2
+    }
+  },
+  {
+    "id": "global_saas_migration",
+    "type": "outsource",
+    "name": "글로벌 SaaS 이전 작업",
+    "description": "완성된 개발 파트 조합이 필요한 특급 외주입니다.",
+    "grade": "s",
+    "difficulty": "special",
+    "requiredCode": 25000,
+    "rewardMoney": 130000,
+    "requiredParts": {
+      "web": 2,
+      "server": 3,
+      "ios": 1,
+      "android": 1
+    }
+  },
+  {
+    "id": "calculator_app",
+    "type": "product",
+    "name": "광고 붙은 계산기 앱",
+    "description": "첫 번째 자체 안드로이드 앱입니다.",
+    "grade": "d",
+    "requiredCode": 300,
+    "incomePerSecond": 4,
+    "maintenanceCodePerSecond": 5,
+    "requiredParts": {
+      "android": 1
+    }
+  },
+  {
+    "id": "developer_meme_blog",
+    "type": "product",
+    "name": "개발자 밈 블로그",
+    "description": "웹 개발자로 시작할 수 있는 수익 프로젝트입니다.",
+    "grade": "d",
+    "requiredCode": 500,
+    "incomePerSecond": 7,
+    "maintenanceCodePerSecond": 8,
+    "requiredParts": {
+      "web": 1
+    }
+  },
+  {
+    "id": "todo_saas",
+    "type": "product",
+    "name": "할 일 관리 SaaS",
+    "description": "초반의 핵심 지속 수익 프로젝트입니다.",
+    "grade": "c",
+    "requiredCode": 1500,
+    "incomePerSecond": 25,
+    "maintenanceCodePerSecond": 25,
+    "requiredParts": {
+      "web": 1,
+      "server": 1
+    }
+  },
+  {
+    "id": "team_messenger",
+    "type": "product",
+    "name": "팀 협업 메신저",
+    "description": "여러 개발 파트와 높은 유지 코드가 필요한 서비스입니다.",
+    "grade": "b",
+    "requiredCode": 4500,
+    "incomePerSecond": 90,
+    "maintenanceCodePerSecond": 90,
+    "requiredParts": {
+      "web": 1,
+      "server": 2,
+      "ios": 1,
+      "android": 1
+    }
+  },
+  {
+    "id": "ai_code_review",
+    "type": "product",
+    "name": "AI 코드 리뷰 서비스",
+    "description": "고수익을 제공하는 후반 SaaS 프로젝트입니다.",
+    "grade": "a",
+    "requiredCode": 12000,
+    "incomePerSecond": 320,
+    "maintenanceCodePerSecond": 300,
+    "requiredParts": {
+      "web": 2,
+      "server": 3
+    }
+  },
+  {
+    "id": "global_game_platform",
+    "type": "product",
+    "name": "글로벌 게임 플랫폼",
+    "description": "대규모 개발 조직이 필요한 최종급 운영 프로젝트입니다.",
+    "grade": "s",
+    "requiredCode": 40000,
+    "incomePerSecond": 1500,
+    "maintenanceCodePerSecond": 1200,
+    "requiredParts": {
+      "web": 2,
+      "server": 4,
+      "ios": 2,
+      "android": 2
+    }
+  }
+]
