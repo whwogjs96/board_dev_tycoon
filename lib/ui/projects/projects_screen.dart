@@ -1,25 +1,323 @@
 import 'package:flutter/material.dart';
 
+import '../core/themes/app_theme.dart';
 import '../core/widgets/page_heading.dart';
+import '../core/widgets/pill.dart';
 import '../core/widgets/section_screen.dart';
+import 'projects_ui_state.dart';
+import 'projects_view_model.dart';
 
-class ProjectsScreen extends StatelessWidget {
-  const ProjectsScreen({super.key});
+class ProjectsScreen extends StatefulWidget {
+  const ProjectsScreen({super.key, required this.viewModel});
+
+  final ProjectsViewModel viewModel;
+
+  @override
+  State<ProjectsScreen> createState() => _ProjectsScreenState();
+}
+
+class _ProjectsScreenState extends State<ProjectsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    widget.viewModel.loadProjects();
+  }
+
+  @override
+  void didUpdateWidget(covariant ProjectsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.viewModel != widget.viewModel) {
+      widget.viewModel.loadProjects();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return const SectionScreen(
-      storageKey: 'projects',
-      heading: PageHeading(
-        title: '프로젝트',
-        subtitle: '외주로 자금을 모으고 자체 서비스를 운영하세요.',
+    return ListenableBuilder(
+      listenable: widget.viewModel,
+      builder: (context, _) {
+        final state = widget.viewModel.state;
+        return DefaultTabController(
+          length: 3,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const PageHeading(
+                  title: '프로젝트',
+                  subtitle: '외주로 자금을 모으고 자체 서비스를 운영하세요.',
+                ),
+                const SizedBox(height: 18),
+                const _ProjectTabBar(),
+                const SizedBox(height: 12),
+                Expanded(child: _buildContent(state)),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildContent(ProjectsUiState state) {
+    return switch (state.status) {
+      ProjectsStatus.initial || ProjectsStatus.loading => const Center(
+        child: CircularProgressIndicator(),
       ),
-      tabs: ['외주', '개발', '운영'],
-      child: EmptySection(
+      ProjectsStatus.error => _ProjectLoadError(
+        message: state.errorMessage ?? '알 수 없는 오류가 발생했습니다.',
+        onRetry: widget.viewModel.retry,
+      ),
+      ProjectsStatus.success => TabBarView(
+        children: [
+          _ProjectList(
+            projects: state.outsourceProjects,
+            emptyTitle: '등록된 외주 프로젝트가 없습니다.',
+          ),
+          _ProjectList(
+            projects: state.productProjects,
+            emptyTitle: '등록된 개발 프로젝트가 없습니다.',
+          ),
+          const _OperationsEmptyState(),
+        ],
+      ),
+    };
+  }
+}
+
+class _ProjectTabBar extends StatelessWidget {
+  const _ProjectTabBar();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 44,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEDF0F2),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: TabBar(
+        indicatorSize: TabBarIndicatorSize.tab,
+        dividerColor: Colors.transparent,
+        indicator: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(6),
+        ),
+        labelColor: AppColors.textPrimary,
+        unselectedLabelColor: AppColors.textSecondary,
+        labelStyle: const TextStyle(fontWeight: FontWeight.w800),
+        tabs: const [
+          Tab(text: '외주'),
+          Tab(text: '개발'),
+          Tab(text: '운영'),
+        ],
+      ),
+    );
+  }
+}
+
+class _ProjectList extends StatelessWidget {
+  const _ProjectList({required this.projects, required this.emptyTitle});
+
+  final List<ProjectListItemUiModel> projects;
+  final String emptyTitle;
+
+  @override
+  Widget build(BuildContext context) {
+    if (projects.isEmpty) {
+      return EmptySection(
         icon: Icons.folder_open_rounded,
-        title: '초급 외주 2개가 열려 있어요',
-        message: '프로젝트 목록과 상세 선택 기능은 다음 단계에서 연결합니다.',
+        title: emptyTitle,
+        message: '프로젝트 데이터가 추가되면 이곳에 표시됩니다.',
+      );
+    }
+
+    return ListView.separated(
+      key: PageStorageKey(projects.first.categoryLabel),
+      padding: const EdgeInsets.only(bottom: 28),
+      itemCount: projects.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
+      itemBuilder: (context, index) =>
+          _ProjectListItem(project: projects[index]),
+    );
+  }
+}
+
+class _ProjectListItem extends StatelessWidget {
+  const _ProjectListItem({required this.project});
+
+  final ProjectListItemUiModel project;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Pill(label: project.badgeLabel, color: AppColors.progress),
+                const SizedBox(width: 6),
+                Pill(label: project.categoryLabel, color: AppColors.money),
+                const Spacer(),
+                Text(
+                  project.gradeLabel,
+                  style: TextStyle(
+                    color: _gradeColor(project.gradeLabel),
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(project.name, style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 4),
+            Text(project.description),
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 14,
+              runSpacing: 6,
+              children: [
+                _MetricText(
+                  icon: Icons.data_object_rounded,
+                  label: project.requiredCodeLabel,
+                ),
+                _MetricText(
+                  icon: Icons.paid_outlined,
+                  label: project.primaryRewardLabel,
+                  color: AppColors.money,
+                ),
+                if (project.secondaryRewardLabel case final label?)
+                  _MetricText(icon: Icons.sync_rounded, label: label),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+              decoration: BoxDecoration(
+                color: project.requiresTeam
+                    ? const Color(0xFFFFF3E8)
+                    : const Color(0xFFEAF7F3),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    project.requiresTeam
+                        ? Icons.groups_2_outlined
+                        : Icons.person_outline_rounded,
+                    size: 18,
+                    color: project.requiresTeam
+                        ? AppColors.warning
+                        : AppColors.code,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      project.requirementsLabel,
+                      style: const TextStyle(
+                        color: AppColors.textPrimary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
+    );
+  }
+
+  Color _gradeColor(String grade) {
+    return switch (grade) {
+      'C' => AppColors.code,
+      'B' => AppColors.progress,
+      'A' => const Color(0xFF9B72CF),
+      'S' => const Color(0xFFC99B2E),
+      _ => AppColors.textSecondary,
+    };
+  }
+}
+
+class _MetricText extends StatelessWidget {
+  const _MetricText({required this.icon, required this.label, this.color});
+
+  final IconData icon;
+  final String label;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final foreground = color ?? AppColors.textSecondary;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 16, color: foreground),
+        const SizedBox(width: 5),
+        Text(
+          label,
+          style: TextStyle(
+            color: foreground,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ProjectLoadError extends StatelessWidget {
+  const _ProjectLoadError({required this.message, required this.onRetry});
+
+  final String message;
+  final Future<void> Function() onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.error_outline_rounded,
+              size: 42,
+              color: AppColors.danger,
+            ),
+            const SizedBox(height: 12),
+            Text(message, textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('다시 시도'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _OperationsEmptyState extends StatelessWidget {
+  const _OperationsEmptyState();
+
+  @override
+  Widget build(BuildContext context) {
+    return const EmptySection(
+      icon: Icons.monitor_heart_outlined,
+      title: '운영 중인 프로젝트가 없습니다.',
+      message: '개발 프로젝트를 완료하면 이곳에서 수익과 유지 코드를 확인할 수 있습니다.',
     );
   }
 }

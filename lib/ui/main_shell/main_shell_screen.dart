@@ -5,6 +5,7 @@ import '../core/themes/app_theme.dart';
 import '../core/widgets/company_header.dart';
 import '../developers/developers_screen.dart';
 import '../projects/projects_screen.dart';
+import '../projects/projects_view_model.dart';
 import '../workspace/workspace_screen.dart';
 import '../workspace/workspace_view_model.dart';
 import 'main_shell_view_model.dart';
@@ -13,10 +14,12 @@ class MainShellScreen extends StatelessWidget {
   const MainShellScreen({
     super.key,
     required this.viewModel,
+    required this.projectsViewModel,
     required this.workspaceViewModel,
   });
 
   final MainShellViewModel viewModel;
+  final ProjectsViewModel projectsViewModel;
   final WorkspaceViewModel workspaceViewModel;
 
   static const _destinations = <_AppDestination>[
@@ -42,7 +45,7 @@ class MainShellScreen extends StatelessWidget {
                     index: viewModel.selectedIndex,
                     children: [
                       WorkspaceScreen(viewModel: workspaceViewModel),
-                      const ProjectsScreen(),
+                      ProjectsScreen(viewModel: projectsViewModel),
                       const DevelopersScreen(),
                       const CompanyScreen(),
                     ],

@@ -38,6 +38,7 @@ class _BoardDevTycoonAppState extends State<BoardDevTycoonApp> {
       theme: AppTheme.light,
       home: MainShellScreen(
         viewModel: _dependencies.mainShellViewModel,
+        projectsViewModel: _dependencies.projectsViewModel,
         workspaceViewModel: _dependencies.workspaceViewModel,
       ),
     );

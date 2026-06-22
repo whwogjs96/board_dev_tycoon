@@ -16,6 +16,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('외주로 자금을 모으고 자체 서비스를 운영하세요.'), findsOneWidget);
+    expect(find.text('랜딩 페이지 제작'), findsOneWidget);
+    expect(find.text('사내 관리자 페이지'), findsOneWidget);
   });
 
   testWidgets('코드 작성 버튼이 프로젝트 진행도를 올린다', (tester) async {
