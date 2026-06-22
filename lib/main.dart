@@ -1,14 +1,34 @@
 import 'package:flutter/material.dart';
 
-import 'core/theme/app_theme.dart';
-import 'presentation/main_shell.dart';
+import 'config/dependencies.dart';
+import 'ui/core/themes/app_theme.dart';
+import 'ui/main_shell/main_shell_screen.dart';
 
 void main() {
   runApp(const BoardDevTycoonApp());
 }
 
-class BoardDevTycoonApp extends StatelessWidget {
+class BoardDevTycoonApp extends StatefulWidget {
   const BoardDevTycoonApp({super.key});
+
+  @override
+  State<BoardDevTycoonApp> createState() => _BoardDevTycoonAppState();
+}
+
+class _BoardDevTycoonAppState extends State<BoardDevTycoonApp> {
+  late final AppDependencies _dependencies;
+
+  @override
+  void initState() {
+    super.initState();
+    _dependencies = AppDependencies();
+  }
+
+  @override
+  void dispose() {
+    _dependencies.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -16,7 +36,10 @@ class BoardDevTycoonApp extends StatelessWidget {
       title: '개발자 갈궈서 부자되기',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
-      home: const MainShell(),
+      home: MainShellScreen(
+        viewModel: _dependencies.mainShellViewModel,
+        workspaceViewModel: _dependencies.workspaceViewModel,
+      ),
     );
   }
 }

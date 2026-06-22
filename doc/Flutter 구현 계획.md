@@ -2,25 +2,69 @@
 
 ## 목표 구조
 
-초기 구현은 단순하고 테스트 가능한 구조를 우선합니다.
+Flutter 공식 앱 아키텍처 가이드의 관심사 분리와 MVVM 구조를 적용합니다.
+
+참고: https://docs.flutter.dev/app-architecture/guide
 
 ```text
 lib/
   main.dart
-  core/
-    constants/
-    utils/
+  config/
+    dependencies.dart
+  ui/
+    core/
+      themes/
+      widgets/
+    main_shell/
+      main_shell_screen.dart
+      main_shell_view_model.dart
+    workspace/
+      workspace_screen.dart
+      workspace_view_model.dart
+      workspace_ui_state.dart
+      widgets/
+    projects/
+      projects_screen.dart
+      projects_view_model.dart
+      projects_ui_state.dart
+      widgets/
+    developers/
+      developers_screen.dart
+      developers_view_model.dart
+      developers_ui_state.dart
+      widgets/
+    company/
+      company_screen.dart
+      company_view_model.dart
+      company_ui_state.dart
+      widgets/
   domain/
-    entities/
-    services/
+    models/
+    use_cases/
   data/
-    seed/
     repositories/
-  presentation/
-    viewmodels/
-    views/
-    widgets/
+    services/
+    models/
 ```
+
+## 계층 책임
+
+| 계층 | 책임 |
+| --- | --- |
+| View | UI 렌더링, 애니메이션, 반응형 배치, 사용자 이벤트 전달 |
+| ViewModel | UI 상태 관리, Repository 데이터 변환, 사용자 명령 제공 |
+| Repository | 앱 데이터의 단일 진실 공급원, 캐시와 오류 처리 |
+| Service | JSON 에셋, 로컬 저장소, 시스템 시간 등 외부 데이터 접근 |
+| Use Case | 게임 틱, 코드 분배, 급여, 고용 등 복잡하고 재사용되는 게임 규칙 |
+
+의존성은 `View -> ViewModel -> Use Case/Repository -> Service` 방향으로만 흐릅니다.
+
+- View는 게임 수치를 직접 계산하지 않습니다.
+- ViewModel은 JSON이나 플랫폼 저장소에 직접 접근하지 않습니다.
+- Service는 게임 규칙을 처리하지 않습니다.
+- Repository끼리 직접 참조하지 않습니다.
+- 여러 Repository를 조합하는 복잡한 계산은 Use Case에 둡니다.
+- 의존성은 `config/dependencies.dart`에서 생성하고 생성자로 주입합니다.
 
 ## 주요 엔티티
 
@@ -36,14 +80,9 @@ CompanyState
 GameTickResult
 ```
 
-## 상태 관리 후보
+## 상태 관리
 
-초기 버전은 `ChangeNotifier` 또는 `Riverpod` 중 하나를 선택합니다.
-
-권장안:
-
-- MVP: `ChangeNotifier`
-- 확장 버전: `Riverpod`
+MVP는 Flutter SDK의 `ChangeNotifier`와 `ListenableBuilder`를 사용합니다. 외부 상태 관리 패키지 없이 View와 ViewModel의 경계를 먼저 안정화합니다.
 
 게임 상태가 초 단위로 갱신되므로 화면별 구독 범위를 잘게 나누는 구조가 필요합니다.
 
