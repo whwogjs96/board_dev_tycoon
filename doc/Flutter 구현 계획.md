@@ -117,7 +117,7 @@ MVP는 Flutter SDK의 `ChangeNotifier`와 `ListenableBuilder`를 사용합니다
 
 ## 저장
 
-로컬 저장은 MVP에서 `shared_preferences`를 사용합니다.
+로컬 저장은 MVP에서 `shared_preferences`의 `SharedPreferencesAsync` API를 사용합니다. 저장 데이터는 JSON 문자열 하나로 관리하고 `schemaVersion`을 포함합니다.
 
 저장 대상:
 
