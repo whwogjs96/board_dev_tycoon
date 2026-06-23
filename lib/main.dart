@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'config/dependencies.dart';
@@ -5,28 +7,73 @@ import 'ui/core/themes/app_theme.dart';
 import 'ui/main_shell/main_shell_screen.dart';
 
 void main() {
-  runApp(const BoardDevTycoonApp());
+  WidgetsFlutterBinding.ensureInitialized();
+  final dependencies = AppDependencies.create();
+  runApp(BoardDevTycoonApp(dependencies: dependencies));
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    unawaited(_restoreGameSession(dependencies));
+  });
+}
+
+Future<void> _restoreGameSession(AppDependencies dependencies) async {
+  try {
+    await dependencies.restoreGameSession();
+  } on Object catch (error, stackTrace) {
+    FlutterError.reportError(
+      FlutterErrorDetails(
+        exception: error,
+        stack: stackTrace,
+        context: ErrorDescription('게임 세션을 복원하는 중 오류가 발생했습니다.'),
+      ),
+    );
+  }
 }
 
 class BoardDevTycoonApp extends StatefulWidget {
-  const BoardDevTycoonApp({super.key});
+  const BoardDevTycoonApp({super.key, required this.dependencies});
+
+  final AppDependencies dependencies;
 
   @override
   State<BoardDevTycoonApp> createState() => _BoardDevTycoonAppState();
 }
 
-class _BoardDevTycoonAppState extends State<BoardDevTycoonApp> {
-  late final AppDependencies _dependencies;
-
+class _BoardDevTycoonAppState extends State<BoardDevTycoonApp>
+    with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
-    _dependencies = AppDependencies();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      unawaited(_flushGameSession());
+    }
+  }
+
+  Future<void> _flushGameSession() async {
+    try {
+      await widget.dependencies.gameSessionRepository.flush();
+    } on Object catch (error, stackTrace) {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stackTrace,
+          context: ErrorDescription('게임 세션을 저장하는 중 오류가 발생했습니다.'),
+        ),
+      );
+    }
   }
 
   @override
   void dispose() {
-    _dependencies.dispose();
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(_flushGameSession());
+    widget.dependencies.dispose();
     super.dispose();
   }
 
@@ -37,9 +84,9 @@ class _BoardDevTycoonAppState extends State<BoardDevTycoonApp> {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       home: MainShellScreen(
-        viewModel: _dependencies.mainShellViewModel,
-        projectsViewModel: _dependencies.projectsViewModel,
-        workspaceViewModel: _dependencies.workspaceViewModel,
+        viewModel: widget.dependencies.mainShellViewModel,
+        projectsViewModel: widget.dependencies.projectsViewModel,
+        workspaceViewModel: widget.dependencies.workspaceViewModel,
       ),
     );
   }

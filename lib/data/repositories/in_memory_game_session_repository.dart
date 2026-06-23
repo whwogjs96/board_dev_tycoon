@@ -29,6 +29,9 @@ final class InMemoryGameSessionRepository implements GameSessionRepository {
   }
 
   @override
+  Future<void> flush() async {}
+
+  @override
   void dispose() {
     if (_isDisposed) {
       return;

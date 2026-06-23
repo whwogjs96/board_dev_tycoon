@@ -1,4 +1,5 @@
 import '../data/repositories/in_memory_game_session_repository.dart';
+import '../data/repositories/persistent_game_session_repository.dart';
 import '../data/repositories/project_repository.dart';
 import '../data/services/json_asset_service.dart';
 import '../data/services/local_save_service.dart';
@@ -12,12 +13,11 @@ import '../ui/projects/projects_view_model.dart';
 import '../ui/workspace/workspace_view_model.dart';
 
 class AppDependencies {
-  AppDependencies() {
-    jsonAssetService = JsonAssetService();
-    keyValueStore = SharedPreferencesAsyncStore();
-    localSaveService = LocalSaveService(keyValueStore);
-    projectRepository = AssetProjectRepository(jsonAssetService);
-    gameSessionRepository = InMemoryGameSessionRepository();
+  AppDependencies._({
+    required this.jsonAssetService,
+    required this.projectRepository,
+    required this.gameSessionRepository,
+  }) {
     startProjectUseCase = StartProjectUseCase(
       projectRepository,
       gameSessionRepository,
@@ -39,11 +39,40 @@ class AppDependencies {
     );
   }
 
-  late final JsonAssetService jsonAssetService;
-  late final StringKeyValueStore keyValueStore;
-  late final LocalSaveService localSaveService;
-  late final ProjectRepository projectRepository;
-  late final GameSessionRepository gameSessionRepository;
+  static AppDependencies create() {
+    final jsonAssetService = JsonAssetService();
+    final projectRepository = AssetProjectRepository(jsonAssetService);
+    final keyValueStore = SharedPreferencesAsyncStore();
+    final localSaveService = LocalSaveService(keyValueStore);
+    final gameSessionRepository = PersistentGameSessionRepository(
+      localSaveService,
+    );
+    return AppDependencies._(
+      jsonAssetService: jsonAssetService,
+      projectRepository: projectRepository,
+      gameSessionRepository: gameSessionRepository,
+    );
+  }
+
+  Future<void> restoreGameSession() async {
+    final repository = gameSessionRepository;
+    if (repository is PersistentGameSessionRepository) {
+      await repository.initialize();
+    }
+  }
+
+  factory AppDependencies.inMemory() {
+    final jsonAssetService = JsonAssetService();
+    return AppDependencies._(
+      jsonAssetService: jsonAssetService,
+      projectRepository: AssetProjectRepository(jsonAssetService),
+      gameSessionRepository: InMemoryGameSessionRepository(),
+    );
+  }
+
+  final JsonAssetService jsonAssetService;
+  final ProjectRepository projectRepository;
+  final GameSessionRepository gameSessionRepository;
   late final StartProjectUseCase startProjectUseCase;
   late final WriteCodeUseCase writeCodeUseCase;
   late final MainShellViewModel mainShellViewModel;

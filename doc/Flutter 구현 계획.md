@@ -129,6 +129,22 @@ MVP는 Flutter SDK의 `ChangeNotifier`와 `ListenableBuilder`를 사용합니다
 - 진행 중 프로젝트와 진행도
 - 마지막 접속 시간
 
+### 저장 흐름
+
+```text
+앱 시작
+-> LocalSaveService에서 JSON 조회
+-> GameSaveDto 검증 및 GameSessionState 복원
+-> 복원 완료 후 ViewModel 생성과 runApp 실행
+
+게임 상태 변경
+-> PersistentGameSessionRepository 상태 갱신
+-> 변경 이벤트 발행
+-> 순서가 보장된 저장 큐에서 SharedPreferencesAsync에 자동 저장
+```
+
+손상된 저장 데이터 복구, 새 게임 초기화, 스키마 마이그레이션은 저장 기능 3단계에서 구현합니다.
+
 ## 오프라인 보상
 
 앱 종료 후 복귀 시 마지막 저장 시간 기준으로 오프라인 보상을 계산합니다.

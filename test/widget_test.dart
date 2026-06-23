@@ -1,10 +1,13 @@
 import 'package:board_dev_tycoon/main.dart';
+import 'package:board_dev_tycoon/config/dependencies.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   testWidgets('메인 탭을 전환할 수 있다', (tester) async {
-    await tester.pumpWidget(const BoardDevTycoonApp());
+    await tester.pumpWidget(
+      BoardDevTycoonApp(dependencies: AppDependencies.inMemory()),
+    );
 
     expect(find.text('오늘도 코드를 밀어 넣어볼까요?'), findsOneWidget);
     expect(find.text('작업실'), findsOneWidget);
@@ -21,7 +24,9 @@ void main() {
   });
 
   testWidgets('코드 작성 버튼이 프로젝트 진행도를 올린다', (tester) async {
-    await tester.pumpWidget(const BoardDevTycoonApp());
+    await tester.pumpWidget(
+      BoardDevTycoonApp(dependencies: AppDependencies.inMemory()),
+    );
 
     await tester.tap(find.text('프로젝트'));
     await tester.pumpAndSettle();
