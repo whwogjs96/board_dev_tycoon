@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../themes/app_theme.dart';
 
 class CompanyHeader extends StatelessWidget {
-  const CompanyHeader({super.key});
+  const CompanyHeader({super.key, required this.moneyLabel});
+
+  final String moneyLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -62,9 +64,9 @@ class CompanyHeader extends StatelessWidget {
               ],
             ),
           ),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
-            child: _StatusStrip(),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: _StatusStrip(moneyLabel: moneyLabel),
           ),
           const Divider(),
         ],
@@ -106,17 +108,19 @@ class CompanyHeader extends StatelessWidget {
 }
 
 class _StatusStrip extends StatelessWidget {
-  const _StatusStrip();
+  const _StatusStrip({required this.moneyLabel});
+
+  final String moneyLabel;
 
   @override
   Widget build(BuildContext context) {
-    return const Row(
+    return Row(
       children: [
         Expanded(
           child: _StatusItem(
             icon: Icons.paid_outlined,
             label: '보유 자금',
-            value: '0',
+            value: moneyLabel,
             color: AppColors.money,
           ),
         ),

@@ -1,18 +1,163 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
+import '../../domain/models/game_session_state.dart';
+import '../../domain/models/project.dart';
+import '../../domain/repositories/game_session_repository.dart';
+import '../../domain/repositories/project_repository.dart';
+import '../../domain/use_cases/write_code_use_case.dart';
+import 'workspace_ui_state.dart';
+
 class WorkspaceViewModel extends ChangeNotifier {
-  static const int projectCodeGoal = 100;
+  WorkspaceViewModel(
+    this._projectRepository,
+    this._gameSessionRepository,
+    this._writeCodeUseCase,
+  ) {
+    _sessionSubscription = _gameSessionRepository.stateChanges.listen(
+      _onSessionChanged,
+    );
+    unawaited(_refresh(_gameSessionRepository.currentState));
+  }
 
-  int _projectProgress = 0;
+  final ProjectRepository _projectRepository;
+  final GameSessionRepository _gameSessionRepository;
+  final WriteCodeUseCase _writeCodeUseCase;
 
-  int get projectProgress => _projectProgress;
+  late final StreamSubscription<GameSessionState> _sessionSubscription;
+  WorkspaceUiState _state = const WorkspaceUiState.loading();
+  bool _isProcessingWrites = false;
+  bool _isDisposed = false;
+  int _pendingCode = 0;
+  int _refreshVersion = 0;
+  String? _noticeMessage;
+
+  WorkspaceUiState get state => _state;
 
   void writeCode() {
-    if (_projectProgress >= projectCodeGoal) {
+    if (_state.activeProject == null) {
+      return;
+    }
+    _pendingCode += 1;
+    if (!_isProcessingWrites) {
+      unawaited(_processPendingCode());
+    }
+  }
+
+  void dismissNotice() {
+    if (_noticeMessage == null) {
+      return;
+    }
+    _noticeMessage = null;
+    _state = WorkspaceUiState(
+      status: _state.status,
+      activeProject: _state.activeProject,
+      errorMessage: _state.errorMessage,
+    );
+    _notifyListeners();
+  }
+
+  Future<void> _processPendingCode() async {
+    _isProcessingWrites = true;
+    try {
+      while (_pendingCode > 0 && !_isDisposed) {
+        final amount = _pendingCode;
+        _pendingCode = 0;
+        final result = await _writeCodeUseCase.execute(amount: amount);
+        if (result.isCompleted && result.project != null) {
+          _noticeMessage = result.rewardMoney > 0
+              ? '${result.project!.name} 완료 · ${_formatNumber(result.rewardMoney)} 획득'
+              : '${result.project!.name} 개발 완료';
+        }
+        await _refresh(_gameSessionRepository.currentState);
+      }
+    } finally {
+      _isProcessingWrites = false;
+    }
+  }
+
+  void _onSessionChanged(GameSessionState session) {
+    unawaited(_refresh(session));
+  }
+
+  Future<void> _refresh(GameSessionState session) async {
+    final refreshVersion = ++_refreshVersion;
+    final activeProjectId = session.activeProjectId;
+    if (activeProjectId == null) {
+      _state = WorkspaceUiState(
+        status: WorkspaceStatus.success,
+        noticeMessage: _noticeMessage,
+      );
+      _notifyListeners();
       return;
     }
 
-    _projectProgress += 1;
-    notifyListeners();
+    try {
+      final project = await _projectRepository.getProjectById(activeProjectId);
+      if (_isDisposed || refreshVersion != _refreshVersion) {
+        return;
+      }
+      if (project == null) {
+        _state = const WorkspaceUiState(
+          status: WorkspaceStatus.error,
+          errorMessage: '진행 중인 프로젝트 데이터를 찾지 못했습니다.',
+        );
+      } else {
+        _state = WorkspaceUiState(
+          status: WorkspaceStatus.success,
+          activeProject: _mapActiveProject(project, session),
+          noticeMessage: _noticeMessage,
+        );
+      }
+    } on Object {
+      if (_isDisposed || refreshVersion != _refreshVersion) {
+        return;
+      }
+      _state = const WorkspaceUiState(
+        status: WorkspaceStatus.error,
+        errorMessage: '작업실 데이터를 불러오지 못했습니다.',
+      );
+    }
+    _notifyListeners();
+  }
+
+  ActiveProjectUiModel _mapActiveProject(
+    Project project,
+    GameSessionState session,
+  ) {
+    return ActiveProjectUiModel(
+      id: project.id,
+      name: project.name,
+      categoryLabel: project is OutsourceProject ? '외주' : '개발',
+      gradeLabel: project.grade.name.toUpperCase(),
+      progress: session.progressFor(project.id),
+      requiredCode: project.requiredCode,
+      rewardLabel: switch (project) {
+        OutsourceProject() => '완료 보상 ${_formatNumber(project.rewardMoney)}',
+        ProductProject() =>
+          '완료 후 +${_formatNumber(project.incomePerSecond)}/s · 유지 ${_formatNumber(project.maintenanceCodePerSecond)} 코드/s',
+      },
+    );
+  }
+
+  String _formatNumber(int value) {
+    return value.toString().replaceAllMapped(
+      RegExp(r'\B(?=(\d{3})+(?!\d))'),
+      (_) => ',',
+    );
+  }
+
+  @override
+  void dispose() {
+    _isDisposed = true;
+    _sessionSubscription.cancel();
+    super.dispose();
+  }
+
+  void _notifyListeners() {
+    if (!_isDisposed) {
+      notifyListeners();
+    }
   }
 }

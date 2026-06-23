@@ -3,18 +3,25 @@ import 'package:flutter/material.dart';
 import '../core/themes/app_theme.dart';
 import '../core/widgets/page_heading.dart';
 import '../core/widgets/pill.dart';
+import 'workspace_ui_state.dart';
 import 'workspace_view_model.dart';
 
 class WorkspaceScreen extends StatelessWidget {
-  const WorkspaceScreen({super.key, required this.viewModel});
+  const WorkspaceScreen({
+    super.key,
+    required this.viewModel,
+    required this.onChooseProject,
+  });
 
   final WorkspaceViewModel viewModel;
+  final VoidCallback onChooseProject;
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: viewModel,
       builder: (context, _) {
+        final state = viewModel.state;
         return CustomScrollView(
           key: const PageStorageKey('workspace'),
           slivers: [
@@ -27,11 +34,20 @@ class WorkspaceScreen extends StatelessWidget {
                     subtitle: '초급 외주는 혼자서도 바로 시작할 수 있어요.',
                   ),
                   const SizedBox(height: 18),
+                  if (state.noticeMessage case final message?) ...[
+                    _CompletionNotice(
+                      message: message,
+                      onDismiss: viewModel.dismissNotice,
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   const _CodeFlowPanel(),
                   const SizedBox(height: 12),
-                  _ProjectPanel(progress: viewModel.projectProgress),
-                  const SizedBox(height: 18),
-                  _CodeButton(onPressed: viewModel.writeCode),
+                  _WorkspaceBody(
+                    state: state,
+                    onChooseProject: onChooseProject,
+                    onWriteCode: viewModel.writeCode,
+                  ),
                   const SizedBox(height: 16),
                   const _OperationSummary(),
                 ],
@@ -41,6 +57,41 @@ class WorkspaceScreen extends StatelessWidget {
         );
       },
     );
+  }
+}
+
+class _WorkspaceBody extends StatelessWidget {
+  const _WorkspaceBody({
+    required this.state,
+    required this.onChooseProject,
+    required this.onWriteCode,
+  });
+
+  final WorkspaceUiState state;
+  final VoidCallback onChooseProject;
+  final VoidCallback onWriteCode;
+
+  @override
+  Widget build(BuildContext context) {
+    return switch (state.status) {
+      WorkspaceStatus.loading => const Padding(
+        padding: EdgeInsets.symmetric(vertical: 48),
+        child: Center(child: CircularProgressIndicator()),
+      ),
+      WorkspaceStatus.error => _WorkspaceError(
+        message: state.errorMessage ?? '작업실을 불러오지 못했습니다.',
+      ),
+      WorkspaceStatus.success =>
+        state.activeProject == null
+            ? _NoActiveProject(onChooseProject: onChooseProject)
+            : Column(
+                children: [
+                  _ProjectPanel(project: state.activeProject!),
+                  const SizedBox(height: 18),
+                  _CodeButton(onPressed: onWriteCode),
+                ],
+              ),
+    };
   }
 }
 
@@ -112,9 +163,9 @@ class _FlowMetric extends StatelessWidget {
 }
 
 class _ProjectPanel extends StatelessWidget {
-  const _ProjectPanel({required this.progress});
+  const _ProjectPanel({required this.project});
 
-  final int progress;
+  final ActiveProjectUiModel project;
 
   @override
   Widget build(BuildContext context) {
@@ -124,15 +175,15 @@ class _ProjectPanel extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Row(
+            Row(
               children: [
-                Pill(label: '초급', color: AppColors.progress),
-                SizedBox(width: 6),
-                Pill(label: '외주', color: AppColors.money),
-                Spacer(),
+                Pill(label: '진행 중', color: AppColors.progress),
+                const SizedBox(width: 6),
+                Pill(label: project.categoryLabel, color: AppColors.money),
+                const Spacer(),
                 Text(
-                  'D',
-                  style: TextStyle(
+                  project.gradeLabel,
+                  style: const TextStyle(
                     color: AppColors.textSecondary,
                     fontWeight: FontWeight.w800,
                   ),
@@ -140,15 +191,13 @@ class _ProjectPanel extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 12),
-            Text('랜딩 페이지 제작', style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 5),
-            const Text('직원 없이 가능 · 플레이어 직접 작업'),
+            Text(project.name, style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 14),
             ClipRRect(
               borderRadius: BorderRadius.circular(4),
               child: LinearProgressIndicator(
                 minHeight: 10,
-                value: progress / WorkspaceViewModel.projectCodeGoal,
+                value: project.progressRatio,
                 backgroundColor: const Color(0xFFE8EEF7),
                 color: AppColors.progress,
               ),
@@ -157,18 +206,58 @@ class _ProjectPanel extends StatelessWidget {
             Row(
               children: [
                 Text(
-                  '$progress / ${WorkspaceViewModel.projectCodeGoal} 코드',
+                  '${project.progress} / ${project.requiredCode} 코드',
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 const Spacer(),
-                const Text(
-                  '완료 보상 300',
-                  style: TextStyle(
-                    color: AppColors.money,
-                    fontWeight: FontWeight.w800,
+                Flexible(
+                  child: Text(
+                    project.rewardLabel,
+                    textAlign: TextAlign.end,
+                    style: const TextStyle(
+                      color: AppColors.money,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
               ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NoActiveProject extends StatelessWidget {
+  const _NoActiveProject({required this.onChooseProject});
+
+  final VoidCallback onChooseProject;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 34),
+        child: Column(
+          children: [
+            const Icon(
+              Icons.assignment_outlined,
+              size: 42,
+              color: AppColors.progress,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              '진행 중인 프로젝트가 없습니다.',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 6),
+            const Text('프로젝트를 선택한 뒤 코드를 작성할 수 있습니다.'),
+            const SizedBox(height: 18),
+            FilledButton.icon(
+              onPressed: onChooseProject,
+              icon: const Icon(Icons.folder_open_rounded),
+              label: const Text('프로젝트 선택'),
             ),
           ],
         ),
@@ -207,6 +296,64 @@ class _CodeButton extends StatelessWidget {
               '+1 코드',
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CompletionNotice extends StatelessWidget {
+  const _CompletionNotice({required this.message, required this.onDismiss});
+
+  final String message;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEAF7F3),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: const Color(0xFFBDE5D8)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.check_circle_outline_rounded, color: AppColors.code),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              message,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+          IconButton(
+            tooltip: '알림 닫기',
+            onPressed: onDismiss,
+            icon: const Icon(Icons.close_rounded, size: 18),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WorkspaceError extends StatelessWidget {
+  const _WorkspaceError({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Row(
+          children: [
+            const Icon(Icons.error_outline_rounded, color: AppColors.danger),
+            const SizedBox(width: 10),
+            Expanded(child: Text(message)),
           ],
         ),
       ),

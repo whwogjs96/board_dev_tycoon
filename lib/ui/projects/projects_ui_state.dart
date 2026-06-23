@@ -5,6 +5,7 @@ class ProjectsUiState {
     required this.status,
     this.outsourceProjects = const [],
     this.productProjects = const [],
+    this.operatingProjects = const [],
     this.errorMessage,
   });
 
@@ -13,6 +14,7 @@ class ProjectsUiState {
   final ProjectsStatus status;
   final List<ProjectListItemUiModel> outsourceProjects;
   final List<ProjectListItemUiModel> productProjects;
+  final List<ProjectListItemUiModel> operatingProjects;
   final String? errorMessage;
 }
 
@@ -28,6 +30,11 @@ class ProjectListItemUiModel {
     required this.primaryRewardLabel,
     required this.requirementsLabel,
     required this.requiresTeam,
+    required this.canStart,
+    required this.actionLabel,
+    required this.isActive,
+    this.countLabel,
+    this.showAction = true,
     this.secondaryRewardLabel,
   });
 
@@ -42,4 +49,9 @@ class ProjectListItemUiModel {
   final String? secondaryRewardLabel;
   final String requirementsLabel;
   final bool requiresTeam;
+  final bool canStart;
+  final String actionLabel;
+  final bool isActive;
+  final String? countLabel;
+  final bool showAction;
 }

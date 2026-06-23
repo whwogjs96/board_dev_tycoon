@@ -23,6 +23,13 @@ void main() {
   testWidgets('코드 작성 버튼이 프로젝트 진행도를 올린다', (tester) async {
     await tester.pumpWidget(const BoardDevTycoonApp());
 
+    await tester.tap(find.text('프로젝트'));
+    await tester.pumpAndSettle();
+    final startButton = find.byKey(const Key('start-project-landing_page'));
+    await tester.ensureVisible(startButton);
+    await tester.tap(startButton);
+    await tester.pumpAndSettle();
+
     expect(find.text('0 / 100 코드'), findsOneWidget);
 
     final writeButton = find.byKey(const Key('write-code-button'));

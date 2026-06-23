@@ -1,16 +1,7 @@
 import '../../domain/models/project.dart';
+import '../../domain/repositories/project_repository.dart';
 import '../models/project_dto.dart';
 import '../services/json_asset_service.dart';
-
-abstract interface class ProjectRepository {
-  Future<List<Project>> getProjects({bool forceRefresh = false});
-
-  Future<Project?> getProjectById(String id);
-
-  Future<List<OutsourceProject>> getOutsourceProjects();
-
-  Future<List<ProductProject>> getProductProjects();
-}
 
 final class AssetProjectRepository implements ProjectRepository {
   AssetProjectRepository(

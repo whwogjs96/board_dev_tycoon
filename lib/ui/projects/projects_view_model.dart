@@ -1,17 +1,34 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
-import '../../data/repositories/project_repository.dart';
 import '../../domain/models/developer_part.dart';
+import '../../domain/models/game_session_state.dart';
 import '../../domain/models/project.dart';
 import '../../domain/models/project_difficulty.dart';
+import '../../domain/repositories/game_session_repository.dart';
+import '../../domain/repositories/project_repository.dart';
+import '../../domain/use_cases/start_project_use_case.dart';
 import 'projects_ui_state.dart';
 
 class ProjectsViewModel extends ChangeNotifier {
-  ProjectsViewModel(this._projectRepository);
+  ProjectsViewModel(
+    this._projectRepository,
+    this._gameSessionRepository,
+    this._startProjectUseCase,
+  ) {
+    _sessionSubscription = _gameSessionRepository.stateChanges.listen(
+      _onSessionChanged,
+    );
+  }
 
   final ProjectRepository _projectRepository;
+  final GameSessionRepository _gameSessionRepository;
+  final StartProjectUseCase _startProjectUseCase;
 
+  late final StreamSubscription<GameSessionState> _sessionSubscription;
   ProjectsUiState _state = const ProjectsUiState.initial();
+  List<Project> _projects = const [];
   bool _isLoading = false;
   bool _isDisposed = false;
 
@@ -27,23 +44,10 @@ class ProjectsViewModel extends ChangeNotifier {
     _notifyListeners();
 
     try {
-      final projects = await _projectRepository.getProjects(
+      _projects = await _projectRepository.getProjects(
         forceRefresh: forceRefresh,
       );
-      final outsourceProjects = projects
-          .whereType<OutsourceProject>()
-          .map(_mapOutsourceProject)
-          .toList(growable: false);
-      final productProjects = projects
-          .whereType<ProductProject>()
-          .map(_mapProductProject)
-          .toList(growable: false);
-
-      _state = ProjectsUiState(
-        status: ProjectsStatus.success,
-        outsourceProjects: List.unmodifiable(outsourceProjects),
-        productProjects: List.unmodifiable(productProjects),
-      );
+      _rebuildSuccessState(_gameSessionRepository.currentState);
     } on Object {
       _state = const ProjectsUiState(
         status: ProjectsStatus.error,
@@ -57,9 +61,51 @@ class ProjectsViewModel extends ChangeNotifier {
 
   Future<void> retry() => loadProjects(forceRefresh: true);
 
+  Future<bool> startProject(String projectId) async {
+    final result = await _startProjectUseCase.execute(projectId);
+    return result.isStarted;
+  }
+
+  void _onSessionChanged(GameSessionState session) {
+    if (_state.status != ProjectsStatus.success) {
+      return;
+    }
+    _rebuildSuccessState(session);
+    _notifyListeners();
+  }
+
+  void _rebuildSuccessState(GameSessionState session) {
+    final outsourceProjects = _projects
+        .whereType<OutsourceProject>()
+        .map((project) => _mapOutsourceProject(project, session))
+        .toList(growable: false);
+    final productProjects = _projects
+        .whereType<ProductProject>()
+        .map((project) => _mapProductProject(project, session))
+        .toList(growable: false);
+    final operatingProjects = _projects
+        .whereType<ProductProject>()
+        .where((project) => session.runningProductCount(project.id) > 0)
+        .map(
+          (project) => _mapOperatingProject(
+            project,
+            session.runningProductCount(project.id),
+          ),
+        )
+        .toList(growable: false);
+
+    _state = ProjectsUiState(
+      status: ProjectsStatus.success,
+      outsourceProjects: List.unmodifiable(outsourceProjects),
+      productProjects: List.unmodifiable(productProjects),
+      operatingProjects: List.unmodifiable(operatingProjects),
+    );
+  }
+
   @override
   void dispose() {
     _isDisposed = true;
+    _sessionSubscription.cancel();
     super.dispose();
   }
 
@@ -69,8 +115,13 @@ class ProjectsViewModel extends ChangeNotifier {
     }
   }
 
-  ProjectListItemUiModel _mapOutsourceProject(OutsourceProject project) {
+  ProjectListItemUiModel _mapOutsourceProject(
+    OutsourceProject project,
+    GameSessionState session,
+  ) {
     final isBeginner = project.difficulty == ProjectDifficulty.beginner;
+    final isActive = session.activeProjectId == project.id;
+    final completionCount = session.outsourceCompletionCount(project.id);
     return ProjectListItemUiModel(
       id: project.id,
       name: project.name,
@@ -84,10 +135,20 @@ class ProjectsViewModel extends ChangeNotifier {
           ? '직원 없이 가능 · 플레이어 직접 작업'
           : _requiredPartsLabel(project.requiredParts),
       requiresTeam: !isBeginner,
+      canStart: isBeginner && !isActive,
+      actionLabel: isActive
+          ? '진행 중'
+          : (isBeginner ? (completionCount > 0 ? '다시 수주' : '수주하기') : '팀 필요'),
+      isActive: isActive,
+      countLabel: completionCount > 0 ? '완료 $completionCount회' : null,
     );
   }
 
-  ProjectListItemUiModel _mapProductProject(ProductProject project) {
+  ProjectListItemUiModel _mapProductProject(
+    ProductProject project,
+    GameSessionState session,
+  ) {
+    final isActive = session.activeProjectId == project.id;
     return ProjectListItemUiModel(
       id: project.id,
       name: project.name,
@@ -101,6 +162,34 @@ class ProjectsViewModel extends ChangeNotifier {
           '유지 ${_formatNumber(project.maintenanceCodePerSecond)} 코드/s',
       requirementsLabel: _requiredPartsLabel(project.requiredParts),
       requiresTeam: true,
+      canStart: false,
+      actionLabel: isActive ? '진행 중' : '팀 필요',
+      isActive: isActive,
+    );
+  }
+
+  ProjectListItemUiModel _mapOperatingProject(
+    ProductProject project,
+    int count,
+  ) {
+    return ProjectListItemUiModel(
+      id: project.id,
+      name: project.name,
+      description: project.description,
+      gradeLabel: project.grade.name.toUpperCase(),
+      categoryLabel: '운영',
+      badgeLabel: '$count개 운영',
+      requiredCodeLabel: '개별 수익 +${_formatNumber(project.incomePerSecond)}/s',
+      primaryRewardLabel:
+          '총 수익 +${_formatNumber(project.incomePerSecond * count)}/s',
+      secondaryRewardLabel:
+          '총 유지 ${_formatNumber(project.maintenanceCodePerSecond * count)} 코드/s',
+      requirementsLabel: '동일 프로젝트 $count개 운영 중',
+      requiresTeam: false,
+      canStart: false,
+      actionLabel: '운영 중',
+      isActive: false,
+      showAction: false,
     );
   }
 

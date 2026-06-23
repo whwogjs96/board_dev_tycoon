@@ -8,9 +8,14 @@ import 'projects_ui_state.dart';
 import 'projects_view_model.dart';
 
 class ProjectsScreen extends StatefulWidget {
-  const ProjectsScreen({super.key, required this.viewModel});
+  const ProjectsScreen({
+    super.key,
+    required this.viewModel,
+    required this.onProjectStarted,
+  });
 
   final ProjectsViewModel viewModel;
+  final VoidCallback onProjectStarted;
 
   @override
   State<ProjectsScreen> createState() => _ProjectsScreenState();
@@ -74,15 +79,31 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
           _ProjectList(
             projects: state.outsourceProjects,
             emptyTitle: '등록된 외주 프로젝트가 없습니다.',
+            emptyMessage: '새 외주 데이터가 추가되면 이곳에 표시됩니다.',
+            onStartProject: _startProject,
           ),
           _ProjectList(
             projects: state.productProjects,
             emptyTitle: '등록된 개발 프로젝트가 없습니다.',
+            emptyMessage: '새 개발 프로젝트가 추가되면 이곳에 표시됩니다.',
+            onStartProject: _startProject,
           ),
-          const _OperationsEmptyState(),
+          _ProjectList(
+            projects: state.operatingProjects,
+            emptyTitle: '운영 중인 프로젝트가 없습니다.',
+            emptyMessage: '개발 프로젝트를 완료하면 운영 개수가 이곳에 표시됩니다.',
+            onStartProject: _startProject,
+          ),
         ],
       ),
     };
+  }
+
+  Future<void> _startProject(String projectId) async {
+    final started = await widget.viewModel.startProject(projectId);
+    if (started) {
+      widget.onProjectStarted();
+    }
   }
 }
 
@@ -119,10 +140,17 @@ class _ProjectTabBar extends StatelessWidget {
 }
 
 class _ProjectList extends StatelessWidget {
-  const _ProjectList({required this.projects, required this.emptyTitle});
+  const _ProjectList({
+    required this.projects,
+    required this.emptyTitle,
+    required this.emptyMessage,
+    required this.onStartProject,
+  });
 
   final List<ProjectListItemUiModel> projects;
   final String emptyTitle;
+  final String emptyMessage;
+  final ValueChanged<String> onStartProject;
 
   @override
   Widget build(BuildContext context) {
@@ -130,7 +158,7 @@ class _ProjectList extends StatelessWidget {
       return EmptySection(
         icon: Icons.folder_open_rounded,
         title: emptyTitle,
-        message: '프로젝트 데이터가 추가되면 이곳에 표시됩니다.',
+        message: emptyMessage,
       );
     }
 
@@ -139,16 +167,19 @@ class _ProjectList extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 28),
       itemCount: projects.length,
       separatorBuilder: (_, _) => const SizedBox(height: 10),
-      itemBuilder: (context, index) =>
-          _ProjectListItem(project: projects[index]),
+      itemBuilder: (context, index) => _ProjectListItem(
+        project: projects[index],
+        onStartProject: onStartProject,
+      ),
     );
   }
 }
 
 class _ProjectListItem extends StatelessWidget {
-  const _ProjectListItem({required this.project});
+  const _ProjectListItem({required this.project, required this.onStartProject});
 
   final ProjectListItemUiModel project;
+  final ValueChanged<String> onStartProject;
 
   @override
   Widget build(BuildContext context) {
@@ -163,6 +194,10 @@ class _ProjectListItem extends StatelessWidget {
                 Pill(label: project.badgeLabel, color: AppColors.progress),
                 const SizedBox(width: 6),
                 Pill(label: project.categoryLabel, color: AppColors.money),
+                if (project.countLabel case final label?) ...[
+                  const SizedBox(width: 6),
+                  Pill(label: label, color: AppColors.code),
+                ],
                 const Spacer(),
                 Text(
                   project.gradeLabel,
@@ -230,6 +265,24 @@ class _ProjectListItem extends StatelessWidget {
                 ],
               ),
             ),
+            if (project.showAction) ...[
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  key: Key('start-project-${project.id}'),
+                  onPressed: project.canStart
+                      ? () => onStartProject(project.id)
+                      : null,
+                  icon: Icon(
+                    project.isActive
+                        ? Icons.play_circle_outline_rounded
+                        : Icons.code_rounded,
+                  ),
+                  label: Text(project.actionLabel),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -305,19 +358,6 @@ class _ProjectLoadError extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _OperationsEmptyState extends StatelessWidget {
-  const _OperationsEmptyState();
-
-  @override
-  Widget build(BuildContext context) {
-    return const EmptySection(
-      icon: Icons.monitor_heart_outlined,
-      title: '운영 중인 프로젝트가 없습니다.',
-      message: '개발 프로젝트를 완료하면 이곳에서 수익과 유지 코드를 확인할 수 있습니다.',
     );
   }
 }

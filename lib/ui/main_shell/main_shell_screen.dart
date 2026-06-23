@@ -39,13 +39,19 @@ class MainShellScreen extends StatelessWidget {
             final useRail = constraints.maxWidth >= 900;
             final content = Column(
               children: [
-                const CompanyHeader(),
+                CompanyHeader(moneyLabel: viewModel.moneyLabel),
                 Expanded(
                   child: IndexedStack(
                     index: viewModel.selectedIndex,
                     children: [
-                      WorkspaceScreen(viewModel: workspaceViewModel),
-                      ProjectsScreen(viewModel: projectsViewModel),
+                      WorkspaceScreen(
+                        viewModel: workspaceViewModel,
+                        onChooseProject: () => viewModel.selectTab(1),
+                      ),
+                      ProjectsScreen(
+                        viewModel: projectsViewModel,
+                        onProjectStarted: () => viewModel.selectTab(0),
+                      ),
                       const DevelopersScreen(),
                       const CompanyScreen(),
                     ],

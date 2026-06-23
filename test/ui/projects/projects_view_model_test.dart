@@ -1,10 +1,13 @@
 import 'dart:async';
 
-import 'package:board_dev_tycoon/data/repositories/project_repository.dart';
+import 'package:board_dev_tycoon/data/repositories/in_memory_game_session_repository.dart';
 import 'package:board_dev_tycoon/domain/models/developer_part.dart';
+import 'package:board_dev_tycoon/domain/models/game_session_state.dart';
 import 'package:board_dev_tycoon/domain/models/project.dart';
 import 'package:board_dev_tycoon/domain/models/project_difficulty.dart';
 import 'package:board_dev_tycoon/domain/models/project_grade.dart';
+import 'package:board_dev_tycoon/domain/repositories/project_repository.dart';
+import 'package:board_dev_tycoon/domain/use_cases/start_project_use_case.dart';
 import 'package:board_dev_tycoon/ui/projects/projects_ui_state.dart';
 import 'package:board_dev_tycoon/ui/projects/projects_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,7 +19,8 @@ void main() {
       final repository = _FakeProjectRepository(
         onGetProjects: (_) => completer.future,
       );
-      final viewModel = ProjectsViewModel(repository);
+      final context = _TestContext(repository);
+      final viewModel = context.viewModel;
 
       final loading = viewModel.loadProjects();
 
@@ -40,14 +44,33 @@ void main() {
       expect(product.secondaryRewardLabel, '유지 25 코드/s');
       expect(product.requirementsLabel, '웹 1 · 서버 1');
 
+      context.gameSessionRepository.save(
+        GameSessionState(
+          outsourceCompletionCounts: const {'landing_page': 2},
+          runningProductCounts: const {'todo_saas': 3},
+        ),
+      );
+
+      expect(viewModel.state.outsourceProjects, hasLength(1));
+      expect(viewModel.state.outsourceProjects.single.actionLabel, '다시 수주');
+      expect(viewModel.state.outsourceProjects.single.countLabel, '완료 2회');
+      expect(viewModel.state.operatingProjects, hasLength(1));
+      expect(viewModel.state.operatingProjects.single.badgeLabel, '3개 운영');
+      expect(
+        viewModel.state.operatingProjects.single.primaryRewardLabel,
+        '총 수익 +75/s',
+      );
+
       viewModel.dispose();
+      context.gameSessionRepository.dispose();
     });
 
     test('Repository 오류를 오류 상태로 변환한다', () async {
       final repository = _FakeProjectRepository(
         onGetProjects: (_) => Future.error(const FormatException('invalid')),
       );
-      final viewModel = ProjectsViewModel(repository);
+      final context = _TestContext(repository);
+      final viewModel = context.viewModel;
 
       await viewModel.loadProjects();
 
@@ -55,6 +78,7 @@ void main() {
       expect(viewModel.state.errorMessage, isNotEmpty);
 
       viewModel.dispose();
+      context.gameSessionRepository.dispose();
     });
 
     test('재시도하면 강제 새로고침을 요청한다', () async {
@@ -65,7 +89,8 @@ void main() {
           return _projects;
         },
       );
-      final viewModel = ProjectsViewModel(repository);
+      final context = _TestContext(repository);
+      final viewModel = context.viewModel;
 
       await viewModel.retry();
 
@@ -73,8 +98,23 @@ void main() {
       expect(viewModel.state.status, ProjectsStatus.success);
 
       viewModel.dispose();
+      context.gameSessionRepository.dispose();
     });
   });
+}
+
+final class _TestContext {
+  _TestContext(ProjectRepository projectRepository) {
+    gameSessionRepository = InMemoryGameSessionRepository();
+    viewModel = ProjectsViewModel(
+      projectRepository,
+      gameSessionRepository,
+      StartProjectUseCase(projectRepository, gameSessionRepository),
+    );
+  }
+
+  late final InMemoryGameSessionRepository gameSessionRepository;
+  late final ProjectsViewModel viewModel;
 }
 
 final _projects = <Project>[
