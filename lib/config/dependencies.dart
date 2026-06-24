@@ -1,9 +1,11 @@
+import '../data/repositories/developer_repository.dart';
 import '../data/repositories/in_memory_game_session_repository.dart';
 import '../data/repositories/persistent_game_session_repository.dart';
 import '../data/repositories/project_repository.dart';
 import '../data/services/json_asset_service.dart';
 import '../data/services/local_save_service.dart';
 import '../data/services/string_key_value_store.dart';
+import '../domain/repositories/developer_repository.dart';
 import '../domain/repositories/game_session_repository.dart';
 import '../domain/repositories/project_repository.dart';
 import '../domain/use_cases/start_project_use_case.dart';
@@ -15,6 +17,7 @@ import '../ui/workspace/workspace_view_model.dart';
 class AppDependencies {
   AppDependencies._({
     required this.jsonAssetService,
+    required this.developerRepository,
     required this.projectRepository,
     required this.gameSessionRepository,
   }) {
@@ -41,6 +44,7 @@ class AppDependencies {
 
   static AppDependencies create() {
     final jsonAssetService = JsonAssetService();
+    final developerRepository = AssetDeveloperRepository(jsonAssetService);
     final projectRepository = AssetProjectRepository(jsonAssetService);
     final keyValueStore = SharedPreferencesAsyncStore();
     final localSaveService = LocalSaveService(keyValueStore);
@@ -49,6 +53,7 @@ class AppDependencies {
     );
     return AppDependencies._(
       jsonAssetService: jsonAssetService,
+      developerRepository: developerRepository,
       projectRepository: projectRepository,
       gameSessionRepository: gameSessionRepository,
     );
@@ -65,12 +70,14 @@ class AppDependencies {
     final jsonAssetService = JsonAssetService();
     return AppDependencies._(
       jsonAssetService: jsonAssetService,
+      developerRepository: AssetDeveloperRepository(jsonAssetService),
       projectRepository: AssetProjectRepository(jsonAssetService),
       gameSessionRepository: InMemoryGameSessionRepository(),
     );
   }
 
   final JsonAssetService jsonAssetService;
+  final DeveloperRepository developerRepository;
   final ProjectRepository projectRepository;
   final GameSessionRepository gameSessionRepository;
   late final StartProjectUseCase startProjectUseCase;

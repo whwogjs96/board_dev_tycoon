@@ -1,0 +1,192 @@
+{
+  "schemaVersion": 1,
+  "developers": [
+    {
+      "id": "kim_minjun",
+      "name": "김민준",
+      "grade": "d",
+      "parts": ["web"],
+      "codePerSecond": 4,
+      "salary": 100,
+      "stress": 0,
+      "hireCost": 300,
+      "traitIds": ["low_salary"]
+    },
+    {
+      "id": "lee_seoyeon",
+      "name": "이서연",
+      "grade": "d",
+      "parts": ["android"],
+      "codePerSecond": 5,
+      "salary": 130,
+      "stress": 5,
+      "hireCost": 420,
+      "traitIds": ["click_support"]
+    },
+    {
+      "id": "park_jihun",
+      "name": "박지훈",
+      "grade": "d",
+      "parts": ["ios"],
+      "codePerSecond": 4,
+      "salary": 140,
+      "stress": 8,
+      "hireCost": 450,
+      "traitIds": ["app_progress"]
+    },
+    {
+      "id": "choi_yujin",
+      "name": "최유진",
+      "grade": "d",
+      "parts": ["server"],
+      "codePerSecond": 7,
+      "salary": 180,
+      "stress": 10,
+      "hireCost": 600,
+      "traitIds": []
+    },
+    {
+      "id": "jung_hyeonwoo",
+      "name": "정현우",
+      "grade": "c",
+      "parts": ["web"],
+      "codePerSecond": 18,
+      "salary": 500,
+      "stress": 22,
+      "hireCost": 1800,
+      "traitIds": ["web_progress"]
+    },
+    {
+      "id": "han_jimin",
+      "name": "한지민",
+      "grade": "c",
+      "parts": ["android"],
+      "codePerSecond": 16,
+      "salary": 460,
+      "stress": 20,
+      "hireCost": 1650,
+      "traitIds": ["equipment_enthusiast"]
+    },
+    {
+      "id": "yoon_seojun",
+      "name": "윤서준",
+      "grade": "c",
+      "parts": ["ios"],
+      "codePerSecond": 15,
+      "salary": 480,
+      "stress": 24,
+      "hireCost": 1700,
+      "traitIds": ["app_progress"]
+    },
+    {
+      "id": "lim_subin",
+      "name": "임수빈",
+      "grade": "c",
+      "parts": ["server"],
+      "codePerSecond": 14,
+      "salary": 350,
+      "stress": 18,
+      "hireCost": 1450,
+      "traitIds": ["server_progress"]
+    },
+    {
+      "id": "kang_doyun",
+      "name": "강도윤",
+      "grade": "b",
+      "parts": ["android"],
+      "codePerSecond": 42,
+      "salary": 1300,
+      "stress": 42,
+      "hireCost": 5200,
+      "traitIds": ["app_maintenance"]
+    },
+    {
+      "id": "oh_harin",
+      "name": "오하린",
+      "grade": "b",
+      "parts": ["ios"],
+      "codePerSecond": 40,
+      "salary": 1400,
+      "stress": 45,
+      "hireCost": 5500,
+      "traitIds": ["ios_reward"]
+    },
+    {
+      "id": "song_jaehyeon",
+      "name": "송재현",
+      "grade": "b",
+      "parts": ["server"],
+      "codePerSecond": 55,
+      "salary": 1800,
+      "stress": 55,
+      "hireCost": 6800,
+      "traitIds": ["product_income"]
+    },
+    {
+      "id": "bae_jiwoo",
+      "name": "배지우",
+      "grade": "b",
+      "parts": ["web"],
+      "codePerSecond": 48,
+      "salary": 1550,
+      "stress": 50,
+      "hireCost": 6100,
+      "traitIds": ["documentation_expert"]
+    },
+    {
+      "id": "kwon_minseok",
+      "name": "권민석",
+      "grade": "a",
+      "parts": ["server"],
+      "codePerSecond": 120,
+      "salary": 5500,
+      "stress": 82,
+      "hireCost": 22000,
+      "traitIds": ["maintenance_efficiency"]
+    },
+    {
+      "id": "moon_chaewon",
+      "name": "문채원",
+      "grade": "a",
+      "parts": ["web", "server"],
+      "codePerSecond": 140,
+      "salary": 6800,
+      "stress": 95,
+      "hireCost": 28000,
+      "traitIds": ["all_project_progress"]
+    },
+    {
+      "id": "jo_seonghun",
+      "name": "조성훈",
+      "grade": "a",
+      "parts": ["android", "ios"],
+      "codePerSecond": 110,
+      "salary": 6200,
+      "stress": 90,
+      "hireCost": 26000,
+      "traitIds": ["cross_platform"]
+    },
+    {
+      "id": "shin_taeyoung",
+      "name": "신태영",
+      "grade": "s",
+      "parts": ["server"],
+      "codePerSecond": 320,
+      "salary": 18000,
+      "stress": 130,
+      "hireCost": 85000,
+      "traitIds": ["operation_income"]
+    },
+    {
+      "id": "na_yerin",
+      "name": "나예린",
+      "grade": "s",
+      "parts": ["android", "ios"],
+      "codePerSecond": 280,
+      "salary": 22000,
+      "stress": 145,
+      "hireCost": 100000,
+      "traitIds": ["cross_platform_master"]
+    }
+  ]
+}

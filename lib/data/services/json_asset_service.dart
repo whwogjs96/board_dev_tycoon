@@ -8,6 +8,16 @@ class JsonAssetService {
 
   final AssetBundle _assetBundle;
 
+  Future<Map<String, Object?>> loadObject(String assetPath) async {
+    final rawJson = await _assetBundle.loadString(assetPath);
+    final decoded = jsonDecode(rawJson);
+
+    if (decoded is! Map<String, Object?>) {
+      throw FormatException('JSON 최상위 값은 객체여야 합니다.', assetPath);
+    }
+    return Map.unmodifiable(decoded);
+  }
+
   Future<List<Map<String, Object?>>> loadObjectList(String assetPath) async {
     final rawJson = await _assetBundle.loadString(assetPath);
     final decoded = jsonDecode(rawJson);

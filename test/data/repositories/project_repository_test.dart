@@ -86,6 +86,11 @@ final class _FakeJsonAssetService implements JsonAssetService {
   int loadCount = 0;
 
   @override
+  Future<Map<String, Object?>> loadObject(String assetPath) {
+    throw UnimplementedError();
+  }
+
+  @override
   Future<List<Map<String, Object?>>> loadObjectList(String assetPath) async {
     loadCount += 1;
     return _data;
