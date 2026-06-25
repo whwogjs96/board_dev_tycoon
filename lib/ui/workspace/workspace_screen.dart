@@ -274,6 +274,7 @@ class _CodeButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
+      width: double.infinity,
       height: 112,
       child: FilledButton(
         key: const Key('write-code-button'),
