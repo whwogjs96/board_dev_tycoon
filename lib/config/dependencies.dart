@@ -10,6 +10,7 @@ import '../domain/repositories/game_session_repository.dart';
 import '../domain/repositories/project_repository.dart';
 import '../domain/use_cases/start_project_use_case.dart';
 import '../domain/use_cases/write_code_use_case.dart';
+import '../ui/developers/developers_view_model.dart';
 import '../ui/main_shell/main_shell_view_model.dart';
 import '../ui/projects/projects_view_model.dart';
 import '../ui/workspace/workspace_view_model.dart';
@@ -30,6 +31,7 @@ class AppDependencies {
       gameSessionRepository,
     );
     mainShellViewModel = MainShellViewModel(gameSessionRepository);
+    developersViewModel = DevelopersViewModel(developerRepository);
     projectsViewModel = ProjectsViewModel(
       projectRepository,
       gameSessionRepository,
@@ -83,11 +85,13 @@ class AppDependencies {
   late final StartProjectUseCase startProjectUseCase;
   late final WriteCodeUseCase writeCodeUseCase;
   late final MainShellViewModel mainShellViewModel;
+  late final DevelopersViewModel developersViewModel;
   late final ProjectsViewModel projectsViewModel;
   late final WorkspaceViewModel workspaceViewModel;
 
   void dispose() {
     mainShellViewModel.dispose();
+    developersViewModel.dispose();
     projectsViewModel.dispose();
     workspaceViewModel.dispose();
     gameSessionRepository.dispose();

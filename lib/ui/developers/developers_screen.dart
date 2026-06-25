@@ -1,22 +1,599 @@
 import 'package:flutter/material.dart';
 
+import '../../domain/models/developer_grade.dart';
+import '../../domain/models/developer_part.dart';
+import '../core/themes/app_theme.dart';
 import '../core/widgets/page_heading.dart';
+import '../core/widgets/pill.dart';
 import '../core/widgets/section_screen.dart';
+import 'developers_ui_state.dart';
+import 'developers_view_model.dart';
 
-class DevelopersScreen extends StatelessWidget {
-  const DevelopersScreen({super.key});
+class DevelopersScreen extends StatefulWidget {
+  const DevelopersScreen({super.key, required this.viewModel});
+
+  final DevelopersViewModel viewModel;
+
+  @override
+  State<DevelopersScreen> createState() => _DevelopersScreenState();
+}
+
+class _DevelopersScreenState extends State<DevelopersScreen> {
+  @override
+  void initState() {
+    super.initState();
+    widget.viewModel.loadDevelopers();
+  }
+
+  @override
+  void didUpdateWidget(covariant DevelopersScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.viewModel != widget.viewModel) {
+      widget.viewModel.loadDevelopers();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return const SectionScreen(
-      storageKey: 'developers',
-      heading: PageHeading(title: '개발자', subtitle: '팀의 생산량과 월급, 스트레스를 관리하세요.'),
-      tabs: ['재직자 0/1', '채용 후보'],
-      child: EmptySection(
-        icon: Icons.person_search_outlined,
-        title: '아직 혼자 일하고 있어요',
-        message: '첫 외주를 완료하면 개발자를 채용할 수 있습니다.',
+    return ListenableBuilder(
+      listenable: widget.viewModel,
+      builder: (context, _) {
+        final state = widget.viewModel.state;
+        return DefaultTabController(
+          length: 2,
+          initialIndex: 1,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const PageHeading(
+                  title: '개발자',
+                  subtitle: '팀의 생산량과 월급, 스트레스를 관리하세요.',
+                ),
+                const SizedBox(height: 18),
+                _DeveloperTabBar(candidateCount: state.candidates.length),
+                const SizedBox(height: 12),
+                Expanded(child: _buildContent(state)),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildContent(DevelopersUiState state) {
+    return switch (state.status) {
+      DevelopersStatus.initial || DevelopersStatus.loading => const Center(
+        child: CircularProgressIndicator(),
+      ),
+      DevelopersStatus.error => _DeveloperLoadError(
+        message: state.errorMessage ?? '알 수 없는 오류가 발생했습니다.',
+        onRetry: widget.viewModel.retry,
+      ),
+      DevelopersStatus.success => TabBarView(
+        children: [
+          const EmptySection(
+            icon: Icons.groups_2_outlined,
+            title: '재직 중인 개발자가 없습니다.',
+            message: '채용 후보에서 첫 개발자를 고용하세요.',
+          ),
+          Column(
+            children: [
+              _DeveloperFilters(
+                selectedGrade: state.selectedGrade,
+                selectedPart: state.selectedPart,
+                onGradeChanged: widget.viewModel.selectGrade,
+                onPartChanged: widget.viewModel.selectPart,
+              ),
+              const SizedBox(height: 12),
+              Expanded(
+                child: _CandidateList(
+                  candidates: state.candidates,
+                  onCandidateTap: _showDeveloperDetails,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    };
+  }
+
+  void _showDeveloperDetails(DeveloperListItemUiModel developer) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => _DeveloperDetailsSheet(developer: developer),
+    );
+  }
+}
+
+class _DeveloperTabBar extends StatelessWidget {
+  const _DeveloperTabBar({required this.candidateCount});
+
+  final int candidateCount;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 44,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEDF0F2),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: TabBar(
+        indicatorSize: TabBarIndicatorSize.tab,
+        dividerColor: Colors.transparent,
+        indicator: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(6),
+        ),
+        labelColor: AppColors.textPrimary,
+        unselectedLabelColor: AppColors.textSecondary,
+        labelStyle: const TextStyle(fontWeight: FontWeight.w800),
+        tabs: [
+          const Tab(text: '재직자 0'),
+          Tab(text: '채용 후보 $candidateCount'),
+        ],
       ),
     );
   }
+}
+
+class _DeveloperFilters extends StatelessWidget {
+  const _DeveloperFilters({
+    required this.selectedGrade,
+    required this.selectedPart,
+    required this.onGradeChanged,
+    required this.onPartChanged,
+  });
+
+  final DeveloperGrade? selectedGrade;
+  final DeveloperPart? selectedPart;
+  final ValueChanged<DeveloperGrade?> onGradeChanged;
+  final ValueChanged<DeveloperPart?> onPartChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: _FilterDropdown<DeveloperGrade>(
+            label: '등급',
+            value: selectedGrade,
+            allLabel: '전체 등급',
+            values: DeveloperGrade.values,
+            itemLabel: (grade) => grade.name.toUpperCase(),
+            onChanged: onGradeChanged,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _FilterDropdown<DeveloperPart>(
+            label: '파트',
+            value: selectedPart,
+            allLabel: '전체 파트',
+            values: DeveloperPart.values,
+            itemLabel: _partLabel,
+            onChanged: onPartChanged,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _FilterDropdown<T> extends StatelessWidget {
+  const _FilterDropdown({
+    required this.label,
+    required this.value,
+    required this.allLabel,
+    required this.values,
+    required this.itemLabel,
+    required this.onChanged,
+  });
+
+  final String label;
+  final T? value;
+  final String allLabel;
+  final List<T> values;
+  final String Function(T value) itemLabel;
+  final ValueChanged<T?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return DropdownButtonFormField<T?>(
+      value: value,
+      isExpanded: true,
+      decoration: InputDecoration(
+        labelText: label,
+        filled: true,
+        fillColor: AppColors.surface,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(6),
+          borderSide: const BorderSide(color: AppColors.border),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(6),
+          borderSide: const BorderSide(color: AppColors.border),
+        ),
+      ),
+      items: [
+        DropdownMenuItem<T?>(value: null, child: Text(allLabel)),
+        for (final item in values)
+          DropdownMenuItem<T?>(value: item, child: Text(itemLabel(item))),
+      ],
+      onChanged: onChanged,
+    );
+  }
+}
+
+class _CandidateList extends StatelessWidget {
+  const _CandidateList({
+    required this.candidates,
+    required this.onCandidateTap,
+  });
+
+  final List<DeveloperListItemUiModel> candidates;
+  final ValueChanged<DeveloperListItemUiModel> onCandidateTap;
+
+  @override
+  Widget build(BuildContext context) {
+    if (candidates.isEmpty) {
+      return const EmptySection(
+        icon: Icons.filter_alt_off_outlined,
+        title: '조건에 맞는 개발자가 없습니다.',
+        message: '등급 또는 파트 조건을 변경하세요.',
+      );
+    }
+
+    return ListView.separated(
+      key: const PageStorageKey('developer-candidates'),
+      padding: const EdgeInsets.only(bottom: 28),
+      itemCount: candidates.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
+      itemBuilder: (context, index) {
+        final developer = candidates[index];
+        return _DeveloperListItem(
+          developer: developer,
+          onTap: () => onCandidateTap(developer),
+        );
+      },
+    );
+  }
+}
+
+class _DeveloperListItem extends StatelessWidget {
+  const _DeveloperListItem({required this.developer, required this.onTap});
+
+  final DeveloperListItemUiModel developer;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final gradeColor = _gradeColor(developer.gradeLabel);
+    return Card(
+      child: InkWell(
+        key: Key('developer-${developer.id}'),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  CircleAvatar(
+                    radius: 21,
+                    backgroundColor: gradeColor.withValues(alpha: 0.14),
+                    child: Text(
+                      developer.name.substring(0, 1),
+                      style: TextStyle(
+                        color: gradeColor,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          developer.name,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 5),
+                        Wrap(
+                          spacing: 5,
+                          runSpacing: 5,
+                          children: [
+                            Pill(
+                              label: developer.gradeLabel,
+                              color: gradeColor,
+                            ),
+                            for (final part in developer.parts)
+                              Pill(label: part, color: AppColors.progress),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppColors.textSecondary,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: _DeveloperMetric(
+                      icon: Icons.data_object_rounded,
+                      label: '생산량',
+                      value: developer.codePerSecondLabel,
+                      color: AppColors.code,
+                    ),
+                  ),
+                  Expanded(
+                    child: _DeveloperMetric(
+                      icon: Icons.payments_outlined,
+                      label: '월급',
+                      value: developer.salaryLabel,
+                      color: AppColors.money,
+                    ),
+                  ),
+                  Expanded(
+                    child: _DeveloperMetric(
+                      icon: Icons.psychology_alt_outlined,
+                      label: '스트레스',
+                      value: developer.stressLabel,
+                      color: AppColors.warning,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  const Icon(
+                    Icons.handshake_outlined,
+                    size: 17,
+                    color: AppColors.textSecondary,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    '고용 비용 ${developer.hireCostLabel}',
+                    style: const TextStyle(
+                      color: AppColors.textPrimary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  if (developer.traitLabels.isNotEmpty) ...[
+                    const Spacer(),
+                    Flexible(
+                      child: Text(
+                        developer.traitLabels.first,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.end,
+                        style: const TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DeveloperMetric extends StatelessWidget {
+  const _DeveloperMetric({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(icon, size: 15, color: color),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                label,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 11),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 3),
+        Text(
+          value,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            color: AppColors.textPrimary,
+            fontSize: 12,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _DeveloperDetailsSheet extends StatelessWidget {
+  const _DeveloperDetailsSheet({required this.developer});
+
+  final DeveloperListItemUiModel developer;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    developer.name,
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
+                ),
+                Pill(
+                  label: developer.gradeLabel,
+                  color: _gradeColor(developer.gradeLabel),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final part in developer.parts)
+                  Pill(label: part, color: AppColors.progress),
+              ],
+            ),
+            const SizedBox(height: 22),
+            _DetailRow(label: '코드 생산량', value: developer.codePerSecondLabel),
+            _DetailRow(label: '월급', value: developer.salaryLabel),
+            _DetailRow(label: '필요 복지 점수', value: developer.stressLabel),
+            _DetailRow(label: '고용 비용', value: developer.hireCostLabel),
+            const SizedBox(height: 18),
+            Text('특성', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            if (developer.traitLabels.isEmpty)
+              const Text('특성 없음')
+            else
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final trait in developer.traitLabels)
+                    Pill(label: trait, color: AppColors.welfare),
+                ],
+              ),
+            const SizedBox(height: 24),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: null,
+                icon: const Icon(Icons.person_add_alt_1_rounded),
+                label: const Text('고용'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DetailRow extends StatelessWidget {
+  const _DetailRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 9),
+      child: Row(
+        children: [
+          Expanded(child: Text(label)),
+          Text(
+            value,
+            style: const TextStyle(
+              color: AppColors.textPrimary,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DeveloperLoadError extends StatelessWidget {
+  const _DeveloperLoadError({required this.message, required this.onRetry});
+
+  final String message;
+  final Future<void> Function() onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.error_outline_rounded,
+              size: 42,
+              color: AppColors.danger,
+            ),
+            const SizedBox(height: 12),
+            Text(message, textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('다시 시도'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+String _partLabel(DeveloperPart part) {
+  return switch (part) {
+    DeveloperPart.android => 'Android',
+    DeveloperPart.ios => 'iOS',
+    DeveloperPart.web => '웹',
+    DeveloperPart.server => '서버',
+  };
+}
+
+Color _gradeColor(String grade) {
+  return switch (grade) {
+    'C' => AppColors.code,
+    'B' => AppColors.progress,
+    'A' => const Color(0xFF9B72CF),
+    'S' => const Color(0xFFC99B2E),
+    _ => AppColors.textSecondary,
+  };
 }

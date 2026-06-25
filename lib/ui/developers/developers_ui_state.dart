@@ -1,0 +1,46 @@
+import '../../domain/models/developer_grade.dart';
+import '../../domain/models/developer_part.dart';
+
+enum DevelopersStatus { initial, loading, success, error }
+
+class DevelopersUiState {
+  const DevelopersUiState({
+    required this.status,
+    this.candidates = const [],
+    this.selectedGrade,
+    this.selectedPart,
+    this.errorMessage,
+  });
+
+  const DevelopersUiState.initial() : this(status: DevelopersStatus.initial);
+
+  final DevelopersStatus status;
+  final List<DeveloperListItemUiModel> candidates;
+  final DeveloperGrade? selectedGrade;
+  final DeveloperPart? selectedPart;
+  final String? errorMessage;
+}
+
+class DeveloperListItemUiModel {
+  const DeveloperListItemUiModel({
+    required this.id,
+    required this.name,
+    required this.gradeLabel,
+    required this.parts,
+    required this.codePerSecondLabel,
+    required this.salaryLabel,
+    required this.stressLabel,
+    required this.hireCostLabel,
+    required this.traitLabels,
+  });
+
+  final String id;
+  final String name;
+  final String gradeLabel;
+  final List<String> parts;
+  final String codePerSecondLabel;
+  final String salaryLabel;
+  final String stressLabel;
+  final String hireCostLabel;
+  final List<String> traitLabels;
+}
