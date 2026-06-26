@@ -8,6 +8,8 @@ import '../data/services/string_key_value_store.dart';
 import '../domain/repositories/developer_repository.dart';
 import '../domain/repositories/game_session_repository.dart';
 import '../domain/repositories/project_repository.dart';
+import '../domain/use_cases/developer_employment_use_cases.dart';
+import '../domain/use_cases/generate_developer_candidates_use_case.dart';
 import '../domain/use_cases/start_project_use_case.dart';
 import '../domain/use_cases/write_code_use_case.dart';
 import '../ui/developers/developers_view_model.dart';
@@ -24,14 +26,27 @@ class AppDependencies {
   }) {
     startProjectUseCase = StartProjectUseCase(
       projectRepository,
+      developerRepository,
       gameSessionRepository,
     );
     writeCodeUseCase = WriteCodeUseCase(
       projectRepository,
       gameSessionRepository,
     );
+    hireDeveloperUseCase = HireDeveloperUseCase(
+      developerRepository,
+      gameSessionRepository,
+    );
+    fireDeveloperUseCase = FireDeveloperUseCase(gameSessionRepository);
+    generateDeveloperCandidatesUseCase = GenerateDeveloperCandidatesUseCase(
+      developerRepository,
+      projectRepository,
+      gameSessionRepository,
+    );
     mainShellViewModel = MainShellViewModel(gameSessionRepository);
-    developersViewModel = DevelopersViewModel(developerRepository);
+    developersViewModel = DevelopersViewModel(
+      generateDeveloperCandidatesUseCase,
+    );
     projectsViewModel = ProjectsViewModel(
       projectRepository,
       gameSessionRepository,
@@ -84,6 +99,10 @@ class AppDependencies {
   final GameSessionRepository gameSessionRepository;
   late final StartProjectUseCase startProjectUseCase;
   late final WriteCodeUseCase writeCodeUseCase;
+  late final HireDeveloperUseCase hireDeveloperUseCase;
+  late final FireDeveloperUseCase fireDeveloperUseCase;
+  late final GenerateDeveloperCandidatesUseCase
+  generateDeveloperCandidatesUseCase;
   late final MainShellViewModel mainShellViewModel;
   late final DevelopersViewModel developersViewModel;
   late final ProjectsViewModel projectsViewModel;

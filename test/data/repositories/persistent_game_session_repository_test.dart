@@ -24,10 +24,12 @@ void main() {
         GameSaveDto.fromDomain(
           GameSessionState(
             money: 750,
+            welfareScore: 8,
             activeProjectId: 'internal_admin_page',
             projectProgress: const {'internal_admin_page': 80},
             outsourceCompletionCounts: const {'landing_page': 2},
             runningProductCounts: const {'todo_saas': 3},
+            hiredDeveloperIds: const {'kim_minjun'},
           ),
           savedAt: DateTime.utc(2026, 6, 23),
         ),
@@ -42,10 +44,12 @@ void main() {
 
       final restored = context.repository.currentState;
       expect(restored.money, 750);
+      expect(restored.welfareScore, 8);
       expect(restored.activeProjectId, 'internal_admin_page');
       expect(restored.progressFor('internal_admin_page'), 80);
       expect(restored.outsourceCompletionCount('landing_page'), 2);
       expect(restored.runningProductCount('todo_saas'), 3);
+      expect(restored.hiredDeveloperIds, {'kim_minjun'});
 
       context.dispose();
     });
@@ -57,7 +61,9 @@ void main() {
       context.repository.save(
         GameSessionState(
           money: 300,
+          welfareScore: 4,
           outsourceCompletionCounts: const {'landing_page': 1},
+          hiredDeveloperIds: const {'kim_minjun'},
         ),
       );
       await context.repository.flush();
@@ -65,7 +71,9 @@ void main() {
       final saved = await context.localSaveService.load();
       expect(saved, isNotNull);
       expect(saved!.money, 300);
+      expect(saved.welfareScore, 4);
       expect(saved.outsourceCompletionCounts['landing_page'], 1);
+      expect(saved.hiredDeveloperIds, {'kim_minjun'});
       expect(saved.lastSavedAt, DateTime.utc(2026, 6, 23, 15));
 
       context.dispose();

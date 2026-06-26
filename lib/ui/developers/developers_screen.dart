@@ -159,30 +159,33 @@ class _DeveloperFilters extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: _FilterDropdown<DeveloperGrade>(
-            label: '등급',
-            value: selectedGrade,
-            allLabel: '전체 등급',
-            values: DeveloperGrade.values,
-            itemLabel: (grade) => grade.name.toUpperCase(),
-            onChanged: onGradeChanged,
+    return SizedBox(
+      height: 62,
+      child: Row(
+        children: [
+          Expanded(
+            child: _FilterDropdown<DeveloperGrade>(
+              label: '등급',
+              value: selectedGrade,
+              allLabel: '전체 등급',
+              values: DeveloperGrade.values,
+              itemLabel: (grade) => grade.name.toUpperCase(),
+              onChanged: onGradeChanged,
+            ),
           ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _FilterDropdown<DeveloperPart>(
-            label: '파트',
-            value: selectedPart,
-            allLabel: '전체 파트',
-            values: DeveloperPart.values,
-            itemLabel: _partLabel,
-            onChanged: onPartChanged,
+          const SizedBox(width: 10),
+          Expanded(
+            child: _FilterDropdown<DeveloperPart>(
+              label: '파트',
+              value: selectedPart,
+              allLabel: '전체 파트',
+              values: DeveloperPart.values,
+              itemLabel: _partLabel,
+              onChanged: onPartChanged,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -211,9 +214,15 @@ class _FilterDropdown<T> extends StatelessWidget {
       isExpanded: true,
       decoration: InputDecoration(
         labelText: label,
+        floatingLabelBehavior: FloatingLabelBehavior.always,
+        floatingLabelStyle: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: AppColors.textSecondary,
+        ),
         filled: true,
         fillColor: AppColors.surface,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        contentPadding: const EdgeInsets.fromLTRB(12, 18, 12, 10),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(6),
           borderSide: const BorderSide(color: AppColors.border),
@@ -332,33 +341,11 @@ class _DeveloperListItem extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: _DeveloperMetric(
-                      icon: Icons.data_object_rounded,
-                      label: '생산량',
-                      value: developer.codePerSecondLabel,
-                      color: AppColors.code,
-                    ),
-                  ),
-                  Expanded(
-                    child: _DeveloperMetric(
-                      icon: Icons.payments_outlined,
-                      label: '월급',
-                      value: developer.salaryLabel,
-                      color: AppColors.money,
-                    ),
-                  ),
-                  Expanded(
-                    child: _DeveloperMetric(
-                      icon: Icons.psychology_alt_outlined,
-                      label: '스트레스',
-                      value: developer.stressLabel,
-                      color: AppColors.warning,
-                    ),
-                  ),
-                ],
+              _DeveloperStatBars(
+                developer: developer,
+                maxValues: _DeveloperStatMaxValues.forGrade(
+                  developer.gradeLabel,
+                ),
               ),
               const SizedBox(height: 12),
               Row(
@@ -402,49 +389,146 @@ class _DeveloperListItem extends StatelessWidget {
   }
 }
 
-class _DeveloperMetric extends StatelessWidget {
-  const _DeveloperMetric({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.color,
-  });
+class _DeveloperStatBars extends StatelessWidget {
+  const _DeveloperStatBars({required this.developer, required this.maxValues});
 
-  final IconData icon;
-  final String label;
-  final String value;
-  final Color color;
+  final DeveloperListItemUiModel developer;
+  final _DeveloperStatMaxValues maxValues;
 
   @override
   Widget build(BuildContext context) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Icon(icon, size: 15, color: color),
-            const SizedBox(width: 4),
-            Flexible(
-              child: Text(
-                label,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 11),
-              ),
-            ),
-          ],
+        _DeveloperStatBar(
+          label: '코드 생산량',
+          valueLabel: developer.codePerSecondLabel,
+          value: developer.codePerSecond,
+          maxValue: maxValues.codePerSecond,
+          color: AppColors.code,
         ),
-        const SizedBox(height: 3),
-        Text(
-          value,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: AppColors.textPrimary,
-            fontSize: 12,
-            fontWeight: FontWeight.w800,
+        const SizedBox(height: 7),
+        _DeveloperStatBar(
+          label: '월급 부담',
+          valueLabel: developer.salaryLabel,
+          value: developer.salary,
+          maxValue: maxValues.salary,
+          color: AppColors.money,
+        ),
+        const SizedBox(height: 7),
+        _DeveloperStatBar(
+          label: '스트레스',
+          valueLabel: developer.stressLabel,
+          value: developer.stress,
+          maxValue: maxValues.stress,
+          color: AppColors.warning,
+        ),
+      ],
+    );
+  }
+}
+
+class _DeveloperStatBar extends StatelessWidget {
+  const _DeveloperStatBar({
+    required this.label,
+    required this.valueLabel,
+    required this.value,
+    required this.maxValue,
+    required this.color,
+  });
+
+  final String label;
+  final String valueLabel;
+  final int value;
+  final int maxValue;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final ratio = maxValue <= 0 ? 0.0 : (value / maxValue).clamp(0.0, 1.0);
+    return Row(
+      children: [
+        SizedBox(
+          width: 74,
+          child: Text(
+            label,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(99),
+            child: LinearProgressIndicator(
+              minHeight: 8,
+              value: ratio,
+              backgroundColor: const Color(0xFFE8EEF7),
+              color: color,
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        SizedBox(
+          width: 68,
+          child: Text(
+            valueLabel,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.end,
+            style: const TextStyle(
+              color: AppColors.textPrimary,
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+            ),
           ),
         ),
       ],
     );
+  }
+}
+
+class _DeveloperStatMaxValues {
+  const _DeveloperStatMaxValues({
+    required this.codePerSecond,
+    required this.salary,
+    required this.stress,
+  });
+
+  final int codePerSecond;
+  final int salary;
+  final int stress;
+
+  static _DeveloperStatMaxValues forGrade(String gradeLabel) {
+    return switch (gradeLabel) {
+      'S' => const _DeveloperStatMaxValues(
+        codePerSecond: 350,
+        salary: 25000,
+        stress: 160,
+      ),
+      'A' => const _DeveloperStatMaxValues(
+        codePerSecond: 160,
+        salary: 8000,
+        stress: 100,
+      ),
+      'B' => const _DeveloperStatMaxValues(
+        codePerSecond: 70,
+        salary: 2000,
+        stress: 60,
+      ),
+      'C' => const _DeveloperStatMaxValues(
+        codePerSecond: 25,
+        salary: 600,
+        stress: 25,
+      ),
+      _ => const _DeveloperStatMaxValues(
+        codePerSecond: 10,
+        salary: 200,
+        stress: 10,
+      ),
+    };
   }
 }
 

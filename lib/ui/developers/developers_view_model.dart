@@ -3,16 +3,16 @@ import 'package:flutter/foundation.dart';
 import '../../domain/models/developer.dart';
 import '../../domain/models/developer_grade.dart';
 import '../../domain/models/developer_part.dart';
-import '../../domain/repositories/developer_repository.dart';
+import '../../domain/use_cases/generate_developer_candidates_use_case.dart';
 import 'developers_ui_state.dart';
 
 class DevelopersViewModel extends ChangeNotifier {
-  DevelopersViewModel(this._developerRepository);
+  DevelopersViewModel(this._generateDeveloperCandidatesUseCase);
 
-  final DeveloperRepository _developerRepository;
+  final GenerateDeveloperCandidatesUseCase _generateDeveloperCandidatesUseCase;
 
   DevelopersUiState _state = const DevelopersUiState.initial();
-  List<Developer> _developers = const [];
+  List<Developer> _candidates = const [];
   bool _isLoading = false;
   bool _isDisposed = false;
 
@@ -32,7 +32,7 @@ class DevelopersViewModel extends ChangeNotifier {
     _notifyListeners();
 
     try {
-      _developers = await _developerRepository.getDevelopers(
+      _candidates = await _generateDeveloperCandidatesUseCase.execute(
         forceRefresh: forceRefresh,
       );
       _rebuildSuccessState();
@@ -88,7 +88,7 @@ class DevelopersViewModel extends ChangeNotifier {
   void _rebuildSuccessState() {
     final grade = _state.selectedGrade;
     final part = _state.selectedPart;
-    final candidates = _developers
+    final candidates = _candidates
         .where((developer) => grade == null || developer.grade == grade)
         .where((developer) => part == null || developer.supports(part))
         .map(_mapDeveloper)
@@ -108,6 +108,9 @@ class DevelopersViewModel extends ChangeNotifier {
       name: developer.name,
       gradeLabel: developer.grade.name.toUpperCase(),
       parts: List.unmodifiable(developer.parts.map(_partLabel)),
+      codePerSecond: developer.codePerSecond,
+      salary: developer.salary,
+      stress: developer.stress,
       codePerSecondLabel: '${_formatNumber(developer.codePerSecond)} 코드/s',
       salaryLabel: _formatNumber(developer.salary),
       stressLabel: _formatNumber(developer.stress),

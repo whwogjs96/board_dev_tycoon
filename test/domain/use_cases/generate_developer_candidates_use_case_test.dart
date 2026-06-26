@@ -1,0 +1,246 @@
+import 'package:board_dev_tycoon/data/repositories/in_memory_game_session_repository.dart';
+import 'package:board_dev_tycoon/domain/models/developer.dart';
+import 'package:board_dev_tycoon/domain/models/developer_grade.dart';
+import 'package:board_dev_tycoon/domain/models/developer_part.dart';
+import 'package:board_dev_tycoon/domain/models/game_session_state.dart';
+import 'package:board_dev_tycoon/domain/models/project.dart';
+import 'package:board_dev_tycoon/domain/models/project_difficulty.dart';
+import 'package:board_dev_tycoon/domain/models/project_grade.dart';
+import 'package:board_dev_tycoon/domain/repositories/developer_repository.dart';
+import 'package:board_dev_tycoon/domain/repositories/project_repository.dart';
+import 'package:board_dev_tycoon/domain/use_cases/generate_developer_candidates_use_case.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  group('DeveloperCandidateGradeWeights', () {
+    test('초기 상태는 D급만 등장한다', () {
+      final weights = DeveloperCandidateGradeWeights.fromState(
+        GameSessionState(),
+        _projects,
+      );
+
+      expect(_weightMap(weights), {DeveloperGrade.d: 100});
+    });
+
+    test('초급 외주 2회 완료 시 C급까지 등장한다', () {
+      final weights = DeveloperCandidateGradeWeights.fromState(
+        GameSessionState(outsourceCompletionCounts: const {'landing_page': 2}),
+        _projects,
+      );
+
+      expect(_weightMap(weights), {DeveloperGrade.d: 80, DeveloperGrade.c: 20});
+    });
+
+    test('C급 프로젝트 완료 또는 복지 25 이상이면 B급까지 등장한다', () {
+      final completedCProject = DeveloperCandidateGradeWeights.fromState(
+        GameSessionState(runningProductCounts: const {'todo_saas': 1}),
+        _projects,
+      );
+      final welfare = DeveloperCandidateGradeWeights.fromState(
+        GameSessionState(welfareScore: 25),
+        _projects,
+      );
+
+      expect(_weightMap(completedCProject), {
+        DeveloperGrade.d: 55,
+        DeveloperGrade.c: 35,
+        DeveloperGrade.b: 10,
+      });
+      expect(_weightMap(welfare), _weightMap(completedCProject));
+    });
+
+    test('B급 프로젝트 완료 또는 복지 60 이상이면 A급까지 등장한다', () {
+      final completedBProject = DeveloperCandidateGradeWeights.fromState(
+        GameSessionState(outsourceCompletionCounts: const {'delivery_app': 1}),
+        _projects,
+      );
+      final welfare = DeveloperCandidateGradeWeights.fromState(
+        GameSessionState(welfareScore: 60),
+        _projects,
+      );
+
+      expect(_weightMap(completedBProject), {
+        DeveloperGrade.d: 50,
+        DeveloperGrade.c: 30,
+        DeveloperGrade.b: 15,
+        DeveloperGrade.a: 5,
+      });
+      expect(_weightMap(welfare), _weightMap(completedBProject));
+    });
+
+    test('A급 프로젝트 완료와 복지 100 이상을 모두 만족하면 S급까지 등장한다', () {
+      final weights = DeveloperCandidateGradeWeights.fromState(
+        GameSessionState(
+          welfareScore: 100,
+          outsourceCompletionCounts: const {'fintech_dashboard': 1},
+        ),
+        _projects,
+      );
+
+      expect(_weightMap(weights), {
+        DeveloperGrade.d: 40,
+        DeveloperGrade.c: 30,
+        DeveloperGrade.b: 18,
+        DeveloperGrade.a: 10,
+        DeveloperGrade.s: 2,
+      });
+    });
+  });
+
+  group('GenerateDeveloperCandidatesUseCase', () {
+    test('잠긴 등급 개발자는 후보로 뽑지 않는다', () async {
+      final context = _TestContext(initialState: GameSessionState());
+
+      final candidates = await context.useCase.execute();
+
+      expect(candidates.map((developer) => developer.grade).toSet(), {
+        DeveloperGrade.d,
+      });
+      expect(candidates, hasLength(2));
+
+      context.dispose();
+    });
+
+    test('고용 중인 개발자는 후보에서 제외한다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(hiredDeveloperIds: const {'d_web'}),
+      );
+
+      final candidates = await context.useCase.execute();
+
+      expect(candidates.map((developer) => developer.id), ['d_server']);
+
+      context.dispose();
+    });
+  });
+}
+
+Map<DeveloperGrade, int> _weightMap(DeveloperCandidateGradeWeights weights) {
+  return {for (final entry in weights.entries) entry.grade: entry.weight};
+}
+
+final class _TestContext {
+  _TestContext({required GameSessionState initialState}) {
+    session = InMemoryGameSessionRepository(initialState: initialState);
+    useCase = GenerateDeveloperCandidatesUseCase(
+      _FakeDeveloperRepository(_developers),
+      _FakeProjectRepository(_projects),
+      session,
+      nextRandomInt: (_) => 0,
+    );
+  }
+
+  late final InMemoryGameSessionRepository session;
+  late final GenerateDeveloperCandidatesUseCase useCase;
+
+  void dispose() => session.dispose();
+}
+
+final _developers = <Developer>[
+  Developer(
+    id: 'd_web',
+    name: '김도현',
+    grade: DeveloperGrade.d,
+    parts: const {DeveloperPart.web},
+    codePerSecond: 4,
+    salary: 100,
+    stress: 0,
+    hireCost: 200,
+  ),
+  Developer(
+    id: 'd_server',
+    name: '이서준',
+    grade: DeveloperGrade.d,
+    parts: const {DeveloperPart.server},
+    codePerSecond: 5,
+    salary: 120,
+    stress: 0,
+    hireCost: 240,
+  ),
+  Developer(
+    id: 'c_web',
+    name: '박지민',
+    grade: DeveloperGrade.c,
+    parts: const {DeveloperPart.web},
+    codePerSecond: 12,
+    salary: 350,
+    stress: 18,
+    hireCost: 700,
+  ),
+];
+
+final _projects = <Project>[
+  OutsourceProject(
+    id: 'landing_page',
+    name: '랜딩 페이지 제작',
+    description: '',
+    grade: ProjectGrade.d,
+    requiredCode: 100,
+    difficulty: ProjectDifficulty.beginner,
+    rewardMoney: 300,
+  ),
+  ProductProject(
+    id: 'todo_saas',
+    name: '할 일 관리 SaaS',
+    description: '',
+    grade: ProjectGrade.c,
+    requiredCode: 1500,
+    incomePerSecond: 25,
+    maintenanceCodePerSecond: 25,
+    requiredParts: {DeveloperPart.web: 1, DeveloperPart.server: 1},
+  ),
+  OutsourceProject(
+    id: 'delivery_app',
+    name: '배달앱 클론',
+    description: '',
+    grade: ProjectGrade.b,
+    requiredCode: 2500,
+    difficulty: ProjectDifficulty.advanced,
+    rewardMoney: 9000,
+    requiredParts: {DeveloperPart.android: 1, DeveloperPart.ios: 1},
+  ),
+  OutsourceProject(
+    id: 'fintech_dashboard',
+    name: '핀테크 대시보드',
+    description: '',
+    grade: ProjectGrade.a,
+    requiredCode: 8000,
+    difficulty: ProjectDifficulty.expert,
+    rewardMoney: 35000,
+    requiredParts: {DeveloperPart.web: 2, DeveloperPart.server: 2},
+  ),
+];
+
+final class _FakeDeveloperRepository implements DeveloperRepository {
+  const _FakeDeveloperRepository(this.developers);
+
+  final List<Developer> developers;
+
+  @override
+  Future<List<Developer>> getDevelopers({bool forceRefresh = false}) async =>
+      developers;
+
+  @override
+  Future<Developer?> getDeveloperById(String id) => throw UnimplementedError();
+}
+
+final class _FakeProjectRepository implements ProjectRepository {
+  const _FakeProjectRepository(this.projects);
+
+  final List<Project> projects;
+
+  @override
+  Future<List<Project>> getProjects({bool forceRefresh = false}) async =>
+      projects;
+
+  @override
+  Future<Project?> getProjectById(String id) => throw UnimplementedError();
+
+  @override
+  Future<List<OutsourceProject>> getOutsourceProjects() =>
+      throw UnimplementedError();
+
+  @override
+  Future<List<ProductProject>> getProductProjects() =>
+      throw UnimplementedError();
+}

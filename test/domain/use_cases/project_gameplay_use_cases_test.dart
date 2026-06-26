@@ -1,9 +1,12 @@
 import 'package:board_dev_tycoon/data/repositories/in_memory_game_session_repository.dart';
+import 'package:board_dev_tycoon/domain/models/developer.dart';
+import 'package:board_dev_tycoon/domain/models/developer_grade.dart';
 import 'package:board_dev_tycoon/domain/models/developer_part.dart';
 import 'package:board_dev_tycoon/domain/models/game_session_state.dart';
 import 'package:board_dev_tycoon/domain/models/project.dart';
 import 'package:board_dev_tycoon/domain/models/project_difficulty.dart';
 import 'package:board_dev_tycoon/domain/models/project_grade.dart';
+import 'package:board_dev_tycoon/domain/repositories/developer_repository.dart';
 import 'package:board_dev_tycoon/domain/repositories/project_repository.dart';
 import 'package:board_dev_tycoon/domain/use_cases/start_project_use_case.dart';
 import 'package:board_dev_tycoon/domain/use_cases/write_code_use_case.dart';
@@ -32,6 +35,27 @@ void main() {
       expect(outsourceResult.status, StartProjectStatus.requiresDevelopers);
       expect(productResult.status, StartProjectStatus.requiresDevelopers);
       expect(context.session.currentState.activeProjectId, isNull);
+
+      context.dispose();
+    });
+
+    test('고용된 개발자 파트가 조건을 만족하면 프로젝트를 시작한다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          hiredDeveloperIds: const {'web_dev', 'server_dev'},
+        ),
+      );
+
+      final outsourceResult = await context.startProject.execute('web_server');
+      expect(outsourceResult.status, StartProjectStatus.started);
+      expect(context.session.currentState.activeProjectId, 'web_server');
+
+      context.session.save(
+        context.session.currentState.copyWith(activeProjectId: null),
+      );
+      final productResult = await context.startProject.execute('todo_saas');
+      expect(productResult.status, StartProjectStatus.started);
+      expect(context.session.currentState.activeProjectId, 'todo_saas');
 
       context.dispose();
     });
@@ -170,12 +194,18 @@ void main() {
 final class _TestContext {
   _TestContext({GameSessionState? initialState}) {
     projectRepository = _FakeProjectRepository(_projects);
+    developerRepository = _FakeDeveloperRepository(_developers);
     session = InMemoryGameSessionRepository(initialState: initialState);
-    startProject = StartProjectUseCase(projectRepository, session);
+    startProject = StartProjectUseCase(
+      projectRepository,
+      developerRepository,
+      session,
+    );
     writeCode = WriteCodeUseCase(projectRepository, session);
   }
 
   late final ProjectRepository projectRepository;
+  late final DeveloperRepository developerRepository;
   late final InMemoryGameSessionRepository session;
   late final StartProjectUseCase startProject;
   late final WriteCodeUseCase writeCode;
@@ -224,6 +254,29 @@ final _projects = <Project>[
   ),
 ];
 
+final _developers = <Developer>[
+  Developer(
+    id: 'web_dev',
+    name: '김웹',
+    grade: DeveloperGrade.d,
+    parts: const {DeveloperPart.web},
+    codePerSecond: 5,
+    salary: 100,
+    stress: 0,
+    hireCost: 0,
+  ),
+  Developer(
+    id: 'server_dev',
+    name: '박서버',
+    grade: DeveloperGrade.d,
+    parts: const {DeveloperPart.server},
+    codePerSecond: 5,
+    salary: 100,
+    stress: 0,
+    hireCost: 0,
+  ),
+];
+
 final class _FakeProjectRepository implements ProjectRepository {
   const _FakeProjectRepository(this.projects);
 
@@ -250,4 +303,24 @@ final class _FakeProjectRepository implements ProjectRepository {
   @override
   Future<List<ProductProject>> getProductProjects() async =>
       projects.whereType<ProductProject>().toList(growable: false);
+}
+
+final class _FakeDeveloperRepository implements DeveloperRepository {
+  const _FakeDeveloperRepository(this.developers);
+
+  final List<Developer> developers;
+
+  @override
+  Future<List<Developer>> getDevelopers({bool forceRefresh = false}) async =>
+      developers;
+
+  @override
+  Future<Developer?> getDeveloperById(String id) async {
+    for (final developer in developers) {
+      if (developer.id == id) {
+        return developer;
+      }
+    }
+    return null;
+  }
 }

@@ -4,23 +4,28 @@ class GameSaveDto {
   GameSaveDto({
     required this.schemaVersion,
     required this.money,
+    required this.welfareScore,
     required this.activeProjectId,
     required Map<String, int> projectProgress,
     required Map<String, int> outsourceCompletionCounts,
     required Map<String, int> runningProductCounts,
+    required Set<String> hiredDeveloperIds,
     required this.lastSavedAt,
   }) : projectProgress = Map.unmodifiable(projectProgress),
        outsourceCompletionCounts = Map.unmodifiable(outsourceCompletionCounts),
-       runningProductCounts = Map.unmodifiable(runningProductCounts) {
+       runningProductCounts = Map.unmodifiable(runningProductCounts),
+       hiredDeveloperIds = Set.unmodifiable(hiredDeveloperIds) {
     if (schemaVersion != currentSchemaVersion) {
       throw FormatException('지원하지 않는 저장 버전입니다: $schemaVersion');
     }
     GameSessionState(
       money: money,
+      welfareScore: welfareScore,
       activeProjectId: activeProjectId,
       projectProgress: this.projectProgress,
       outsourceCompletionCounts: this.outsourceCompletionCounts,
       runningProductCounts: this.runningProductCounts,
+      hiredDeveloperIds: this.hiredDeveloperIds,
     );
   }
 
@@ -31,10 +36,12 @@ class GameSaveDto {
     return GameSaveDto(
       schemaVersion: currentSchemaVersion,
       money: state.money,
+      welfareScore: state.welfareScore,
       activeProjectId: state.activeProjectId,
       projectProgress: state.projectProgress,
       outsourceCompletionCounts: state.outsourceCompletionCounts,
       runningProductCounts: state.runningProductCounts,
+      hiredDeveloperIds: state.hiredDeveloperIds,
       lastSavedAt: savedAt.toUtc(),
     );
   }
@@ -44,10 +51,12 @@ class GameSaveDto {
     return GameSaveDto(
       schemaVersion: schemaVersion,
       money: _readInt(json, 'money'),
+      welfareScore: _readOptionalInt(json, 'welfareScore', defaultValue: 0),
       activeProjectId: _readNullableString(json, 'activeProjectId'),
       projectProgress: _readIntMap(json, 'projectProgress'),
       outsourceCompletionCounts: _readIntMap(json, 'outsourceCompletionCounts'),
       runningProductCounts: _readIntMap(json, 'runningProductCounts'),
+      hiredDeveloperIds: _readOptionalStringSet(json, 'hiredDeveloperIds'),
       lastSavedAt: _readDateTime(json, 'lastSavedAt'),
     );
   }
@@ -56,20 +65,24 @@ class GameSaveDto {
 
   final int schemaVersion;
   final int money;
+  final int welfareScore;
   final String? activeProjectId;
   final Map<String, int> projectProgress;
   final Map<String, int> outsourceCompletionCounts;
   final Map<String, int> runningProductCounts;
+  final Set<String> hiredDeveloperIds;
   final DateTime lastSavedAt;
 
   Map<String, Object?> toJson() {
     return {
       'schemaVersion': schemaVersion,
       'money': money,
+      'welfareScore': welfareScore,
       'activeProjectId': activeProjectId,
       'projectProgress': projectProgress,
       'outsourceCompletionCounts': outsourceCompletionCounts,
       'runningProductCounts': runningProductCounts,
+      'hiredDeveloperIds': hiredDeveloperIds.toList(growable: false),
       'lastSavedAt': lastSavedAt.toUtc().toIso8601String(),
     };
   }
@@ -77,10 +90,12 @@ class GameSaveDto {
   GameSessionState toDomain() {
     return GameSessionState(
       money: money,
+      welfareScore: welfareScore,
       activeProjectId: activeProjectId,
       projectProgress: projectProgress,
       outsourceCompletionCounts: outsourceCompletionCounts,
       runningProductCounts: runningProductCounts,
+      hiredDeveloperIds: hiredDeveloperIds,
     );
   }
 }
@@ -91,6 +106,17 @@ int _readInt(Map<String, Object?> json, String key) {
     throw FormatException('"$key"는 정수여야 합니다.');
   }
   return value;
+}
+
+int _readOptionalInt(
+  Map<String, Object?> json,
+  String key, {
+  required int defaultValue,
+}) {
+  if (!json.containsKey(key)) {
+    return defaultValue;
+  }
+  return _readInt(json, key);
 }
 
 String? _readNullableString(Map<String, Object?> json, String key) {
@@ -119,6 +145,25 @@ Map<String, int> _readIntMap(Map<String, Object?> json, String key) {
     result[entry.key] = count;
   }
   return Map.unmodifiable(result);
+}
+
+Set<String> _readOptionalStringSet(Map<String, Object?> json, String key) {
+  if (!json.containsKey(key)) {
+    return const {};
+  }
+  final value = json[key];
+  if (value is! List<Object?>) {
+    throw FormatException('"$key"는 배열이어야 합니다.');
+  }
+
+  final result = <String>{};
+  for (final item in value) {
+    if (item is! String) {
+      throw FormatException('"$key"의 항목은 문자열이어야 합니다.');
+    }
+    result.add(item);
+  }
+  return Set.unmodifiable(result);
 }
 
 DateTime _readDateTime(Map<String, Object?> json, String key) {

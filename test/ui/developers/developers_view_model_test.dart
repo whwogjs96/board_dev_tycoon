@@ -1,9 +1,14 @@
 import 'dart:async';
 
+import 'package:board_dev_tycoon/data/repositories/in_memory_game_session_repository.dart';
 import 'package:board_dev_tycoon/domain/models/developer.dart';
 import 'package:board_dev_tycoon/domain/models/developer_grade.dart';
 import 'package:board_dev_tycoon/domain/models/developer_part.dart';
+import 'package:board_dev_tycoon/domain/models/game_session_state.dart';
+import 'package:board_dev_tycoon/domain/models/project.dart';
 import 'package:board_dev_tycoon/domain/repositories/developer_repository.dart';
+import 'package:board_dev_tycoon/domain/repositories/project_repository.dart';
+import 'package:board_dev_tycoon/domain/use_cases/generate_developer_candidates_use_case.dart';
 import 'package:board_dev_tycoon/ui/developers/developers_ui_state.dart';
 import 'package:board_dev_tycoon/ui/developers/developers_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,7 +20,8 @@ void main() {
       final repository = _FakeDeveloperRepository(
         onGetDevelopers: (_) => completer.future,
       );
-      final viewModel = DevelopersViewModel(repository);
+      final context = _TestContext(developerRepository: repository);
+      final viewModel = context.viewModel;
 
       final loading = viewModel.loadDevelopers();
 
@@ -31,13 +37,16 @@ void main() {
       expect(viewModel.state.candidates.last.salaryLabel, '6,800');
       expect(viewModel.state.candidates.last.parts, ['웹', '서버']);
 
-      viewModel.dispose();
+      context.dispose();
     });
 
     test('등급과 파트 필터를 함께 적용한다', () async {
-      final viewModel = DevelopersViewModel(
-        _FakeDeveloperRepository(onGetDevelopers: (_) async => _developers),
+      final context = _TestContext(
+        developerRepository: _FakeDeveloperRepository(
+          onGetDevelopers: (_) async => _developers,
+        ),
       );
+      final viewModel = context.viewModel;
       await viewModel.loadDevelopers();
 
       viewModel.selectGrade(DeveloperGrade.a);
@@ -49,42 +58,68 @@ void main() {
       viewModel.selectGrade(null);
 
       expect(viewModel.state.candidates, hasLength(2));
-      viewModel.dispose();
+      context.dispose();
     });
 
     test('Repository 오류를 오류 상태로 변환한다', () async {
-      final viewModel = DevelopersViewModel(
-        _FakeDeveloperRepository(
+      final context = _TestContext(
+        developerRepository: _FakeDeveloperRepository(
           onGetDevelopers: (_) =>
               Future.error(const FormatException('invalid')),
         ),
       );
+      final viewModel = context.viewModel;
 
       await viewModel.loadDevelopers();
 
       expect(viewModel.state.status, DevelopersStatus.error);
       expect(viewModel.state.errorMessage, isNotEmpty);
-      viewModel.dispose();
+      context.dispose();
     });
 
     test('재시도하면 강제 새로고침을 요청한다', () async {
       bool? forceRefresh;
-      final viewModel = DevelopersViewModel(
-        _FakeDeveloperRepository(
+      final context = _TestContext(
+        developerRepository: _FakeDeveloperRepository(
           onGetDevelopers: (value) async {
             forceRefresh = value;
             return _developers;
           },
         ),
       );
+      final viewModel = context.viewModel;
 
       await viewModel.retry();
 
       expect(forceRefresh, isTrue);
       expect(viewModel.state.status, DevelopersStatus.success);
-      viewModel.dispose();
+      context.dispose();
     });
   });
+}
+
+final class _TestContext {
+  _TestContext({required DeveloperRepository developerRepository}) {
+    session = InMemoryGameSessionRepository(
+      initialState: GameSessionState(welfareScore: 60),
+    );
+    viewModel = DevelopersViewModel(
+      GenerateDeveloperCandidatesUseCase(
+        developerRepository,
+        const _FakeProjectRepository([]),
+        session,
+        nextRandomInt: (_) => 0,
+      ),
+    );
+  }
+
+  late final InMemoryGameSessionRepository session;
+  late final DevelopersViewModel viewModel;
+
+  void dispose() {
+    viewModel.dispose();
+    session.dispose();
+  }
 }
 
 final _developers = <Developer>[
@@ -134,4 +169,25 @@ final class _FakeDeveloperRepository implements DeveloperRepository {
 
   @override
   Future<Developer?> getDeveloperById(String id) => throw UnimplementedError();
+}
+
+final class _FakeProjectRepository implements ProjectRepository {
+  const _FakeProjectRepository(this.projects);
+
+  final List<Project> projects;
+
+  @override
+  Future<List<Project>> getProjects({bool forceRefresh = false}) async =>
+      projects;
+
+  @override
+  Future<Project?> getProjectById(String id) => throw UnimplementedError();
+
+  @override
+  Future<List<OutsourceProject>> getOutsourceProjects() =>
+      throw UnimplementedError();
+
+  @override
+  Future<List<ProductProject>> getProductProjects() =>
+      throw UnimplementedError();
 }

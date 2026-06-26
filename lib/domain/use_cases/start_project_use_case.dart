@@ -1,5 +1,7 @@
+import '../models/developer_part.dart';
 import '../models/project.dart';
 import '../models/project_difficulty.dart';
+import '../repositories/developer_repository.dart';
 import '../repositories/game_session_repository.dart';
 import '../repositories/project_repository.dart';
 
@@ -17,10 +19,12 @@ class StartProjectResult {
 class StartProjectUseCase {
   const StartProjectUseCase(
     this._projectRepository,
+    this._developerRepository,
     this._gameSessionRepository,
   );
 
   final ProjectRepository _projectRepository;
+  final DeveloperRepository _developerRepository;
   final GameSessionRepository _gameSessionRepository;
 
   Future<StartProjectResult> execute(String projectId) async {
@@ -36,7 +40,8 @@ class StartProjectUseCase {
         project: project,
       );
     }
-    if (!_canStartWithoutDevelopers(project)) {
+    if (!_canStartWithoutDevelopers(project) &&
+        !await _hasRequiredDevelopers(project, state.hiredDeveloperIds)) {
       return StartProjectResult(
         StartProjectStatus.requiresDevelopers,
         project: project,
@@ -55,5 +60,37 @@ class StartProjectUseCase {
   bool _canStartWithoutDevelopers(Project project) {
     return project is OutsourceProject &&
         project.difficulty == ProjectDifficulty.beginner;
+  }
+
+  Future<bool> _hasRequiredDevelopers(
+    Project project,
+    Set<String> hiredDeveloperIds,
+  ) async {
+    if (hiredDeveloperIds.isEmpty) {
+      return false;
+    }
+    if (project.requiredParts.isEmpty) {
+      return true;
+    }
+
+    final availableParts = <DeveloperPart, int>{};
+    for (final developerId in hiredDeveloperIds) {
+      final developer = await _developerRepository.getDeveloperById(
+        developerId,
+      );
+      if (developer == null) {
+        continue;
+      }
+      for (final part in developer.parts) {
+        availableParts.update(part, (count) => count + 1, ifAbsent: () => 1);
+      }
+    }
+
+    for (final requirement in project.requiredParts.entries) {
+      if ((availableParts[requirement.key] ?? 0) < requirement.value) {
+        return false;
+      }
+    }
+    return true;
   }
 }

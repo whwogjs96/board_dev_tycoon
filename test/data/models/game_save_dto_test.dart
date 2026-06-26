@@ -9,10 +9,12 @@ void main() {
     test('GameSessionState를 JSON으로 변환하고 다시 복원한다', () {
       final state = GameSessionState(
         money: 1250,
+        welfareScore: 12,
         activeProjectId: 'landing_page',
         projectProgress: const {'landing_page': 42},
         outsourceCompletionCounts: const {'landing_page': 3},
         runningProductCounts: const {'todo_saas': 2},
+        hiredDeveloperIds: const {'kim_minjun', 'park_jihoon'},
       );
       final savedAt = DateTime.utc(2026, 6, 23, 12, 30);
 
@@ -25,10 +27,12 @@ void main() {
       expect(restoredDto.schemaVersion, GameSaveDto.currentSchemaVersion);
       expect(restoredDto.lastSavedAt, savedAt);
       expect(restoredState.money, 1250);
+      expect(restoredState.welfareScore, 12);
       expect(restoredState.activeProjectId, 'landing_page');
       expect(restoredState.progressFor('landing_page'), 42);
       expect(restoredState.outsourceCompletionCount('landing_page'), 3);
       expect(restoredState.runningProductCount('todo_saas'), 2);
+      expect(restoredState.hiredDeveloperIds, {'kim_minjun', 'park_jihoon'});
     });
 
     test('활성 프로젝트가 없는 상태를 복원한다', () {
@@ -41,6 +45,19 @@ void main() {
 
       expect(restored.activeProjectId, isNull);
       expect(restored.money, 0);
+      expect(restored.welfareScore, 0);
+      expect(restored.hiredDeveloperIds, isEmpty);
+    });
+
+    test('이전 저장 데이터에 없는 고용 필드는 기본값으로 복원한다', () {
+      final json = _validJson()
+        ..remove('welfareScore')
+        ..remove('hiredDeveloperIds');
+
+      final restored = GameSaveDto.fromJson(json).toDomain();
+
+      expect(restored.welfareScore, 0);
+      expect(restored.hiredDeveloperIds, isEmpty);
     });
 
     test('지원하지 않는 스키마 버전을 거부한다', () {
@@ -65,9 +82,15 @@ void main() {
       final negativeMoney = _validJson()..['money'] = -1;
       final invalidCount = _validJson()
         ..['runningProductCounts'] = {'todo_saas': 0};
+      final invalidHiredDevelopers = _validJson()
+        ..['hiredDeveloperIds'] = <Object?>[42];
 
       expect(() => GameSaveDto.fromJson(negativeMoney), throwsArgumentError);
       expect(() => GameSaveDto.fromJson(invalidCount), throwsArgumentError);
+      expect(
+        () => GameSaveDto.fromJson(invalidHiredDevelopers),
+        throwsFormatException,
+      );
     });
 
     test('DTO의 Map은 원본 Map 변경에 영향받지 않는다', () {
@@ -75,10 +98,12 @@ void main() {
       final dto = GameSaveDto(
         schemaVersion: GameSaveDto.currentSchemaVersion,
         money: 0,
+        welfareScore: 0,
         activeProjectId: 'landing_page',
         projectProgress: progress,
         outsourceCompletionCounts: const {},
         runningProductCounts: const {},
+        hiredDeveloperIds: const {},
         lastSavedAt: DateTime.utc(2026, 6, 23),
       );
 
@@ -97,10 +122,12 @@ Map<String, Object?> _validJson() {
   return {
     'schemaVersion': 1,
     'money': 300,
+    'welfareScore': 0,
     'activeProjectId': 'landing_page',
     'projectProgress': <String, Object?>{'landing_page': 42},
     'outsourceCompletionCounts': <String, Object?>{'landing_page': 1},
     'runningProductCounts': <String, Object?>{},
+    'hiredDeveloperIds': <Object?>['kim_minjun'],
     'lastSavedAt': '2026-06-23T12:00:00.000Z',
   };
 }

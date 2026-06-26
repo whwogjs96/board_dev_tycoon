@@ -27,6 +27,9 @@ class DeveloperListItemUiModel {
     required this.name,
     required this.gradeLabel,
     required this.parts,
+    required this.codePerSecond,
+    required this.salary,
+    required this.stress,
     required this.codePerSecondLabel,
     required this.salaryLabel,
     required this.stressLabel,
@@ -38,6 +41,9 @@ class DeveloperListItemUiModel {
   final String name;
   final String gradeLabel;
   final List<String> parts;
+  final int codePerSecond;
+  final int salary;
+  final int stress;
   final String codePerSecondLabel;
   final String salaryLabel;
   final String stressLabel;

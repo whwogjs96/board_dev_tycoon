@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:board_dev_tycoon/data/repositories/in_memory_game_session_repository.dart';
+import 'package:board_dev_tycoon/domain/models/developer.dart';
 import 'package:board_dev_tycoon/domain/models/developer_part.dart';
 import 'package:board_dev_tycoon/domain/models/game_session_state.dart';
 import 'package:board_dev_tycoon/domain/models/project.dart';
 import 'package:board_dev_tycoon/domain/models/project_difficulty.dart';
 import 'package:board_dev_tycoon/domain/models/project_grade.dart';
+import 'package:board_dev_tycoon/domain/repositories/developer_repository.dart';
 import 'package:board_dev_tycoon/domain/repositories/project_repository.dart';
 import 'package:board_dev_tycoon/domain/use_cases/start_project_use_case.dart';
 import 'package:board_dev_tycoon/ui/projects/projects_ui_state.dart';
@@ -109,12 +111,36 @@ final class _TestContext {
     viewModel = ProjectsViewModel(
       projectRepository,
       gameSessionRepository,
-      StartProjectUseCase(projectRepository, gameSessionRepository),
+      StartProjectUseCase(
+        projectRepository,
+        const _FakeDeveloperRepository([]),
+        gameSessionRepository,
+      ),
     );
   }
 
   late final InMemoryGameSessionRepository gameSessionRepository;
   late final ProjectsViewModel viewModel;
+}
+
+final class _FakeDeveloperRepository implements DeveloperRepository {
+  const _FakeDeveloperRepository(this.developers);
+
+  final List<Developer> developers;
+
+  @override
+  Future<List<Developer>> getDevelopers({bool forceRefresh = false}) async =>
+      developers;
+
+  @override
+  Future<Developer?> getDeveloperById(String id) async {
+    for (final developer in developers) {
+      if (developer.id == id) {
+        return developer;
+      }
+    }
+    return null;
+  }
 }
 
 final _projects = <Project>[
