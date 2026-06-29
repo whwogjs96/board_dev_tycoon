@@ -34,6 +34,7 @@ class GenerateDeveloperCandidatesUseCase {
   final GameSessionRepository _gameSessionRepository;
   final NextRandomInt _nextRandomInt;
   final int candidateCount;
+  int _generation = 0;
 
   Future<List<Developer>> execute({bool forceRefresh = false}) async {
     final developers = await _developerRepository.getDevelopers(
@@ -44,16 +45,13 @@ class GenerateDeveloperCandidatesUseCase {
     );
     final state = _gameSessionRepository.currentState;
     final weights = DeveloperCandidateGradeWeights.fromState(state, projects);
-    final candidates = _selectCandidates(
-      developers.where((developer) => !state.isDeveloperHired(developer.id)),
-      weights,
-    );
+    final candidates = _generateCandidates(developers, weights);
 
     return List.unmodifiable(candidates);
   }
 
-  List<Developer> _selectCandidates(
-    Iterable<Developer> developers,
+  List<Developer> _generateCandidates(
+    List<Developer> developers,
     DeveloperCandidateGradeWeights weights,
   ) {
     final availableByGrade = <DeveloperGrade, List<Developer>>{};
@@ -67,14 +65,13 @@ class GenerateDeveloperCandidatesUseCase {
     }
 
     final selected = <Developer>[];
-    final selectedIds = <String>{};
+    final namePool = developers.map((developer) => developer.name).toList();
+    final generation = _generation++;
     while (selected.length < candidateCount) {
       final availableGrades = weights.entries
           .where((entry) {
             final developers = availableByGrade[entry.grade] ?? const [];
-            return developers.any(
-              (developer) => !selectedIds.contains(developer.id),
-            );
+            return developers.isNotEmpty;
           })
           .toList(growable: false);
       if (availableGrades.isEmpty) {
@@ -82,12 +79,17 @@ class GenerateDeveloperCandidatesUseCase {
       }
 
       final grade = _rollGrade(availableGrades);
-      final pool = availableByGrade[grade]!
-          .where((developer) => !selectedIds.contains(developer.id))
-          .toList(growable: false);
-      final developer = pool[_nextRandomInt(pool.length)];
-      selected.add(developer);
-      selectedIds.add(developer.id);
+      final templatePool = availableByGrade[grade]!;
+      final template = templatePool[_nextRandomInt(templatePool.length)];
+      final name = namePool[_nextRandomInt(namePool.length)];
+      selected.add(
+        _rollCandidate(
+          template: template,
+          name: name,
+          generation: generation,
+          index: selected.length,
+        ),
+      );
     }
 
     return selected;
@@ -106,6 +108,159 @@ class GenerateDeveloperCandidatesUseCase {
       roll -= entry.weight;
     }
     return weights.last.grade;
+  }
+
+  Developer _rollCandidate({
+    required Developer template,
+    required String name,
+    required int generation,
+    required int index,
+  }) {
+    final ranges = DeveloperCandidateStatRanges.forGrade(template.grade);
+    final codePerSecond = _rollWeightedInt(
+      ranges.codePerSecondMin,
+      ranges.codePerSecondMax,
+      better: _BetterStatValue.higher,
+    );
+    final salary = _rollWeightedInt(
+      ranges.salaryMin,
+      ranges.salaryMax,
+      better: _BetterStatValue.lower,
+    );
+    final stress = _rollWeightedInt(
+      ranges.stressMin,
+      ranges.stressMax,
+      better: _BetterStatValue.lower,
+    );
+    final hireCost = _rollWeightedInt(
+      ranges.hireCostMin,
+      ranges.hireCostMax,
+      better: _BetterStatValue.lower,
+    );
+
+    return Developer(
+      id: 'candidate_${generation}_${index}_${template.id}',
+      name: name,
+      grade: template.grade,
+      parts: template.parts,
+      codePerSecond: codePerSecond,
+      salary: salary,
+      stress: stress,
+      hireCost: hireCost,
+      traitIds: _rollTraitIds(template.traitIds),
+    );
+  }
+
+  int _rollWeightedInt(int min, int max, {required _BetterStatValue better}) {
+    if (min > max) {
+      throw ArgumentError.value('$min..$max', 'range', '최솟값은 최댓값보다 클 수 없습니다.');
+    }
+
+    final weights = <int>[];
+    for (var value = min; value <= max; value += 1) {
+      final distanceFromBest = switch (better) {
+        _BetterStatValue.higher => max - value,
+        _BetterStatValue.lower => value - min,
+      };
+      weights.add(distanceFromBest + 1);
+    }
+
+    final totalWeight = weights.fold<int>(0, (sum, weight) => sum + weight);
+    var roll = _nextRandomInt(totalWeight);
+    for (var index = 0; index < weights.length; index += 1) {
+      final weight = weights[index];
+      if (roll < weight) {
+        return min + index;
+      }
+      roll -= weight;
+    }
+    return max;
+  }
+
+  List<String> _rollTraitIds(List<String> templateTraitIds) {
+    if (templateTraitIds.isEmpty || _nextRandomInt(100) >= 35) {
+      return const [];
+    }
+    return [templateTraitIds[_nextRandomInt(templateTraitIds.length)]];
+  }
+}
+
+enum _BetterStatValue { higher, lower }
+
+class DeveloperCandidateStatRanges {
+  const DeveloperCandidateStatRanges({
+    required this.codePerSecondMin,
+    required this.codePerSecondMax,
+    required this.salaryMin,
+    required this.salaryMax,
+    required this.stressMin,
+    required this.stressMax,
+    required this.hireCostMin,
+    required this.hireCostMax,
+  });
+
+  final int codePerSecondMin;
+  final int codePerSecondMax;
+  final int salaryMin;
+  final int salaryMax;
+  final int stressMin;
+  final int stressMax;
+  final int hireCostMin;
+  final int hireCostMax;
+
+  static DeveloperCandidateStatRanges forGrade(DeveloperGrade grade) {
+    return switch (grade) {
+      DeveloperGrade.s => const DeveloperCandidateStatRanges(
+        codePerSecondMin: 220,
+        codePerSecondMax: 350,
+        salaryMin: 15000,
+        salaryMax: 25000,
+        stressMin: 110,
+        stressMax: 160,
+        hireCostMin: 75000,
+        hireCostMax: 140000,
+      ),
+      DeveloperGrade.a => const DeveloperCandidateStatRanges(
+        codePerSecondMin: 90,
+        codePerSecondMax: 160,
+        salaryMin: 4500,
+        salaryMax: 8000,
+        stressMin: 70,
+        stressMax: 100,
+        hireCostMin: 18000,
+        hireCostMax: 36000,
+      ),
+      DeveloperGrade.b => const DeveloperCandidateStatRanges(
+        codePerSecondMin: 35,
+        codePerSecondMax: 70,
+        salaryMin: 1000,
+        salaryMax: 2000,
+        stressMin: 35,
+        stressMax: 60,
+        hireCostMin: 3000,
+        hireCostMax: 8000,
+      ),
+      DeveloperGrade.c => const DeveloperCandidateStatRanges(
+        codePerSecondMin: 12,
+        codePerSecondMax: 25,
+        salaryMin: 300,
+        salaryMax: 600,
+        stressMin: 15,
+        stressMax: 25,
+        hireCostMin: 900,
+        hireCostMax: 2200,
+      ),
+      DeveloperGrade.d => const DeveloperCandidateStatRanges(
+        codePerSecondMin: 3,
+        codePerSecondMax: 10,
+        salaryMin: 90,
+        salaryMax: 200,
+        stressMin: 0,
+        stressMax: 10,
+        hireCostMin: 250,
+        hireCostMax: 700,
+      ),
+    };
   }
 }
 

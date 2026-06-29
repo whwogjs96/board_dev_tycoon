@@ -31,11 +31,11 @@ void main() {
       await loading;
 
       expect(viewModel.state.status, DevelopersStatus.success);
-      expect(viewModel.state.candidates, hasLength(3));
+      expect(viewModel.state.candidates, hasLength(5));
       expect(viewModel.state.candidates.first.name, '김민준');
-      expect(viewModel.state.candidates.first.codePerSecondLabel, '4 코드/s');
-      expect(viewModel.state.candidates.last.salaryLabel, '6,800');
-      expect(viewModel.state.candidates.last.parts, ['웹', '서버']);
+      expect(viewModel.state.candidates.first.codePerSecondLabel, '3 코드/s');
+      expect(viewModel.state.candidates.last.salaryLabel, '90');
+      expect(viewModel.state.candidates.last.parts, ['웹']);
 
       context.dispose();
     });
@@ -49,15 +49,15 @@ void main() {
       final viewModel = context.viewModel;
       await viewModel.loadDevelopers();
 
-      viewModel.selectGrade(DeveloperGrade.a);
-      viewModel.selectPart(DeveloperPart.server);
+      viewModel.selectGrade(DeveloperGrade.d);
+      viewModel.selectPart(DeveloperPart.web);
 
-      expect(viewModel.state.candidates, hasLength(1));
-      expect(viewModel.state.candidates.single.name, '문채원');
+      expect(viewModel.state.candidates, hasLength(5));
+      expect(viewModel.state.candidates.first.name, '김민준');
 
       viewModel.selectGrade(null);
 
-      expect(viewModel.state.candidates, hasLength(2));
+      expect(viewModel.state.candidates, hasLength(5));
       context.dispose();
     });
 

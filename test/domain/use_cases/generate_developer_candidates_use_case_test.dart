@@ -88,7 +88,7 @@ void main() {
   });
 
   group('GenerateDeveloperCandidatesUseCase', () {
-    test('잠긴 등급 개발자는 후보로 뽑지 않는다', () async {
+    test('잠긴 등급 개발자는 후보로 뽑지 않고 생성형 후보 ID를 부여한다', () async {
       final context = _TestContext(initialState: GameSessionState());
 
       final candidates = await context.useCase.execute();
@@ -96,19 +96,22 @@ void main() {
       expect(candidates.map((developer) => developer.grade).toSet(), {
         DeveloperGrade.d,
       });
-      expect(candidates, hasLength(2));
+      expect(candidates, hasLength(5));
+      expect(candidates.first.id, startsWith('candidate_0_0_'));
 
       context.dispose();
     });
 
-    test('고용 중인 개발자는 후보에서 제외한다', () async {
-      final context = _TestContext(
-        initialState: GameSessionState(hiredDeveloperIds: const {'d_web'}),
-      );
+    test('같은 템플릿에서도 여러 후보를 생성할 수 있다', () async {
+      final context = _TestContext(initialState: GameSessionState());
 
       final candidates = await context.useCase.execute();
 
-      expect(candidates.map((developer) => developer.id), ['d_server']);
+      expect(candidates.map((developer) => developer.id).toSet(), hasLength(5));
+      expect(
+        candidates.map((developer) => developer.id),
+        everyElement(contains('d_web')),
+      );
 
       context.dispose();
     });

@@ -48,13 +48,7 @@ void main() {
     dependencies.mainShellViewModel.selectTab(2);
     await _pumpFrames(tester);
 
-    expect(find.text('채용 후보 4'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.byKey(const Key('developer-kim_minjun')),
-      100,
-      scrollable: find.byType(Scrollable).last,
-    );
-    expect(find.text('김민준'), findsOneWidget);
+    expect(find.text('채용 후보 5'), findsOneWidget);
 
     await _disposeApp(tester);
   });
