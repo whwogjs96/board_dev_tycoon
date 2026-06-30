@@ -2,6 +2,7 @@ import '../data/repositories/developer_repository.dart';
 import '../data/repositories/in_memory_game_session_repository.dart';
 import '../data/repositories/persistent_game_session_repository.dart';
 import '../data/repositories/project_repository.dart';
+import '../data/services/background_json_codec.dart';
 import '../data/services/json_asset_service.dart';
 import '../data/services/local_save_service.dart';
 import '../data/services/string_key_value_store.dart';
@@ -84,7 +85,9 @@ class AppDependencies {
   }
 
   factory AppDependencies.inMemory() {
-    final jsonAssetService = JsonAssetService();
+    final jsonAssetService = JsonAssetService(
+      jsonCodec: const BackgroundJsonCodec(useBackground: false),
+    );
     return AppDependencies._(
       jsonAssetService: jsonAssetService,
       developerRepository: AssetDeveloperRepository(jsonAssetService),

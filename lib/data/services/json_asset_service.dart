@@ -1,16 +1,20 @@
-import 'dart:convert';
-
 import 'package:flutter/services.dart';
 
+import 'background_json_codec.dart';
+
 class JsonAssetService {
-  JsonAssetService({AssetBundle? assetBundle})
-    : _assetBundle = assetBundle ?? rootBundle;
+  JsonAssetService({
+    AssetBundle? assetBundle,
+    BackgroundJsonCodec jsonCodec = const BackgroundJsonCodec(),
+  }) : _assetBundle = assetBundle ?? rootBundle,
+       _jsonCodec = jsonCodec;
 
   final AssetBundle _assetBundle;
+  final BackgroundJsonCodec _jsonCodec;
 
   Future<Map<String, Object?>> loadObject(String assetPath) async {
     final rawJson = await _assetBundle.loadString(assetPath);
-    final decoded = jsonDecode(rawJson);
+    final decoded = await _jsonCodec.decode(rawJson);
 
     if (decoded is! Map<String, Object?>) {
       throw FormatException('JSON 최상위 값은 객체여야 합니다.', assetPath);
@@ -20,7 +24,7 @@ class JsonAssetService {
 
   Future<List<Map<String, Object?>>> loadObjectList(String assetPath) async {
     final rawJson = await _assetBundle.loadString(assetPath);
-    final decoded = jsonDecode(rawJson);
+    final decoded = await _jsonCodec.decode(rawJson);
 
     if (decoded is! List<Object?>) {
       throw FormatException('JSON 최상위 값은 배열이어야 합니다.', assetPath);

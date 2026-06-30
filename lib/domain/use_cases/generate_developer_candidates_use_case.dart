@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:isolate';
 
 import '../models/developer.dart';
 import '../models/developer_grade.dart';
@@ -19,7 +20,8 @@ class GenerateDeveloperCandidatesUseCase {
     this._gameSessionRepository, {
     NextRandomInt? nextRandomInt,
     this.candidateCount = 5,
-  }) : _nextRandomInt = nextRandomInt ?? Random().nextInt {
+  }) : _nextRandomInt = nextRandomInt ?? Random().nextInt,
+       _usesInjectedRandom = nextRandomInt != null {
     if (candidateCount <= 0) {
       throw ArgumentError.value(
         candidateCount,
@@ -33,6 +35,8 @@ class GenerateDeveloperCandidatesUseCase {
   final ProjectRepository _projectRepository;
   final GameSessionRepository _gameSessionRepository;
   final NextRandomInt _nextRandomInt;
+  final bool _usesInjectedRandom;
+  final Random _seedRandom = Random();
   final int candidateCount;
   int _generation = 0;
 
@@ -45,147 +49,224 @@ class GenerateDeveloperCandidatesUseCase {
     );
     final state = _gameSessionRepository.currentState;
     final weights = DeveloperCandidateGradeWeights.fromState(state, projects);
-    final candidates = _generateCandidates(developers, weights);
+    final generation = _generation++;
+    final candidates = await _generateCandidates(
+      developers,
+      weights,
+      generation: generation,
+    );
 
     return List.unmodifiable(candidates);
   }
 
-  List<Developer> _generateCandidates(
+  Future<List<Developer>> _generateCandidates(
     List<Developer> developers,
-    DeveloperCandidateGradeWeights weights,
-  ) {
-    final availableByGrade = <DeveloperGrade, List<Developer>>{};
-    for (final developer in developers) {
-      if (!weights.contains(developer.grade)) {
-        continue;
-      }
-      availableByGrade
-          .putIfAbsent(developer.grade, () => <Developer>[])
-          .add(developer);
-    }
-
-    final selected = <Developer>[];
-    final namePool = developers.map((developer) => developer.name).toList();
-    final generation = _generation++;
-    while (selected.length < candidateCount) {
-      final availableGrades = weights.entries
-          .where((entry) {
-            final developers = availableByGrade[entry.grade] ?? const [];
-            return developers.isNotEmpty;
-          })
-          .toList(growable: false);
-      if (availableGrades.isEmpty) {
-        break;
-      }
-
-      final grade = _rollGrade(availableGrades);
-      final templatePool = availableByGrade[grade]!;
-      final template = templatePool[_nextRandomInt(templatePool.length)];
-      final name = namePool[_nextRandomInt(namePool.length)];
-      selected.add(
-        _rollCandidate(
-          template: template,
-          name: name,
+    DeveloperCandidateGradeWeights weights, {
+    required int generation,
+  }) {
+    if (_usesInjectedRandom) {
+      return Future.value(
+        _generateDeveloperCandidates(
+          developers: developers,
+          weights: weights,
+          candidateCount: candidateCount,
           generation: generation,
-          index: selected.length,
+          nextRandomInt: _nextRandomInt,
         ),
       );
     }
 
-    return selected;
-  }
-
-  DeveloperGrade _rollGrade(List<DeveloperGradeWeight> weights) {
-    final totalWeight = weights.fold<int>(
-      0,
-      (sum, entry) => sum + entry.weight,
+    final input = _DeveloperCandidateGenerationInput(
+      developers: developers,
+      weights: weights,
+      candidateCount: candidateCount,
+      generation: generation,
+      seed: _seedRandom.nextInt(0x7fffffff),
     );
-    var roll = _nextRandomInt(totalWeight);
-    for (final entry in weights) {
-      if (roll < entry.weight) {
-        return entry.grade;
-      }
-      roll -= entry.weight;
-    }
-    return weights.last.grade;
-  }
-
-  Developer _rollCandidate({
-    required Developer template,
-    required String name,
-    required int generation,
-    required int index,
-  }) {
-    final ranges = DeveloperCandidateStatRanges.forGrade(template.grade);
-    final codePerSecond = _rollWeightedInt(
-      ranges.codePerSecondMin,
-      ranges.codePerSecondMax,
-      better: _BetterStatValue.higher,
-    );
-    final salary = _rollWeightedInt(
-      ranges.salaryMin,
-      ranges.salaryMax,
-      better: _BetterStatValue.lower,
-    );
-    final stress = _rollWeightedInt(
-      ranges.stressMin,
-      ranges.stressMax,
-      better: _BetterStatValue.lower,
-    );
-    final hireCost = _rollWeightedInt(
-      ranges.hireCostMin,
-      ranges.hireCostMax,
-      better: _BetterStatValue.lower,
-    );
-
-    return Developer(
-      id: 'candidate_${generation}_${index}_${template.id}',
-      name: name,
-      grade: template.grade,
-      parts: template.parts,
-      codePerSecond: codePerSecond,
-      salary: salary,
-      stress: stress,
-      hireCost: hireCost,
-      traitIds: _rollTraitIds(template.traitIds),
-    );
-  }
-
-  int _rollWeightedInt(int min, int max, {required _BetterStatValue better}) {
-    if (min > max) {
-      throw ArgumentError.value('$min..$max', 'range', '최솟값은 최댓값보다 클 수 없습니다.');
-    }
-
-    final weights = <int>[];
-    for (var value = min; value <= max; value += 1) {
-      final distanceFromBest = switch (better) {
-        _BetterStatValue.higher => max - value,
-        _BetterStatValue.lower => value - min,
-      };
-      weights.add(distanceFromBest + 1);
-    }
-
-    final totalWeight = weights.fold<int>(0, (sum, weight) => sum + weight);
-    var roll = _nextRandomInt(totalWeight);
-    for (var index = 0; index < weights.length; index += 1) {
-      final weight = weights[index];
-      if (roll < weight) {
-        return min + index;
-      }
-      roll -= weight;
-    }
-    return max;
-  }
-
-  List<String> _rollTraitIds(List<String> templateTraitIds) {
-    if (templateTraitIds.isEmpty || _nextRandomInt(100) >= 35) {
-      return const [];
-    }
-    return [templateTraitIds[_nextRandomInt(templateTraitIds.length)]];
+    return Isolate.run(() => _generateDeveloperCandidatesInBackground(input));
   }
 }
 
+List<Developer> _generateDeveloperCandidatesInBackground(
+  _DeveloperCandidateGenerationInput input,
+) {
+  final random = Random(input.seed);
+  return _generateDeveloperCandidates(
+    developers: input.developers,
+    weights: input.weights,
+    candidateCount: input.candidateCount,
+    generation: input.generation,
+    nextRandomInt: random.nextInt,
+  );
+}
+
+List<Developer> _generateDeveloperCandidates({
+  required List<Developer> developers,
+  required DeveloperCandidateGradeWeights weights,
+  required int candidateCount,
+  required int generation,
+  required NextRandomInt nextRandomInt,
+}) {
+  final availableByGrade = <DeveloperGrade, List<Developer>>{};
+  for (final developer in developers) {
+    if (!weights.contains(developer.grade)) {
+      continue;
+    }
+    availableByGrade
+        .putIfAbsent(developer.grade, () => <Developer>[])
+        .add(developer);
+  }
+
+  final selected = <Developer>[];
+  final namePool = developers.map((developer) => developer.name).toList();
+  while (selected.length < candidateCount) {
+    final availableGrades = weights.entries
+        .where((entry) {
+          final developers = availableByGrade[entry.grade] ?? const [];
+          return developers.isNotEmpty;
+        })
+        .toList(growable: false);
+    if (availableGrades.isEmpty) {
+      break;
+    }
+
+    final grade = _rollGrade(availableGrades, nextRandomInt);
+    final templatePool = availableByGrade[grade]!;
+    final template = templatePool[nextRandomInt(templatePool.length)];
+    final name = namePool[nextRandomInt(namePool.length)];
+    selected.add(
+      _rollCandidate(
+        template: template,
+        name: name,
+        generation: generation,
+        index: selected.length,
+        nextRandomInt: nextRandomInt,
+      ),
+    );
+  }
+
+  return selected;
+}
+
+DeveloperGrade _rollGrade(
+  List<DeveloperGradeWeight> weights,
+  NextRandomInt nextRandomInt,
+) {
+  final totalWeight = weights.fold<int>(0, (sum, entry) => sum + entry.weight);
+  var roll = nextRandomInt(totalWeight);
+  for (final entry in weights) {
+    if (roll < entry.weight) {
+      return entry.grade;
+    }
+    roll -= entry.weight;
+  }
+  return weights.last.grade;
+}
+
+Developer _rollCandidate({
+  required Developer template,
+  required String name,
+  required int generation,
+  required int index,
+  required NextRandomInt nextRandomInt,
+}) {
+  final ranges = DeveloperCandidateStatRanges.forGrade(template.grade);
+  final codePerSecond = _rollWeightedInt(
+    ranges.codePerSecondMin,
+    ranges.codePerSecondMax,
+    better: _BetterStatValue.higher,
+    nextRandomInt: nextRandomInt,
+  );
+  final salary = _rollWeightedInt(
+    ranges.salaryMin,
+    ranges.salaryMax,
+    better: _BetterStatValue.lower,
+    nextRandomInt: nextRandomInt,
+  );
+  final stress = _rollWeightedInt(
+    ranges.stressMin,
+    ranges.stressMax,
+    better: _BetterStatValue.lower,
+    nextRandomInt: nextRandomInt,
+  );
+  final hireCost = _rollWeightedInt(
+    ranges.hireCostMin,
+    ranges.hireCostMax,
+    better: _BetterStatValue.lower,
+    nextRandomInt: nextRandomInt,
+  );
+
+  return Developer(
+    id: 'candidate_${generation}_${index}_${template.id}',
+    name: name,
+    grade: template.grade,
+    parts: template.parts,
+    codePerSecond: codePerSecond,
+    salary: salary,
+    stress: stress,
+    hireCost: hireCost,
+    traitIds: _rollTraitIds(template.traitIds, nextRandomInt),
+  );
+}
+
+int _rollWeightedInt(
+  int min,
+  int max, {
+  required _BetterStatValue better,
+  required NextRandomInt nextRandomInt,
+}) {
+  if (min > max) {
+    throw ArgumentError.value('$min..$max', 'range', '최솟값은 최댓값보다 클 수 없습니다.');
+  }
+
+  final weights = <int>[];
+  for (var value = min; value <= max; value += 1) {
+    final distanceFromBest = switch (better) {
+      _BetterStatValue.higher => max - value,
+      _BetterStatValue.lower => value - min,
+    };
+    weights.add(distanceFromBest + 1);
+  }
+
+  final totalWeight = weights.fold<int>(0, (sum, weight) => sum + weight);
+  var roll = nextRandomInt(totalWeight);
+  for (var index = 0; index < weights.length; index += 1) {
+    final weight = weights[index];
+    if (roll < weight) {
+      return min + index;
+    }
+    roll -= weight;
+  }
+  return max;
+}
+
+List<String> _rollTraitIds(
+  List<String> templateTraitIds,
+  NextRandomInt nextRandomInt,
+) {
+  if (templateTraitIds.isEmpty || nextRandomInt(100) >= 35) {
+    return const [];
+  }
+  return [templateTraitIds[nextRandomInt(templateTraitIds.length)]];
+}
+
 enum _BetterStatValue { higher, lower }
+
+final class _DeveloperCandidateGenerationInput {
+  const _DeveloperCandidateGenerationInput({
+    required this.developers,
+    required this.weights,
+    required this.candidateCount,
+    required this.generation,
+    required this.seed,
+  });
+
+  final List<Developer> developers;
+  final DeveloperCandidateGradeWeights weights;
+  final int candidateCount;
+  final int generation;
+  final int seed;
+}
 
 class DeveloperCandidateStatRanges {
   const DeveloperCandidateStatRanges({

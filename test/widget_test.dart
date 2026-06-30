@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('메인 탭을 전환할 수 있다', (tester) async {
-    await _pumpApp(tester);
+  testWidgets('메인 화면에서 프로젝트와 개발자 탭을 사용할 수 있다', (tester) async {
+    final dependencies = await _pumpApp(tester);
 
     expect(find.text('오늘도 코드를 밀어 넣어볼까요?'), findsOneWidget);
     expect(find.text('작업실'), findsOneWidget);
@@ -14,19 +14,11 @@ void main() {
     expect(find.text('회사'), findsOneWidget);
 
     await tester.tap(_navigationLabel('프로젝트'));
-    await _pumpFrames(tester);
+    await _pumpUntilFound(tester, find.text('랜딩 페이지 제작'));
 
     expect(find.text('외주로 자금을 모으고 자체 서비스를 운영하세요.'), findsOneWidget);
     expect(find.text('랜딩 페이지 제작'), findsOneWidget);
 
-    await _disposeApp(tester);
-  });
-
-  testWidgets('코드 작성 버튼이 프로젝트 진행도를 올린다', (tester) async {
-    final dependencies = await _pumpApp(tester);
-
-    dependencies.mainShellViewModel.selectTab(1);
-    await _pumpFrames(tester);
     final startButton = find.byKey(const Key('start-project-landing_page'));
     await tester.ensureVisible(startButton);
     await tester.tap(startButton);
@@ -39,14 +31,8 @@ void main() {
 
     expect(find.text('1 / 100 코드'), findsOneWidget);
 
-    await _disposeApp(tester);
-  });
-
-  testWidgets('개발자 탭에서 채용 후보 상세를 확인할 수 있다', (tester) async {
-    final dependencies = await _pumpApp(tester);
-
-    dependencies.mainShellViewModel.selectTab(2);
-    await _pumpFrames(tester);
+    await tester.tap(_navigationLabel('개발자'));
+    await _pumpUntilFound(tester, find.text('채용 후보 5'));
 
     expect(find.text('채용 후보 5'), findsOneWidget);
 
@@ -55,25 +41,44 @@ void main() {
 }
 
 Future<AppDependencies> _pumpApp(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox.shrink());
+  await tester.pump();
   final dependencies = AppDependencies.inMemory();
-  await tester.pumpWidget(BoardDevTycoonApp(dependencies: dependencies));
+  await tester.pumpWidget(
+    BoardDevTycoonApp(key: UniqueKey(), dependencies: dependencies),
+  );
   return dependencies;
 }
 
 Future<void> _disposeApp(WidgetTester tester) async {
   await tester.pumpWidget(const SizedBox.shrink());
   await tester.pump();
+  await tester.runAsync(
+    () => Future<void>.delayed(const Duration(milliseconds: 20)),
+  );
+  await tester.pump();
 }
 
 Finder _navigationLabel(String label) {
-  return find.descendant(
-    of: find.byType(NavigationBar),
-    matching: find.text(label),
-  );
+  return find.widgetWithText(NavigationDestination, label);
 }
 
 Future<void> _pumpFrames(WidgetTester tester) async {
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 500));
-  await tester.pump(const Duration(milliseconds: 500));
+  for (var i = 0; i < 10; i += 1) {
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
+Future<void> _pumpUntilFound(WidgetTester tester, Finder finder) async {
+  for (var i = 0; i < 30; i += 1) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    if (tester.any(finder)) {
+      return;
+    }
+  }
+  expect(finder, findsOneWidget);
 }

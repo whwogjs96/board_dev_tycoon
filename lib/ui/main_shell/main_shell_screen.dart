@@ -11,7 +11,7 @@ import '../workspace/workspace_screen.dart';
 import '../workspace/workspace_view_model.dart';
 import 'main_shell_view_model.dart';
 
-class MainShellScreen extends StatelessWidget {
+class MainShellScreen extends StatefulWidget {
   const MainShellScreen({
     super.key,
     required this.viewModel,
@@ -33,30 +33,36 @@ class MainShellScreen extends StatelessWidget {
   ];
 
   @override
+  State<MainShellScreen> createState() => _MainShellScreenState();
+}
+
+class _MainShellScreenState extends State<MainShellScreen> {
+  final Set<int> _visitedTabIndexes = {0};
+
+  @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: viewModel,
+      listenable: widget.viewModel,
       builder: (context, _) {
+        final selectedIndex = widget.viewModel.selectedIndex;
+        _visitedTabIndexes.add(selectedIndex);
+
         return LayoutBuilder(
           builder: (context, constraints) {
             final useRail = constraints.maxWidth >= 900;
             final content = Column(
               children: [
-                CompanyHeader(moneyLabel: viewModel.moneyLabel),
+                CompanyHeader(moneyLabel: widget.viewModel.moneyLabel),
                 Expanded(
                   child: IndexedStack(
-                    index: viewModel.selectedIndex,
+                    index: selectedIndex,
                     children: [
-                      WorkspaceScreen(
-                        viewModel: workspaceViewModel,
-                        onChooseProject: () => viewModel.selectTab(1),
-                      ),
-                      ProjectsScreen(
-                        viewModel: projectsViewModel,
-                        onProjectStarted: () => viewModel.selectTab(0),
-                      ),
-                      DevelopersScreen(viewModel: developersViewModel),
-                      const CompanyScreen(),
+                      for (
+                        var index = 0;
+                        index < MainShellScreen._destinations.length;
+                        index += 1
+                      )
+                        _buildTab(index),
                     ],
                   ),
                 ),
@@ -69,8 +75,8 @@ class MainShellScreen extends StatelessWidget {
                     ? Row(
                         children: [
                           _AppNavigationRail(
-                            selectedIndex: viewModel.selectedIndex,
-                            onDestinationSelected: viewModel.selectTab,
+                            selectedIndex: selectedIndex,
+                            onDestinationSelected: widget.viewModel.selectTab,
                           ),
                           const VerticalDivider(width: 1),
                           Expanded(child: content),
@@ -81,10 +87,10 @@ class MainShellScreen extends StatelessWidget {
               bottomNavigationBar: useRail
                   ? null
                   : NavigationBar(
-                      selectedIndex: viewModel.selectedIndex,
-                      onDestinationSelected: viewModel.selectTab,
+                      selectedIndex: selectedIndex,
+                      onDestinationSelected: widget.viewModel.selectTab,
                       destinations: [
-                        for (final destination in _destinations)
+                        for (final destination in MainShellScreen._destinations)
                           NavigationDestination(
                             icon: Icon(destination.icon),
                             selectedIcon: Icon(destination.icon),
@@ -97,6 +103,26 @@ class MainShellScreen extends StatelessWidget {
         );
       },
     );
+  }
+
+  Widget _buildTab(int index) {
+    if (!_visitedTabIndexes.contains(index)) {
+      return const SizedBox.shrink();
+    }
+
+    return switch (index) {
+      0 => WorkspaceScreen(
+        viewModel: widget.workspaceViewModel,
+        onChooseProject: () => widget.viewModel.selectTab(1),
+      ),
+      1 => ProjectsScreen(
+        viewModel: widget.projectsViewModel,
+        onProjectStarted: () => widget.viewModel.selectTab(0),
+      ),
+      2 => DevelopersScreen(viewModel: widget.developersViewModel),
+      3 => const CompanyScreen(),
+      _ => const SizedBox.shrink(),
+    };
   }
 }
 
