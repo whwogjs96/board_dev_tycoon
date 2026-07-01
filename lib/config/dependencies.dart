@@ -9,6 +9,7 @@ import '../data/services/string_key_value_store.dart';
 import '../domain/repositories/developer_repository.dart';
 import '../domain/repositories/game_session_repository.dart';
 import '../domain/repositories/project_repository.dart';
+import '../domain/services/auto_code_production_service.dart';
 import '../domain/use_cases/developer_employment_use_cases.dart';
 import '../domain/use_cases/generate_developer_candidates_use_case.dart';
 import '../domain/use_cases/start_project_use_case.dart';
@@ -34,6 +35,11 @@ class AppDependencies {
       projectRepository,
       gameSessionRepository,
     );
+    autoCodeProductionService = AutoCodeProductionService(
+      gameSessionRepository,
+      developerRepository,
+      writeCodeUseCase,
+    )..start();
     hireDeveloperUseCase = HireDeveloperUseCase(
       developerRepository,
       gameSessionRepository,
@@ -109,6 +115,7 @@ class AppDependencies {
   final GameSessionRepository gameSessionRepository;
   late final StartProjectUseCase startProjectUseCase;
   late final WriteCodeUseCase writeCodeUseCase;
+  late final AutoCodeProductionService autoCodeProductionService;
   late final HireDeveloperUseCase hireDeveloperUseCase;
   late final FireDeveloperUseCase fireDeveloperUseCase;
   late final RefreshDeveloperCandidatesUseCase
@@ -121,6 +128,7 @@ class AppDependencies {
   late final WorkspaceViewModel workspaceViewModel;
 
   void dispose() {
+    autoCodeProductionService.dispose();
     mainShellViewModel.dispose();
     developersViewModel.dispose();
     projectsViewModel.dispose();
