@@ -46,7 +46,9 @@ class DeveloperListItemUiModel {
     required this.hireCostLabel,
     required this.traitLabels,
     required this.canHire,
+    required this.canFire,
     this.disabledReason,
+    this.fireDisabledReason,
   });
 
   final String id;
@@ -62,5 +64,7 @@ class DeveloperListItemUiModel {
   final String hireCostLabel;
   final List<String> traitLabels;
   final bool canHire;
+  final bool canFire;
   final String? disabledReason;
+  final String? fireDisabledReason;
 }

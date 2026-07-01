@@ -70,13 +70,18 @@ class HireDeveloperUseCase {
   }
 }
 
-enum FireDeveloperStatus { fired, notHired }
+enum FireDeveloperStatus { fired, notHired, notEnoughMoney }
 
 class FireDeveloperResult {
-  const FireDeveloperResult(this.status, {this.developerId});
+  const FireDeveloperResult(
+    this.status, {
+    this.developerId,
+    this.severance = 0,
+  });
 
   final FireDeveloperStatus status;
   final String? developerId;
+  final int severance;
 
   bool get isFired => status == FireDeveloperStatus.fired;
 }
@@ -86,14 +91,22 @@ class FireDeveloperUseCase {
 
   final GameSessionRepository _gameSessionRepository;
 
-  FireDeveloperResult execute(String developerId) {
+  FireDeveloperResult execute(String developerId, {int severance = 0}) {
     final state = _gameSessionRepository.currentState;
     if (!state.isDeveloperHired(developerId)) {
       return const FireDeveloperResult(FireDeveloperStatus.notHired);
     }
+    if (state.money < severance) {
+      return FireDeveloperResult(
+        FireDeveloperStatus.notEnoughMoney,
+        developerId: developerId,
+        severance: severance,
+      );
+    }
 
     _gameSessionRepository.save(
       state.copyWith(
+        money: state.money - severance,
         hiredDeveloperIds: {...state.hiredDeveloperIds}..remove(developerId),
         hiredDevelopers: {...state.hiredDevelopers}..remove(developerId),
       ),
@@ -102,6 +115,7 @@ class FireDeveloperUseCase {
     return FireDeveloperResult(
       FireDeveloperStatus.fired,
       developerId: developerId,
+      severance: severance,
     );
   }
 }

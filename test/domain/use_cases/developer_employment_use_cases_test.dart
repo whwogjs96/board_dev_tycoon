@@ -120,14 +120,40 @@ void main() {
     test('고용된 개발자를 해고한다', () {
       final context = _TestContext(
         initialState: GameSessionState(
+          money: 500,
           hiredDeveloperIds: const {'kim_minjun', 'park_jihoon'},
         ),
       );
 
-      final result = context.fireDeveloper.execute('kim_minjun');
+      final result = context.fireDeveloper.execute(
+        'kim_minjun',
+        severance: 120,
+      );
 
       expect(result.status, FireDeveloperStatus.fired);
+      expect(result.severance, 120);
+      expect(context.session.currentState.money, 380);
       expect(context.session.currentState.hiredDeveloperIds, {'park_jihoon'});
+
+      context.dispose();
+    });
+
+    test('퇴직금이 부족하면 해고하지 않는다', () {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          money: 119,
+          hiredDeveloperIds: const {'kim_minjun'},
+        ),
+      );
+
+      final result = context.fireDeveloper.execute(
+        'kim_minjun',
+        severance: 120,
+      );
+
+      expect(result.status, FireDeveloperStatus.notEnoughMoney);
+      expect(context.session.currentState.money, 119);
+      expect(context.session.currentState.hiredDeveloperIds, {'kim_minjun'});
 
       context.dispose();
     });

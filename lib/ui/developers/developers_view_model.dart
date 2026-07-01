@@ -119,16 +119,24 @@ class DevelopersViewModel extends ChangeNotifier {
     return result;
   }
 
-  void fireDeveloper(String developerId) {
-    final result = _fireDeveloperUseCase.execute(developerId);
+  FireDeveloperResult fireDeveloper(String developerId) {
+    final developer = _session.hiredDevelopers[developerId];
+    final severance = developer == null ? 0 : severanceFor(developer);
+    final result = _fireDeveloperUseCase.execute(
+      developerId,
+      severance: severance,
+    );
     if (result.isFired) {
-      _setNotice('개발자를 해고했습니다.');
+      _setNotice('개발자를 해고했습니다. 퇴직금 ${_formatNumber(severance)}원 지급');
       _rebuildSuccessState();
       _notifyListeners();
-      return;
+      return result;
     }
-    _setNotice('재직 중인 개발자가 아닙니다.');
+    _setNotice(_fireFailureMessage(result));
+    return result;
   }
+
+  int severanceFor(Developer developer) => developer.salary;
 
   void selectGrade(DeveloperGrade? grade) {
     if (_state.selectedGrade == grade) {
@@ -197,6 +205,7 @@ class DevelopersViewModel extends ChangeNotifier {
 
   DeveloperListItemUiModel _mapDeveloper(Developer developer) {
     final disabledReason = _hireDisabledReason(developer);
+    final fireDisabledReason = _fireDisabledReason(developer);
     return DeveloperListItemUiModel(
       id: developer.id,
       name: developer.name,
@@ -213,7 +222,9 @@ class DevelopersViewModel extends ChangeNotifier {
         developer.traitIds.map((traitId) => _traitLabels[traitId] ?? traitId),
       ),
       canHire: disabledReason == null,
+      canFire: fireDisabledReason == null,
       disabledReason: disabledReason,
+      fireDisabledReason: fireDisabledReason,
     );
   }
 
@@ -243,6 +254,17 @@ class DevelopersViewModel extends ChangeNotifier {
     return null;
   }
 
+  String? _fireDisabledReason(Developer developer) {
+    if (!_session.isDeveloperHired(developer.id)) {
+      return '재직 중인 개발자가 아닙니다.';
+    }
+    final severance = severanceFor(developer);
+    if (_session.money < severance) {
+      return '퇴직금 ${_formatNumber(severance)}원이 부족합니다.';
+    }
+    return null;
+  }
+
   String _hireFailureMessage(HireDeveloperResult result) {
     return switch (result.status) {
       HireDeveloperStatus.hired => '${result.developer?.name ?? '개발자'} 고용 완료',
@@ -250,6 +272,15 @@ class DevelopersViewModel extends ChangeNotifier {
       HireDeveloperStatus.alreadyHired => '이미 고용한 개발자입니다.',
       HireDeveloperStatus.notEnoughMoney => '고용 비용이 부족합니다.',
       HireDeveloperStatus.insufficientWelfare => '복지 점수가 부족합니다.',
+    };
+  }
+
+  String _fireFailureMessage(FireDeveloperResult result) {
+    return switch (result.status) {
+      FireDeveloperStatus.fired => '개발자를 해고했습니다.',
+      FireDeveloperStatus.notHired => '재직 중인 개발자가 아닙니다.',
+      FireDeveloperStatus.notEnoughMoney =>
+        '퇴직금 ${_formatNumber(result.severance)}원이 부족합니다.',
     };
   }
 

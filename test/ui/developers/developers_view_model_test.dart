@@ -140,13 +140,43 @@ void main() {
 
       context.dispose();
     });
+
+    test('재직자를 해고하면 퇴직금을 차감하고 목록에서 제거한다', () async {
+      final hiredDeveloper = _developers.first;
+      final context = _TestContext(
+        initialState: GameSessionState(
+          money: 1000,
+          welfareScore: 60,
+          hiredDevelopers: {hiredDeveloper.id: hiredDeveloper},
+        ),
+        developerRepository: _FakeDeveloperRepository(
+          onGetDevelopers: (_) async => _developers,
+        ),
+      );
+      final viewModel = context.viewModel;
+
+      await viewModel.loadDevelopers();
+      final result = viewModel.fireDeveloper(hiredDeveloper.id);
+
+      expect(result.status, FireDeveloperStatus.fired);
+      expect(result.severance, hiredDeveloper.salary);
+      expect(context.session.currentState.money, 900);
+      expect(context.session.currentState.hiredDeveloperIds, isEmpty);
+      expect(viewModel.state.hiredDevelopers, isEmpty);
+
+      context.dispose();
+    });
   });
 }
 
 final class _TestContext {
-  _TestContext({required DeveloperRepository developerRepository}) {
+  _TestContext({
+    required DeveloperRepository developerRepository,
+    GameSessionState? initialState,
+  }) {
     session = InMemoryGameSessionRepository(
-      initialState: GameSessionState(money: 1000, welfareScore: 60),
+      initialState:
+          initialState ?? GameSessionState(money: 1000, welfareScore: 60),
     );
     viewModel = DevelopersViewModel(
       GenerateDeveloperCandidatesUseCase(

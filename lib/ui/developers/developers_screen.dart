@@ -150,8 +150,16 @@ class _DevelopersScreenState extends State<DevelopersScreen> {
     messenger.showSnackBar(SnackBar(content: Text(message)));
   }
 
-  void _fireDeveloper(String developerId) {
-    widget.viewModel.fireDeveloper(developerId);
+  Future<void> _fireDeveloper(DeveloperListItemUiModel developer) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => _FireDeveloperDialog(developer: developer),
+    );
+    if (confirmed != true || !mounted) {
+      return;
+    }
+
+    widget.viewModel.fireDeveloper(developer.id);
     final message = widget.viewModel.state.noticeMessage ?? '개발자를 해고했습니다.';
     ScaffoldMessenger.of(
       context,
@@ -232,7 +240,7 @@ class _HiredDeveloperList extends StatelessWidget {
   const _HiredDeveloperList({required this.developers, required this.onFire});
 
   final List<DeveloperListItemUiModel> developers;
-  final ValueChanged<String> onFire;
+  final ValueChanged<DeveloperListItemUiModel> onFire;
 
   @override
   Widget build(BuildContext context) {
@@ -254,12 +262,75 @@ class _HiredDeveloperList extends StatelessWidget {
         return _DeveloperListItem(
           developer: developer,
           trailing: FilledButton.tonalIcon(
-            onPressed: () => onFire(developer.id),
+            onPressed: () => onFire(developer),
             icon: const Icon(Icons.person_remove_alt_1_rounded),
             label: const Text('해고'),
           ),
         );
       },
+    );
+  }
+}
+
+class _FireDeveloperDialog extends StatelessWidget {
+  const _FireDeveloperDialog({required this.developer});
+
+  final DeveloperListItemUiModel developer;
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('개발자 해고'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('${developer.name} 개발자를 해고할까요?'),
+          const SizedBox(height: 12),
+          _DialogCostRow(label: '퇴직금', value: '${developer.salaryLabel}원'),
+          const SizedBox(height: 8),
+          const Text('직원 평판이나 만족도 패널티는 없습니다.'),
+          if (developer.fireDisabledReason != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              developer.fireDisabledReason!,
+              style: const TextStyle(
+                color: AppColors.danger,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('취소'),
+        ),
+        FilledButton(
+          onPressed: developer.canFire
+              ? () => Navigator.of(context).pop(true)
+              : null,
+          child: const Text('해고'),
+        ),
+      ],
+    );
+  }
+}
+
+class _DialogCostRow extends StatelessWidget {
+  const _DialogCostRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(child: Text(label)),
+        Text(value, style: const TextStyle(fontWeight: FontWeight.w800)),
+      ],
     );
   }
 }
