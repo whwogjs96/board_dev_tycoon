@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../domain/models/developer_grade.dart';
 import '../../domain/models/developer_part.dart';
+import '../../domain/use_cases/developer_employment_use_cases.dart';
 import '../core/themes/app_theme.dart';
 import '../core/widgets/page_heading.dart';
 import '../core/widgets/pill.dart';
@@ -52,7 +53,10 @@ class _DevelopersScreenState extends State<DevelopersScreen> {
                   subtitle: '팀의 생산량과 월급, 스트레스를 관리하세요.',
                 ),
                 const SizedBox(height: 18),
-                _DeveloperTabBar(candidateCount: state.candidates.length),
+                _DeveloperTabBar(
+                  hiredCount: state.hiredDevelopers.length,
+                  candidateCount: state.candidates.length,
+                ),
                 const SizedBox(height: 12),
                 Expanded(child: _buildContent(state)),
               ],
@@ -74,10 +78,9 @@ class _DevelopersScreenState extends State<DevelopersScreen> {
       ),
       DevelopersStatus.success => TabBarView(
         children: [
-          const EmptySection(
-            icon: Icons.groups_2_outlined,
-            title: '재직 중인 개발자가 없습니다.',
-            message: '채용 후보에서 첫 개발자를 고용하세요.',
+          _HiredDeveloperList(
+            developers: state.hiredDevelopers,
+            onFire: _fireDeveloper,
           ),
           Column(
             children: [
@@ -86,6 +89,12 @@ class _DevelopersScreenState extends State<DevelopersScreen> {
                 selectedPart: state.selectedPart,
                 onGradeChanged: widget.viewModel.selectGrade,
                 onPartChanged: widget.viewModel.selectPart,
+              ),
+              const SizedBox(height: 12),
+              _CandidateActions(
+                refreshCostLabel: state.refreshCostLabel,
+                canRefresh: state.canRefreshCandidates,
+                onRefresh: _refreshCandidates,
               ),
               const SizedBox(height: 12),
               Expanded(
@@ -106,14 +115,57 @@ class _DevelopersScreenState extends State<DevelopersScreen> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (context) => _DeveloperDetailsSheet(developer: developer),
+      builder: (context) => _DeveloperDetailsSheet(
+        developer: developer,
+        onHire: developer.canHire ? () => _hireDeveloper(developer.id) : null,
+      ),
     );
+  }
+
+  Future<void> _hireDeveloper(String developerId) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    final result = await widget.viewModel.hireDeveloper(developerId);
+    if (!mounted) {
+      return;
+    }
+    navigator.pop();
+    final message = switch (result.status) {
+      HireDeveloperStatus.hired => '${result.developer?.name ?? '개발자'} 고용 완료',
+      HireDeveloperStatus.notFound => '후보를 찾지 못했습니다.',
+      HireDeveloperStatus.alreadyHired => '이미 고용한 개발자입니다.',
+      HireDeveloperStatus.notEnoughMoney => '고용 비용이 부족합니다.',
+      HireDeveloperStatus.insufficientWelfare => '복지 점수가 부족합니다.',
+    };
+    messenger.showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _refreshCandidates() async {
+    final messenger = ScaffoldMessenger.of(context);
+    await widget.viewModel.refreshCandidates();
+    if (!mounted) {
+      return;
+    }
+    final message = widget.viewModel.state.noticeMessage ?? '이력서를 새로 받았습니다.';
+    messenger.showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  void _fireDeveloper(String developerId) {
+    widget.viewModel.fireDeveloper(developerId);
+    final message = widget.viewModel.state.noticeMessage ?? '개발자를 해고했습니다.';
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 }
 
 class _DeveloperTabBar extends StatelessWidget {
-  const _DeveloperTabBar({required this.candidateCount});
+  const _DeveloperTabBar({
+    required this.hiredCount,
+    required this.candidateCount,
+  });
 
+  final int hiredCount;
   final int candidateCount;
 
   @override
@@ -136,10 +188,78 @@ class _DeveloperTabBar extends StatelessWidget {
         unselectedLabelColor: AppColors.textSecondary,
         labelStyle: const TextStyle(fontWeight: FontWeight.w800),
         tabs: [
-          const Tab(text: '재직자 0'),
+          Tab(text: '재직자 $hiredCount'),
           Tab(text: '채용 후보 $candidateCount'),
         ],
       ),
+    );
+  }
+}
+
+class _CandidateActions extends StatelessWidget {
+  const _CandidateActions({
+    required this.refreshCostLabel,
+    required this.canRefresh,
+    required this.onRefresh,
+  });
+
+  final String refreshCostLabel;
+  final bool canRefresh;
+  final Future<void> Function() onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            '후보 이력서는 비용을 내고 다시 받을 수 있습니다.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
+        const SizedBox(width: 10),
+        FilledButton.tonalIcon(
+          onPressed: canRefresh ? onRefresh : null,
+          icon: const Icon(Icons.refresh_rounded),
+          label: Text('$refreshCostLabel원'),
+        ),
+      ],
+    );
+  }
+}
+
+class _HiredDeveloperList extends StatelessWidget {
+  const _HiredDeveloperList({required this.developers, required this.onFire});
+
+  final List<DeveloperListItemUiModel> developers;
+  final ValueChanged<String> onFire;
+
+  @override
+  Widget build(BuildContext context) {
+    if (developers.isEmpty) {
+      return const EmptySection(
+        icon: Icons.groups_2_outlined,
+        title: '재직 중인 개발자가 없습니다.',
+        message: '채용 후보에서 첫 개발자를 고용하세요.',
+      );
+    }
+
+    return ListView.separated(
+      key: const PageStorageKey('hired-developers'),
+      padding: const EdgeInsets.only(bottom: 28),
+      itemCount: developers.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
+      itemBuilder: (context, index) {
+        final developer = developers[index];
+        return _DeveloperListItem(
+          developer: developer,
+          trailing: FilledButton.tonalIcon(
+            onPressed: () => onFire(developer.id),
+            icon: const Icon(Icons.person_remove_alt_1_rounded),
+            label: const Text('해고'),
+          ),
+        );
+      },
     );
   }
 }
@@ -278,10 +398,15 @@ class _CandidateList extends StatelessWidget {
 }
 
 class _DeveloperListItem extends StatelessWidget {
-  const _DeveloperListItem({required this.developer, required this.onTap});
+  const _DeveloperListItem({
+    required this.developer,
+    this.onTap,
+    this.trailing,
+  });
 
   final DeveloperListItemUiModel developer;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -334,10 +459,11 @@ class _DeveloperListItem extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const Icon(
-                    Icons.chevron_right_rounded,
-                    color: AppColors.textSecondary,
-                  ),
+                  trailing ??
+                      const Icon(
+                        Icons.chevron_right_rounded,
+                        color: AppColors.textSecondary,
+                      ),
                 ],
               ),
               const SizedBox(height: 14),
@@ -533,9 +659,10 @@ class _DeveloperStatMaxValues {
 }
 
 class _DeveloperDetailsSheet extends StatelessWidget {
-  const _DeveloperDetailsSheet({required this.developer});
+  const _DeveloperDetailsSheet({required this.developer, required this.onHire});
 
   final DeveloperListItemUiModel developer;
+  final Future<void> Function()? onHire;
 
   @override
   Widget build(BuildContext context) {
@@ -588,10 +715,20 @@ class _DeveloperDetailsSheet extends StatelessWidget {
                 ],
               ),
             const SizedBox(height: 24),
+            if (developer.disabledReason != null) ...[
+              Text(
+                developer.disabledReason!,
+                style: const TextStyle(
+                  color: AppColors.danger,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
-                onPressed: null,
+                onPressed: onHire,
                 icon: const Icon(Icons.person_add_alt_1_rounded),
                 label: const Text('고용'),
               ),

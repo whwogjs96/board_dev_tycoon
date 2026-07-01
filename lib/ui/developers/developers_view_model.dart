@@ -1,18 +1,39 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../../domain/models/developer.dart';
 import '../../domain/models/developer_grade.dart';
 import '../../domain/models/developer_part.dart';
+import '../../domain/models/game_session_state.dart';
+import '../../domain/repositories/game_session_repository.dart';
+import '../../domain/use_cases/developer_employment_use_cases.dart';
 import '../../domain/use_cases/generate_developer_candidates_use_case.dart';
 import 'developers_ui_state.dart';
 
 class DevelopersViewModel extends ChangeNotifier {
-  DevelopersViewModel(this._generateDeveloperCandidatesUseCase);
+  DevelopersViewModel(
+    this._generateDeveloperCandidatesUseCase,
+    this._hireDeveloperUseCase,
+    this._fireDeveloperUseCase,
+    this._refreshDeveloperCandidatesUseCase,
+    this._gameSessionRepository,
+  ) : _session = _gameSessionRepository.currentState {
+    _sessionSubscription = _gameSessionRepository.stateChanges.listen(
+      _onSessionChanged,
+    );
+  }
 
   final GenerateDeveloperCandidatesUseCase _generateDeveloperCandidatesUseCase;
+  final HireDeveloperUseCase _hireDeveloperUseCase;
+  final FireDeveloperUseCase _fireDeveloperUseCase;
+  final RefreshDeveloperCandidatesUseCase _refreshDeveloperCandidatesUseCase;
+  final GameSessionRepository _gameSessionRepository;
 
   DevelopersUiState _state = const DevelopersUiState.initial();
   List<Developer> _candidates = const [];
+  late GameSessionState _session;
+  late final StreamSubscription<GameSessionState> _sessionSubscription;
   bool _isLoading = false;
   bool _isDisposed = false;
 
@@ -26,8 +47,11 @@ class DevelopersViewModel extends ChangeNotifier {
     _isLoading = true;
     _state = DevelopersUiState(
       status: DevelopersStatus.loading,
+      hiredDevelopers: _mapHiredDevelopers(),
       selectedGrade: _state.selectedGrade,
       selectedPart: _state.selectedPart,
+      refreshCostLabel: _formatNumber(_refreshDeveloperCandidatesUseCase.cost),
+      canRefreshCandidates: _canRefreshCandidates,
     );
     _notifyListeners();
 
@@ -35,21 +59,76 @@ class DevelopersViewModel extends ChangeNotifier {
       _candidates = await _generateDeveloperCandidatesUseCase.execute(
         forceRefresh: forceRefresh,
       );
+      _isLoading = false;
       _rebuildSuccessState();
     } on Object {
+      _isLoading = false;
       _state = DevelopersUiState(
         status: DevelopersStatus.error,
         selectedGrade: _state.selectedGrade,
         selectedPart: _state.selectedPart,
         errorMessage: '개발자 데이터를 불러오지 못했습니다.',
+        refreshCostLabel: _formatNumber(
+          _refreshDeveloperCandidatesUseCase.cost,
+        ),
+        canRefreshCandidates: _canRefreshCandidates,
       );
     } finally {
-      _isLoading = false;
       _notifyListeners();
     }
   }
 
   Future<void> retry() => loadDevelopers(forceRefresh: true);
+
+  Future<void> refreshCandidates() async {
+    if (_isLoading) {
+      return;
+    }
+
+    final result = _refreshDeveloperCandidatesUseCase.execute();
+    if (!result.isRefreshed) {
+      _setNotice('이력서를 다시 보려면 ${_formatNumber(result.cost)}원이 필요합니다.');
+      return;
+    }
+
+    await loadDevelopers(forceRefresh: true);
+    _setNotice('이력서를 새로 받았습니다. -${_formatNumber(result.cost)}원');
+  }
+
+  Future<HireDeveloperResult> hireDeveloper(String developerId) async {
+    final developer = _candidates
+        .where((candidate) => candidate.id == developerId)
+        .firstOrNull;
+    if (developer == null) {
+      _setNotice('이미 사라진 후보입니다. 이력서를 새로고침하세요.');
+      return const HireDeveloperResult(HireDeveloperStatus.notFound);
+    }
+
+    final result = _hireDeveloperUseCase.executeDeveloper(developer);
+    if (result.isHired) {
+      _candidates = _candidates
+          .where((candidate) => candidate.id != developer.id)
+          .toList(growable: false);
+      _setNotice('${developer.name} 개발자를 고용했습니다.');
+      _rebuildSuccessState();
+      _notifyListeners();
+      return result;
+    }
+
+    _setNotice(_hireFailureMessage(result));
+    return result;
+  }
+
+  void fireDeveloper(String developerId) {
+    final result = _fireDeveloperUseCase.execute(developerId);
+    if (result.isFired) {
+      _setNotice('개발자를 해고했습니다.');
+      _rebuildSuccessState();
+      _notifyListeners();
+      return;
+    }
+    _setNotice('재직 중인 개발자가 아닙니다.');
+  }
 
   void selectGrade(DeveloperGrade? grade) {
     if (_state.selectedGrade == grade) {
@@ -58,9 +137,14 @@ class DevelopersViewModel extends ChangeNotifier {
     _state = DevelopersUiState(
       status: _state.status,
       candidates: _state.candidates,
+      hiredDevelopers: _state.hiredDevelopers,
       selectedGrade: grade,
       selectedPart: _state.selectedPart,
       errorMessage: _state.errorMessage,
+      noticeMessage: _state.noticeMessage,
+      refreshCostLabel: _state.refreshCostLabel,
+      canRefreshCandidates: _state.canRefreshCandidates,
+      isRefreshing: _state.isRefreshing,
     );
     if (_state.status == DevelopersStatus.success) {
       _rebuildSuccessState();
@@ -75,9 +159,14 @@ class DevelopersViewModel extends ChangeNotifier {
     _state = DevelopersUiState(
       status: _state.status,
       candidates: _state.candidates,
+      hiredDevelopers: _state.hiredDevelopers,
       selectedGrade: _state.selectedGrade,
       selectedPart: part,
       errorMessage: _state.errorMessage,
+      noticeMessage: _state.noticeMessage,
+      refreshCostLabel: _state.refreshCostLabel,
+      canRefreshCandidates: _state.canRefreshCandidates,
+      isRefreshing: _state.isRefreshing,
     );
     if (_state.status == DevelopersStatus.success) {
       _rebuildSuccessState();
@@ -97,12 +186,17 @@ class DevelopersViewModel extends ChangeNotifier {
     _state = DevelopersUiState(
       status: DevelopersStatus.success,
       candidates: List.unmodifiable(candidates),
+      hiredDevelopers: _mapHiredDevelopers(),
       selectedGrade: grade,
       selectedPart: part,
+      noticeMessage: _state.noticeMessage,
+      refreshCostLabel: _formatNumber(_refreshDeveloperCandidatesUseCase.cost),
+      canRefreshCandidates: _canRefreshCandidates,
     );
   }
 
   DeveloperListItemUiModel _mapDeveloper(Developer developer) {
+    final disabledReason = _hireDisabledReason(developer);
     return DeveloperListItemUiModel(
       id: developer.id,
       name: developer.name,
@@ -118,7 +212,83 @@ class DevelopersViewModel extends ChangeNotifier {
       traitLabels: List.unmodifiable(
         developer.traitIds.map((traitId) => _traitLabels[traitId] ?? traitId),
       ),
+      canHire: disabledReason == null,
+      disabledReason: disabledReason,
     );
+  }
+
+  List<DeveloperListItemUiModel> _mapHiredDevelopers() {
+    final developers = _session.hiredDevelopers.values
+        .map(_mapDeveloper)
+        .toList(growable: false);
+    developers.sort((a, b) => a.name.compareTo(b.name));
+    return List.unmodifiable(developers);
+  }
+
+  bool get _canRefreshCandidates {
+    return _session.money >= _refreshDeveloperCandidatesUseCase.cost &&
+        !_isLoading;
+  }
+
+  String? _hireDisabledReason(Developer developer) {
+    if (_session.isDeveloperHired(developer.id)) {
+      return '이미 고용한 개발자입니다.';
+    }
+    if (_session.money < developer.hireCost) {
+      return '고용 비용이 부족합니다.';
+    }
+    if (_session.welfareScore < developer.stress) {
+      return '복지 점수가 부족합니다.';
+    }
+    return null;
+  }
+
+  String _hireFailureMessage(HireDeveloperResult result) {
+    return switch (result.status) {
+      HireDeveloperStatus.hired => '${result.developer?.name ?? '개발자'} 고용 완료',
+      HireDeveloperStatus.notFound => '후보를 찾지 못했습니다.',
+      HireDeveloperStatus.alreadyHired => '이미 고용한 개발자입니다.',
+      HireDeveloperStatus.notEnoughMoney => '고용 비용이 부족합니다.',
+      HireDeveloperStatus.insufficientWelfare => '복지 점수가 부족합니다.',
+    };
+  }
+
+  void _setNotice(String message) {
+    _state = DevelopersUiState(
+      status: _state.status,
+      candidates: _state.candidates,
+      hiredDevelopers: _state.hiredDevelopers,
+      selectedGrade: _state.selectedGrade,
+      selectedPart: _state.selectedPart,
+      errorMessage: _state.errorMessage,
+      noticeMessage: message,
+      refreshCostLabel: _state.refreshCostLabel,
+      canRefreshCandidates: _canRefreshCandidates,
+      isRefreshing: _state.isRefreshing,
+    );
+    _notifyListeners();
+  }
+
+  void _onSessionChanged(GameSessionState session) {
+    _session = session;
+    if (_state.status == DevelopersStatus.success) {
+      _rebuildSuccessState();
+    } else {
+      _state = DevelopersUiState(
+        status: _state.status,
+        candidates: _state.candidates,
+        hiredDevelopers: _mapHiredDevelopers(),
+        selectedGrade: _state.selectedGrade,
+        selectedPart: _state.selectedPart,
+        errorMessage: _state.errorMessage,
+        noticeMessage: _state.noticeMessage,
+        refreshCostLabel: _formatNumber(
+          _refreshDeveloperCandidatesUseCase.cost,
+        ),
+        canRefreshCandidates: _canRefreshCandidates,
+      );
+    }
+    _notifyListeners();
   }
 
   String _partLabel(DeveloperPart part) {
@@ -140,6 +310,7 @@ class DevelopersViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _isDisposed = true;
+    unawaited(_sessionSubscription.cancel());
     super.dispose();
   }
 

@@ -60,6 +60,44 @@ void main() {
       context.dispose();
     });
 
+    test('생성형 고용 개발자 스냅샷으로 프로젝트 조건을 만족한다', () async {
+      final generatedWeb = Developer(
+        id: 'candidate_web',
+        name: '한서연',
+        grade: DeveloperGrade.d,
+        parts: const {DeveloperPart.web},
+        codePerSecond: 8,
+        salary: 150,
+        stress: 4,
+        hireCost: 300,
+      );
+      final generatedServer = Developer(
+        id: 'candidate_server',
+        name: '정민재',
+        grade: DeveloperGrade.d,
+        parts: const {DeveloperPart.server},
+        codePerSecond: 7,
+        salary: 140,
+        stress: 3,
+        hireCost: 280,
+      );
+      final context = _TestContext(
+        initialState: GameSessionState(
+          hiredDevelopers: {
+            generatedWeb.id: generatedWeb,
+            generatedServer.id: generatedServer,
+          },
+        ),
+      );
+
+      final result = await context.startProject.execute('todo_saas');
+
+      expect(result.status, StartProjectStatus.started);
+      expect(context.session.currentState.activeProjectId, 'todo_saas');
+
+      context.dispose();
+    });
+
     test('프로젝트를 변경해도 기존 진행도를 보존한다', () async {
       final context = _TestContext(
         initialState: GameSessionState(

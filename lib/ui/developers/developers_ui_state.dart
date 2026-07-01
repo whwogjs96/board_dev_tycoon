@@ -7,18 +7,28 @@ class DevelopersUiState {
   const DevelopersUiState({
     required this.status,
     this.candidates = const [],
+    this.hiredDevelopers = const [],
     this.selectedGrade,
     this.selectedPart,
     this.errorMessage,
+    this.noticeMessage,
+    this.refreshCostLabel = '100',
+    this.canRefreshCandidates = false,
+    this.isRefreshing = false,
   });
 
   const DevelopersUiState.initial() : this(status: DevelopersStatus.initial);
 
   final DevelopersStatus status;
   final List<DeveloperListItemUiModel> candidates;
+  final List<DeveloperListItemUiModel> hiredDevelopers;
   final DeveloperGrade? selectedGrade;
   final DeveloperPart? selectedPart;
   final String? errorMessage;
+  final String? noticeMessage;
+  final String refreshCostLabel;
+  final bool canRefreshCandidates;
+  final bool isRefreshing;
 }
 
 class DeveloperListItemUiModel {
@@ -35,6 +45,8 @@ class DeveloperListItemUiModel {
     required this.stressLabel,
     required this.hireCostLabel,
     required this.traitLabels,
+    required this.canHire,
+    this.disabledReason,
   });
 
   final String id;
@@ -49,4 +61,6 @@ class DeveloperListItemUiModel {
   final String stressLabel;
   final String hireCostLabel;
   final List<String> traitLabels;
+  final bool canHire;
+  final String? disabledReason;
 }

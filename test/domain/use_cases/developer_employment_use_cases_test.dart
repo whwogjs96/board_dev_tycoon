@@ -19,6 +19,40 @@ void main() {
       expect(result.status, HireDeveloperStatus.hired);
       expect(context.session.currentState.money, 300);
       expect(context.session.currentState.isDeveloperHired('kim_minjun'), true);
+      expect(
+        context.session.currentState.hiredDevelopers['kim_minjun']?.name,
+        '김민준',
+      );
+
+      context.dispose();
+    });
+
+    test('생성형 개발자 스냅샷을 직접 고용한다', () {
+      final context = _TestContext(
+        initialState: GameSessionState(money: 1000, welfareScore: 10),
+      );
+      final generatedDeveloper = Developer(
+        id: 'candidate_0_0_d_web',
+        name: '최유진',
+        grade: DeveloperGrade.d,
+        parts: const {DeveloperPart.web},
+        codePerSecond: 7,
+        salary: 150,
+        stress: 4,
+        hireCost: 300,
+      );
+
+      final result = context.hireDeveloper.executeDeveloper(generatedDeveloper);
+
+      expect(result.status, HireDeveloperStatus.hired);
+      expect(context.session.currentState.money, 700);
+      expect(context.session.currentState.hiredDeveloperIds, {
+        'candidate_0_0_d_web',
+      });
+      expect(
+        context.session.currentState.hiredDevelopers['candidate_0_0_d_web'],
+        same(generatedDeveloper),
+      );
 
       context.dispose();
     });
@@ -105,6 +139,32 @@ void main() {
 
       expect(result.status, FireDeveloperStatus.notHired);
       expect(context.session.currentState.hiredDeveloperIds, isEmpty);
+
+      context.dispose();
+    });
+  });
+
+  group('RefreshDeveloperCandidatesUseCase', () {
+    test('비용을 지불하고 후보 새로고침을 허용한다', () {
+      final context = _TestContext(initialState: GameSessionState(money: 150));
+      final refresh = RefreshDeveloperCandidatesUseCase(context.session);
+
+      final result = refresh.execute();
+
+      expect(result.status, RefreshDeveloperCandidatesStatus.refreshed);
+      expect(context.session.currentState.money, 50);
+
+      context.dispose();
+    });
+
+    test('비용이 부족하면 후보 새로고침을 막는다', () {
+      final context = _TestContext(initialState: GameSessionState(money: 99));
+      final refresh = RefreshDeveloperCandidatesUseCase(context.session);
+
+      final result = refresh.execute();
+
+      expect(result.status, RefreshDeveloperCandidatesStatus.notEnoughMoney);
+      expect(context.session.currentState.money, 99);
 
       context.dispose();
     });

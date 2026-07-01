@@ -8,6 +8,7 @@ import 'package:board_dev_tycoon/domain/models/game_session_state.dart';
 import 'package:board_dev_tycoon/domain/models/project.dart';
 import 'package:board_dev_tycoon/domain/repositories/developer_repository.dart';
 import 'package:board_dev_tycoon/domain/repositories/project_repository.dart';
+import 'package:board_dev_tycoon/domain/use_cases/developer_employment_use_cases.dart';
 import 'package:board_dev_tycoon/domain/use_cases/generate_developer_candidates_use_case.dart';
 import 'package:board_dev_tycoon/ui/developers/developers_ui_state.dart';
 import 'package:board_dev_tycoon/ui/developers/developers_view_model.dart';
@@ -36,6 +37,7 @@ void main() {
       expect(viewModel.state.candidates.first.codePerSecondLabel, '3 코드/s');
       expect(viewModel.state.candidates.last.salaryLabel, '90');
       expect(viewModel.state.candidates.last.parts, ['웹']);
+      expect(viewModel.state.canRefreshCandidates, true);
 
       context.dispose();
     });
@@ -95,13 +97,56 @@ void main() {
       expect(viewModel.state.status, DevelopersStatus.success);
       context.dispose();
     });
+
+    test('생성형 후보를 고용하면 재직자 목록으로 이동하고 비용을 차감한다', () async {
+      final context = _TestContext(
+        developerRepository: _FakeDeveloperRepository(
+          onGetDevelopers: (_) async => _developers,
+        ),
+      );
+      final viewModel = context.viewModel;
+
+      await viewModel.loadDevelopers();
+      final candidateId = viewModel.state.candidates.first.id;
+      final result = await viewModel.hireDeveloper(candidateId);
+
+      expect(result.status, HireDeveloperStatus.hired);
+      expect(context.session.currentState.money, 750);
+      expect(context.session.currentState.hiredDeveloperIds, {candidateId});
+      expect(viewModel.state.hiredDevelopers, hasLength(1));
+      expect(
+        viewModel.state.candidates.map((item) => item.id),
+        isNot(contains(candidateId)),
+      );
+
+      context.dispose();
+    });
+
+    test('이력서 새로고침은 비용을 차감하고 새 후보 세대를 만든다', () async {
+      final context = _TestContext(
+        developerRepository: _FakeDeveloperRepository(
+          onGetDevelopers: (_) async => _developers,
+        ),
+      );
+      final viewModel = context.viewModel;
+
+      await viewModel.loadDevelopers();
+      final firstCandidateId = viewModel.state.candidates.first.id;
+      await viewModel.refreshCandidates();
+
+      expect(context.session.currentState.money, 900);
+      expect(viewModel.state.candidates.first.id, isNot(firstCandidateId));
+      expect(viewModel.state.noticeMessage, contains('이력서'));
+
+      context.dispose();
+    });
   });
 }
 
 final class _TestContext {
   _TestContext({required DeveloperRepository developerRepository}) {
     session = InMemoryGameSessionRepository(
-      initialState: GameSessionState(welfareScore: 60),
+      initialState: GameSessionState(money: 1000, welfareScore: 60),
     );
     viewModel = DevelopersViewModel(
       GenerateDeveloperCandidatesUseCase(
@@ -110,6 +155,10 @@ final class _TestContext {
         session,
         nextRandomInt: (_) => 0,
       ),
+      HireDeveloperUseCase(developerRepository, session),
+      FireDeveloperUseCase(session),
+      RefreshDeveloperCandidatesUseCase(session),
+      session,
     );
   }
 

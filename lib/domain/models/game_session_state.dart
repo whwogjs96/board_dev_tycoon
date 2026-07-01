@@ -1,3 +1,5 @@
+import 'developer.dart';
+
 class GameSessionState {
   GameSessionState({
     this.money = 0,
@@ -7,10 +9,15 @@ class GameSessionState {
     Map<String, int> outsourceCompletionCounts = const {},
     Map<String, int> runningProductCounts = const {},
     Set<String> hiredDeveloperIds = const {},
+    Map<String, Developer> hiredDevelopers = const {},
   }) : projectProgress = Map.unmodifiable(projectProgress),
        outsourceCompletionCounts = Map.unmodifiable(outsourceCompletionCounts),
        runningProductCounts = Map.unmodifiable(runningProductCounts),
-       hiredDeveloperIds = Set.unmodifiable(hiredDeveloperIds) {
+       hiredDeveloperIds = Set.unmodifiable({
+         ...hiredDeveloperIds,
+         ...hiredDevelopers.keys,
+       }),
+       hiredDevelopers = Map.unmodifiable(hiredDevelopers) {
     if (money < 0) {
       throw ArgumentError.value(money, 'money', '보유 자금은 음수일 수 없습니다.');
     }
@@ -35,7 +42,8 @@ class GameSessionState {
       'outsourceCompletionCounts',
     );
     _validatePositiveCounts(runningProductCounts, 'runningProductCounts');
-    _validateDeveloperIds(hiredDeveloperIds);
+    _validateDeveloperIds(this.hiredDeveloperIds);
+    _validateHiredDevelopers(this.hiredDevelopers);
   }
 
   final int money;
@@ -45,6 +53,7 @@ class GameSessionState {
   final Map<String, int> outsourceCompletionCounts;
   final Map<String, int> runningProductCounts;
   final Set<String> hiredDeveloperIds;
+  final Map<String, Developer> hiredDevelopers;
 
   int progressFor(String projectId) => projectProgress[projectId] ?? 0;
   int outsourceCompletionCount(String projectId) =>
@@ -62,6 +71,7 @@ class GameSessionState {
     Map<String, int>? outsourceCompletionCounts,
     Map<String, int>? runningProductCounts,
     Set<String>? hiredDeveloperIds,
+    Map<String, Developer>? hiredDevelopers,
   }) {
     return GameSessionState(
       money: money ?? this.money,
@@ -74,6 +84,7 @@ class GameSessionState {
           outsourceCompletionCounts ?? this.outsourceCompletionCounts,
       runningProductCounts: runningProductCounts ?? this.runningProductCounts,
       hiredDeveloperIds: hiredDeveloperIds ?? this.hiredDeveloperIds,
+      hiredDevelopers: hiredDevelopers ?? this.hiredDevelopers,
     );
   }
 
@@ -96,6 +107,18 @@ class GameSessionState {
           developerIds,
           'hiredDeveloperIds',
           '고용된 개발자 ID는 비어 있을 수 없습니다.',
+        );
+      }
+    }
+  }
+
+  static void _validateHiredDevelopers(Map<String, Developer> developers) {
+    for (final entry in developers.entries) {
+      if (entry.key != entry.value.id) {
+        throw ArgumentError.value(
+          developers,
+          'hiredDevelopers',
+          '고용 개발자 Map의 key와 개발자 ID가 일치해야 합니다: ${entry.key}',
         );
       }
     }

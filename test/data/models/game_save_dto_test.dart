@@ -1,6 +1,9 @@
 import 'dart:convert';
 
 import 'package:board_dev_tycoon/data/models/game_save_dto.dart';
+import 'package:board_dev_tycoon/domain/models/developer.dart';
+import 'package:board_dev_tycoon/domain/models/developer_grade.dart';
+import 'package:board_dev_tycoon/domain/models/developer_part.dart';
 import 'package:board_dev_tycoon/domain/models/game_session_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -33,6 +36,36 @@ void main() {
       expect(restoredState.outsourceCompletionCount('landing_page'), 3);
       expect(restoredState.runningProductCount('todo_saas'), 2);
       expect(restoredState.hiredDeveloperIds, {'kim_minjun', 'park_jihoon'});
+    });
+
+    test('생성형 고용 개발자 스냅샷을 저장하고 복원한다', () {
+      final generatedDeveloper = Developer(
+        id: 'candidate_0_0_d_web',
+        name: '최유진',
+        grade: DeveloperGrade.d,
+        parts: const {DeveloperPart.web},
+        codePerSecond: 7,
+        salary: 150,
+        stress: 4,
+        hireCost: 300,
+        traitIds: const ['low_salary'],
+      );
+      final state = GameSessionState(
+        money: 700,
+        hiredDevelopers: {generatedDeveloper.id: generatedDeveloper},
+      );
+
+      final dto = GameSaveDto.fromDomain(
+        state,
+        savedAt: DateTime.utc(2026, 7, 1),
+      );
+      final restored = GameSaveDto.fromJson(dto.toJson()).toDomain();
+
+      expect(restored.hiredDeveloperIds, {'candidate_0_0_d_web'});
+      final restoredDeveloper = restored.hiredDevelopers['candidate_0_0_d_web'];
+      expect(restoredDeveloper?.name, '최유진');
+      expect(restoredDeveloper?.parts, {DeveloperPart.web});
+      expect(restoredDeveloper?.traitIds, ['low_salary']);
     });
 
     test('활성 프로젝트가 없는 상태를 복원한다', () {

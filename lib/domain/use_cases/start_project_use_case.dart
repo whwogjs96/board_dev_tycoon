@@ -1,4 +1,6 @@
+import '../models/developer.dart';
 import '../models/developer_part.dart';
+import '../models/game_session_state.dart';
 import '../models/project.dart';
 import '../models/project_difficulty.dart';
 import '../repositories/developer_repository.dart';
@@ -41,7 +43,7 @@ class StartProjectUseCase {
       );
     }
     if (!_canStartWithoutDevelopers(project) &&
-        !await _hasRequiredDevelopers(project, state.hiredDeveloperIds)) {
+        !await _hasRequiredDevelopers(project, state)) {
       return StartProjectResult(
         StartProjectStatus.requiresDevelopers,
         project: project,
@@ -64,8 +66,9 @@ class StartProjectUseCase {
 
   Future<bool> _hasRequiredDevelopers(
     Project project,
-    Set<String> hiredDeveloperIds,
+    GameSessionState state,
   ) async {
+    final hiredDeveloperIds = state.hiredDeveloperIds;
     if (hiredDeveloperIds.isEmpty) {
       return false;
     }
@@ -75,9 +78,9 @@ class StartProjectUseCase {
 
     final availableParts = <DeveloperPart, int>{};
     for (final developerId in hiredDeveloperIds) {
-      final developer = await _developerRepository.getDeveloperById(
-        developerId,
-      );
+      final developer =
+          _findHiredDeveloperSnapshot(state, developerId) ??
+          await _developerRepository.getDeveloperById(developerId);
       if (developer == null) {
         continue;
       }
@@ -93,4 +96,9 @@ class StartProjectUseCase {
     }
     return true;
   }
+
+  Developer? _findHiredDeveloperSnapshot(
+    GameSessionState state,
+    String developerId,
+  ) => state.hiredDevelopers[developerId];
 }

@@ -79,6 +79,20 @@ final class DeveloperDto {
   final int hireCost;
   final List<String> traitIds;
 
+  Map<String, Object?> toJson() {
+    return {
+      'id': id,
+      'name': name,
+      'grade': grade.name,
+      'parts': parts.map((part) => part.name).toList(growable: false),
+      'codePerSecond': codePerSecond,
+      'salary': salary,
+      'stress': stress,
+      'hireCost': hireCost,
+      'traitIds': traitIds,
+    };
+  }
+
   Developer toDomain() {
     try {
       return Developer(
@@ -95,6 +109,20 @@ final class DeveloperDto {
     } on ArgumentError catch (error) {
       throw FormatException('[$id] 개발자 설정이 올바르지 않습니다: ${error.message}');
     }
+  }
+
+  static DeveloperDto fromDomain(Developer developer) {
+    return DeveloperDto(
+      id: developer.id,
+      name: developer.name,
+      grade: developer.grade,
+      parts: developer.parts,
+      codePerSecond: developer.codePerSecond,
+      salary: developer.salary,
+      stress: developer.stress,
+      hireCost: developer.hireCost,
+      traitIds: developer.traitIds,
+    );
   }
 }
 

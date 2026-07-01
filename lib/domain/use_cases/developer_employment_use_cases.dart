@@ -34,6 +34,10 @@ class HireDeveloperUseCase {
       return const HireDeveloperResult(HireDeveloperStatus.notFound);
     }
 
+    return executeDeveloper(developer);
+  }
+
+  HireDeveloperResult executeDeveloper(Developer developer) {
     final state = _gameSessionRepository.currentState;
     if (state.isDeveloperHired(developer.id)) {
       return HireDeveloperResult(
@@ -58,6 +62,7 @@ class HireDeveloperUseCase {
       state.copyWith(
         money: state.money - developer.hireCost,
         hiredDeveloperIds: {...state.hiredDeveloperIds, developer.id},
+        hiredDevelopers: {...state.hiredDevelopers, developer.id: developer},
       ),
     );
 
@@ -90,12 +95,50 @@ class FireDeveloperUseCase {
     _gameSessionRepository.save(
       state.copyWith(
         hiredDeveloperIds: {...state.hiredDeveloperIds}..remove(developerId),
+        hiredDevelopers: {...state.hiredDevelopers}..remove(developerId),
       ),
     );
 
     return FireDeveloperResult(
       FireDeveloperStatus.fired,
       developerId: developerId,
+    );
+  }
+}
+
+enum RefreshDeveloperCandidatesStatus { refreshed, notEnoughMoney }
+
+class RefreshDeveloperCandidatesResult {
+  const RefreshDeveloperCandidatesResult(this.status, {required this.cost});
+
+  final RefreshDeveloperCandidatesStatus status;
+  final int cost;
+
+  bool get isRefreshed => status == RefreshDeveloperCandidatesStatus.refreshed;
+}
+
+class RefreshDeveloperCandidatesUseCase {
+  const RefreshDeveloperCandidatesUseCase(
+    this._gameSessionRepository, {
+    this.cost = 100,
+  });
+
+  final GameSessionRepository _gameSessionRepository;
+  final int cost;
+
+  RefreshDeveloperCandidatesResult execute() {
+    final state = _gameSessionRepository.currentState;
+    if (state.money < cost) {
+      return RefreshDeveloperCandidatesResult(
+        RefreshDeveloperCandidatesStatus.notEnoughMoney,
+        cost: cost,
+      );
+    }
+
+    _gameSessionRepository.save(state.copyWith(money: state.money - cost));
+    return RefreshDeveloperCandidatesResult(
+      RefreshDeveloperCandidatesStatus.refreshed,
+      cost: cost,
     );
   }
 }

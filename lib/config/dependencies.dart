@@ -39,6 +39,9 @@ class AppDependencies {
       gameSessionRepository,
     );
     fireDeveloperUseCase = FireDeveloperUseCase(gameSessionRepository);
+    refreshDeveloperCandidatesUseCase = RefreshDeveloperCandidatesUseCase(
+      gameSessionRepository,
+    );
     generateDeveloperCandidatesUseCase = GenerateDeveloperCandidatesUseCase(
       developerRepository,
       projectRepository,
@@ -47,6 +50,10 @@ class AppDependencies {
     mainShellViewModel = MainShellViewModel(gameSessionRepository);
     developersViewModel = DevelopersViewModel(
       generateDeveloperCandidatesUseCase,
+      hireDeveloperUseCase,
+      fireDeveloperUseCase,
+      refreshDeveloperCandidatesUseCase,
+      gameSessionRepository,
     );
     projectsViewModel = ProjectsViewModel(
       projectRepository,
@@ -104,6 +111,8 @@ class AppDependencies {
   late final WriteCodeUseCase writeCodeUseCase;
   late final HireDeveloperUseCase hireDeveloperUseCase;
   late final FireDeveloperUseCase fireDeveloperUseCase;
+  late final RefreshDeveloperCandidatesUseCase
+  refreshDeveloperCandidatesUseCase;
   late final GenerateDeveloperCandidatesUseCase
   generateDeveloperCandidatesUseCase;
   late final MainShellViewModel mainShellViewModel;
