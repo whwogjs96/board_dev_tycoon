@@ -121,6 +121,8 @@ class ProjectsViewModel extends ChangeNotifier {
   ) {
     final isBeginner = project.difficulty == ProjectDifficulty.beginner;
     final isActive = session.activeProjectId == project.id;
+    final hasRequiredTeam = _hasRequiredParts(project, session);
+    final canStart = !isActive && (isBeginner || hasRequiredTeam);
     final completionCount = session.outsourceCompletionCount(project.id);
     return ProjectListItemUiModel(
       id: project.id,
@@ -135,10 +137,10 @@ class ProjectsViewModel extends ChangeNotifier {
           ? '직원 없이 가능 · 플레이어 직접 작업'
           : _requiredPartsLabel(project.requiredParts),
       requiresTeam: !isBeginner,
-      canStart: isBeginner && !isActive,
+      canStart: canStart,
       actionLabel: isActive
           ? '진행 중'
-          : (isBeginner ? (completionCount > 0 ? '다시 수주' : '수주하기') : '팀 필요'),
+          : (canStart ? (completionCount > 0 ? '다시 수주' : '수주하기') : '팀 필요'),
       isActive: isActive,
       countLabel: completionCount > 0 ? '완료 $completionCount회' : null,
     );
@@ -149,6 +151,7 @@ class ProjectsViewModel extends ChangeNotifier {
     GameSessionState session,
   ) {
     final isActive = session.activeProjectId == project.id;
+    final canStart = !isActive && _hasRequiredParts(project, session);
     return ProjectListItemUiModel(
       id: project.id,
       name: project.name,
@@ -162,8 +165,8 @@ class ProjectsViewModel extends ChangeNotifier {
           '유지 ${_formatNumber(project.maintenanceCodePerSecond)} 코드/s',
       requirementsLabel: _requiredPartsLabel(project.requiredParts),
       requiresTeam: true,
-      canStart: false,
-      actionLabel: isActive ? '진행 중' : '팀 필요',
+      canStart: canStart,
+      actionLabel: isActive ? '진행 중' : (canStart ? '개발 시작' : '팀 필요'),
       isActive: isActive,
     );
   }
@@ -197,6 +200,26 @@ class ProjectsViewModel extends ChangeNotifier {
     return requiredParts.entries
         .map((entry) => '${_partLabel(entry.key)} ${entry.value}')
         .join(' · ');
+  }
+
+  bool _hasRequiredParts(Project project, GameSessionState session) {
+    if (project.requiredParts.isEmpty) {
+      return true;
+    }
+
+    final availableParts = <DeveloperPart, int>{};
+    for (final developer in session.hiredDevelopers.values) {
+      for (final part in developer.parts) {
+        availableParts.update(part, (count) => count + 1, ifAbsent: () => 1);
+      }
+    }
+
+    for (final requirement in project.requiredParts.entries) {
+      if ((availableParts[requirement.key] ?? 0) < requirement.value) {
+        return false;
+      }
+    }
+    return true;
   }
 
   String _partLabel(DeveloperPart part) {

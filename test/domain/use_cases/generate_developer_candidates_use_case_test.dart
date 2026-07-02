@@ -115,6 +115,27 @@ void main() {
 
       context.dispose();
     });
+
+    test('D급 생성 후보의 스트레스는 0으로 고정된다', () async {
+      var roll = 0;
+      final context = _TestContext(
+        initialState: GameSessionState(),
+        nextRandomInt: (max) {
+          roll += 1;
+          return roll % max;
+        },
+      );
+
+      final candidates = await context.useCase.execute();
+
+      expect(
+        candidates.map((developer) => developer.grade),
+        everyElement(DeveloperGrade.d),
+      );
+      expect(candidates.map((developer) => developer.stress), everyElement(0));
+
+      context.dispose();
+    });
   });
 }
 
@@ -123,13 +144,16 @@ Map<DeveloperGrade, int> _weightMap(DeveloperCandidateGradeWeights weights) {
 }
 
 final class _TestContext {
-  _TestContext({required GameSessionState initialState}) {
+  _TestContext({
+    required GameSessionState initialState,
+    NextRandomInt? nextRandomInt,
+  }) {
     session = InMemoryGameSessionRepository(initialState: initialState);
     useCase = GenerateDeveloperCandidatesUseCase(
       _FakeDeveloperRepository(_developers),
       _FakeProjectRepository(_projects),
       session,
-      nextRandomInt: (_) => 0,
+      nextRandomInt: nextRandomInt ?? (_) => 0,
     );
   }
 

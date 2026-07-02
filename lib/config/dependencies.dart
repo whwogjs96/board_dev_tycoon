@@ -10,6 +10,7 @@ import '../domain/repositories/developer_repository.dart';
 import '../domain/repositories/game_session_repository.dart';
 import '../domain/repositories/project_repository.dart';
 import '../domain/services/auto_code_production_service.dart';
+import '../domain/services/operating_project_income_service.dart';
 import '../domain/use_cases/developer_employment_use_cases.dart';
 import '../domain/use_cases/generate_developer_candidates_use_case.dart';
 import '../domain/use_cases/start_project_use_case.dart';
@@ -39,7 +40,11 @@ class AppDependencies {
       gameSessionRepository,
       developerRepository,
       writeCodeUseCase,
-    )..start();
+    );
+    operatingProjectIncomeService = OperatingProjectIncomeService(
+      gameSessionRepository,
+      projectRepository,
+    );
     hireDeveloperUseCase = HireDeveloperUseCase(
       developerRepository,
       gameSessionRepository,
@@ -97,6 +102,11 @@ class AppDependencies {
     }
   }
 
+  void startRuntimeServices() {
+    autoCodeProductionService.start();
+    operatingProjectIncomeService.start();
+  }
+
   factory AppDependencies.inMemory() {
     final jsonAssetService = JsonAssetService(
       jsonCodec: const BackgroundJsonCodec(useBackground: false),
@@ -116,6 +126,7 @@ class AppDependencies {
   late final StartProjectUseCase startProjectUseCase;
   late final WriteCodeUseCase writeCodeUseCase;
   late final AutoCodeProductionService autoCodeProductionService;
+  late final OperatingProjectIncomeService operatingProjectIncomeService;
   late final HireDeveloperUseCase hireDeveloperUseCase;
   late final FireDeveloperUseCase fireDeveloperUseCase;
   late final RefreshDeveloperCandidatesUseCase
@@ -129,6 +140,7 @@ class AppDependencies {
 
   void dispose() {
     autoCodeProductionService.dispose();
+    operatingProjectIncomeService.dispose();
     mainShellViewModel.dispose();
     developersViewModel.dispose();
     projectsViewModel.dispose();

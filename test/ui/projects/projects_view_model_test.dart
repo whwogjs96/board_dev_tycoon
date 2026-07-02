@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:board_dev_tycoon/data/repositories/in_memory_game_session_repository.dart';
 import 'package:board_dev_tycoon/domain/models/developer.dart';
+import 'package:board_dev_tycoon/domain/models/developer_grade.dart';
 import 'package:board_dev_tycoon/domain/models/developer_part.dart';
 import 'package:board_dev_tycoon/domain/models/game_session_state.dart';
 import 'package:board_dev_tycoon/domain/models/project.dart';
@@ -45,6 +46,8 @@ void main() {
       expect(product.primaryRewardLabel, '수익 +25/s');
       expect(product.secondaryRewardLabel, '유지 25 코드/s');
       expect(product.requirementsLabel, '웹 1 · 서버 1');
+      expect(product.canStart, isFalse);
+      expect(product.actionLabel, '팀 필요');
 
       context.gameSessionRepository.save(
         GameSessionState(
@@ -62,6 +65,33 @@ void main() {
         viewModel.state.operatingProjects.single.primaryRewardLabel,
         '총 수익 +75/s',
       );
+
+      viewModel.dispose();
+      context.gameSessionRepository.dispose();
+    });
+
+    test('필요 파트를 만족하는 개발자를 고용하면 개발 프로젝트가 활성화된다', () async {
+      final repository = _FakeProjectRepository(
+        onGetProjects: (_) async => _projects,
+      );
+      final context = _TestContext(repository);
+      final viewModel = context.viewModel;
+
+      await viewModel.loadProjects();
+      expect(viewModel.state.productProjects.single.canStart, isFalse);
+
+      context.gameSessionRepository.save(
+        GameSessionState(
+          hiredDevelopers: {
+            _webDeveloper.id: _webDeveloper,
+            _serverDeveloper.id: _serverDeveloper,
+          },
+        ),
+      );
+
+      final product = viewModel.state.productProjects.single;
+      expect(product.canStart, isTrue);
+      expect(product.actionLabel, '개발 시작');
 
       viewModel.dispose();
       context.gameSessionRepository.dispose();
@@ -164,6 +194,28 @@ final _projects = <Project>[
     requiredParts: const {DeveloperPart.web: 1, DeveloperPart.server: 1},
   ),
 ];
+
+final _webDeveloper = Developer(
+  id: 'web_developer',
+  name: '김웹',
+  grade: DeveloperGrade.d,
+  parts: const {DeveloperPart.web},
+  codePerSecond: 4,
+  salary: 100,
+  stress: 0,
+  hireCost: 300,
+);
+
+final _serverDeveloper = Developer(
+  id: 'server_developer',
+  name: '이서버',
+  grade: DeveloperGrade.d,
+  parts: const {DeveloperPart.server},
+  codePerSecond: 5,
+  salary: 120,
+  stress: 0,
+  hireCost: 360,
+);
 
 final class _FakeProjectRepository implements ProjectRepository {
   _FakeProjectRepository({required this.onGetProjects});

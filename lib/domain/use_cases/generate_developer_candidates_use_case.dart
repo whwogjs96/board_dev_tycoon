@@ -337,7 +337,7 @@ class DeveloperCandidateStatRanges {
         salaryMin: 90,
         salaryMax: 200,
         stressMin: 0,
-        stressMax: 10,
+        stressMax: 0,
         hireCostMin: 250,
         hireCostMax: 700,
       ),

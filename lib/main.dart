@@ -26,6 +26,8 @@ Future<void> _restoreGameSession(AppDependencies dependencies) async {
         context: ErrorDescription('게임 세션을 복원하는 중 오류가 발생했습니다.'),
       ),
     );
+  } finally {
+    dependencies.startRuntimeServices();
   }
 }
 

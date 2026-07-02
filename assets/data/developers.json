@@ -19,7 +19,7 @@
       "parts": ["android"],
       "codePerSecond": 5,
       "salary": 130,
-      "stress": 5,
+      "stress": 0,
       "hireCost": 420,
       "traitIds": ["click_support"]
     },
@@ -30,7 +30,7 @@
       "parts": ["ios"],
       "codePerSecond": 4,
       "salary": 140,
-      "stress": 8,
+      "stress": 0,
       "hireCost": 450,
       "traitIds": ["app_progress"]
     },
@@ -41,7 +41,7 @@
       "parts": ["server"],
       "codePerSecond": 7,
       "salary": 180,
-      "stress": 10,
+      "stress": 0,
       "hireCost": 600,
       "traitIds": []
     },

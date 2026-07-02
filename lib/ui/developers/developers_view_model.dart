@@ -45,17 +45,37 @@ class DevelopersViewModel extends ChangeNotifier {
     }
 
     _isLoading = true;
-    _state = DevelopersUiState(
-      status: DevelopersStatus.loading,
-      hiredDevelopers: _mapHiredDevelopers(),
-      selectedGrade: _state.selectedGrade,
-      selectedPart: _state.selectedPart,
-      refreshCostLabel: _formatNumber(_refreshDeveloperCandidatesUseCase.cost),
-      canRefreshCandidates: _canRefreshCandidates,
-    );
-    _notifyListeners();
-
+    final keepCurrentContent =
+        forceRefresh && _state.status == DevelopersStatus.success;
     try {
+      if (keepCurrentContent) {
+        _state = DevelopersUiState(
+          status: DevelopersStatus.success,
+          candidates: _state.candidates,
+          hiredDevelopers: _state.hiredDevelopers,
+          selectedGrade: _state.selectedGrade,
+          selectedPart: _state.selectedPart,
+          noticeMessage: _state.noticeMessage,
+          refreshCostLabel: _formatNumber(
+            _refreshDeveloperCandidatesUseCase.cost,
+          ),
+          canRefreshCandidates: _canRefreshCandidates,
+          isRefreshing: true,
+        );
+      } else {
+        _state = DevelopersUiState(
+          status: DevelopersStatus.loading,
+          hiredDevelopers: _mapHiredDevelopers(),
+          selectedGrade: _state.selectedGrade,
+          selectedPart: _state.selectedPart,
+          refreshCostLabel: _formatNumber(
+            _refreshDeveloperCandidatesUseCase.cost,
+          ),
+          canRefreshCandidates: _canRefreshCandidates,
+        );
+      }
+      _notifyListeners();
+
       _candidates = await _generateDeveloperCandidatesUseCase.execute(
         forceRefresh: forceRefresh,
       );
@@ -63,8 +83,24 @@ class DevelopersViewModel extends ChangeNotifier {
       _rebuildSuccessState();
     } on Object {
       _isLoading = false;
+      if (keepCurrentContent) {
+        _state = DevelopersUiState(
+          status: DevelopersStatus.success,
+          candidates: _state.candidates,
+          hiredDevelopers: _state.hiredDevelopers,
+          selectedGrade: _state.selectedGrade,
+          selectedPart: _state.selectedPart,
+          noticeMessage: '개발자 데이터를 불러오지 못했습니다.',
+          refreshCostLabel: _formatNumber(
+            _refreshDeveloperCandidatesUseCase.cost,
+          ),
+          canRefreshCandidates: _canRefreshCandidates,
+        );
+        return;
+      }
       _state = DevelopersUiState(
         status: DevelopersStatus.error,
+        hiredDevelopers: _state.hiredDevelopers,
         selectedGrade: _state.selectedGrade,
         selectedPart: _state.selectedPart,
         errorMessage: '개발자 데이터를 불러오지 못했습니다.',

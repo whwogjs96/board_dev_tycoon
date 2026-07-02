@@ -100,6 +100,7 @@ class _DevelopersScreenState extends State<DevelopersScreen> {
               Expanded(
                 child: _CandidateList(
                   candidates: state.candidates,
+                  isRefreshing: state.isRefreshing,
                   onCandidateTap: _showDeveloperDetails,
                 ),
               ),
@@ -436,14 +437,20 @@ class _FilterDropdown<T> extends StatelessWidget {
 class _CandidateList extends StatelessWidget {
   const _CandidateList({
     required this.candidates,
+    required this.isRefreshing,
     required this.onCandidateTap,
   });
 
   final List<DeveloperListItemUiModel> candidates;
+  final bool isRefreshing;
   final ValueChanged<DeveloperListItemUiModel> onCandidateTap;
 
   @override
   Widget build(BuildContext context) {
+    if (isRefreshing) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
     if (candidates.isEmpty) {
       return const EmptySection(
         icon: Icons.filter_alt_off_outlined,

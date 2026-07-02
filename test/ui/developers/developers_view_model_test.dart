@@ -141,6 +141,49 @@ void main() {
       context.dispose();
     });
 
+    test('이력서 새로고침 중에는 필터와 기존 후보 상태를 유지한다', () async {
+      var calls = 0;
+      final refreshCompleter = Completer<List<Developer>>();
+      final context = _TestContext(
+        developerRepository: _FakeDeveloperRepository(
+          onGetDevelopers: (_) {
+            calls += 1;
+            if (calls == 1) {
+              return Future.value(_developers);
+            }
+            return refreshCompleter.future;
+          },
+        ),
+      );
+      final viewModel = context.viewModel;
+
+      await viewModel.loadDevelopers();
+      viewModel.selectGrade(DeveloperGrade.d);
+      viewModel.selectPart(DeveloperPart.web);
+      final currentCandidateIds = viewModel.state.candidates
+          .map((candidate) => candidate.id)
+          .toList(growable: false);
+
+      final refresh = viewModel.refreshCandidates();
+
+      expect(viewModel.state.status, DevelopersStatus.success);
+      expect(viewModel.state.isRefreshing, true);
+      expect(viewModel.state.selectedGrade, DeveloperGrade.d);
+      expect(viewModel.state.selectedPart, DeveloperPart.web);
+      expect(
+        viewModel.state.candidates.map((candidate) => candidate.id),
+        currentCandidateIds,
+      );
+
+      refreshCompleter.complete(_developers);
+      await refresh;
+
+      expect(viewModel.state.status, DevelopersStatus.success);
+      expect(viewModel.state.isRefreshing, false);
+
+      context.dispose();
+    });
+
     test('재직자를 해고하면 퇴직금을 차감하고 목록에서 제거한다', () async {
       final hiredDeveloper = _developers.first;
       final context = _TestContext(
