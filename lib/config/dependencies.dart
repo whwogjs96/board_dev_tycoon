@@ -13,6 +13,7 @@ import '../domain/services/auto_code_production_service.dart';
 import '../domain/use_cases/developer_employment_use_cases.dart';
 import '../domain/use_cases/generate_developer_candidates_use_case.dart';
 import '../domain/use_cases/start_project_use_case.dart';
+import '../domain/use_cases/terminate_operating_project_use_case.dart';
 import '../domain/use_cases/write_code_use_case.dart';
 import '../ui/developers/developers_view_model.dart';
 import '../ui/main_shell/main_shell_view_model.dart';
@@ -32,6 +33,10 @@ class AppDependencies {
       gameSessionRepository,
     );
     writeCodeUseCase = WriteCodeUseCase(
+      projectRepository,
+      gameSessionRepository,
+    );
+    terminateOperatingProjectUseCase = TerminateOperatingProjectUseCase(
       projectRepository,
       gameSessionRepository,
     );
@@ -66,6 +71,7 @@ class AppDependencies {
       projectRepository,
       gameSessionRepository,
       startProjectUseCase,
+      terminateOperatingProjectUseCase,
     );
     workspaceViewModel = WorkspaceViewModel(
       projectRepository,
@@ -121,6 +127,7 @@ class AppDependencies {
   final GameSessionRepository gameSessionRepository;
   late final StartProjectUseCase startProjectUseCase;
   late final WriteCodeUseCase writeCodeUseCase;
+  late final TerminateOperatingProjectUseCase terminateOperatingProjectUseCase;
   late final AutoCodeProductionService autoCodeProductionService;
   late final HireDeveloperUseCase hireDeveloperUseCase;
   late final FireDeveloperUseCase fireDeveloperUseCase;

@@ -11,6 +11,7 @@ import 'package:board_dev_tycoon/domain/models/project_grade.dart';
 import 'package:board_dev_tycoon/domain/repositories/developer_repository.dart';
 import 'package:board_dev_tycoon/domain/repositories/project_repository.dart';
 import 'package:board_dev_tycoon/domain/use_cases/start_project_use_case.dart';
+import 'package:board_dev_tycoon/domain/use_cases/terminate_operating_project_use_case.dart';
 import 'package:board_dev_tycoon/ui/projects/projects_ui_state.dart';
 import 'package:board_dev_tycoon/ui/projects/projects_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -62,9 +63,40 @@ void main() {
       expect(viewModel.state.operatingProjects, hasLength(1));
       expect(viewModel.state.operatingProjects.single.badgeLabel, '3개 운영');
       expect(
+        viewModel.state.operatingProjects.single.showTerminateOperation,
+        isTrue,
+      );
+      expect(
         viewModel.state.operatingProjects.single.primaryRewardLabel,
         '총 수익 +75/s',
       );
+
+      viewModel.dispose();
+      context.gameSessionRepository.dispose();
+    });
+
+    test('운영 종료 시 운영 개수를 줄이고 화면 상태를 갱신한다', () async {
+      final repository = _FakeProjectRepository(
+        onGetProjects: (_) async => _projects,
+      );
+      final context = _TestContext(repository);
+      final viewModel = context.viewModel;
+
+      context.gameSessionRepository.save(
+        GameSessionState(runningProductCounts: const {'todo_saas': 2}),
+      );
+      await viewModel.loadProjects();
+
+      final terminated = await viewModel.terminateOperatingProject('todo_saas');
+
+      expect(terminated, isTrue);
+      expect(
+        context.gameSessionRepository.currentState.runningProductCount(
+          'todo_saas',
+        ),
+        1,
+      );
+      expect(viewModel.state.operatingProjects.single.badgeLabel, '1개 운영');
 
       viewModel.dispose();
       context.gameSessionRepository.dispose();
@@ -144,6 +176,10 @@ final class _TestContext {
       StartProjectUseCase(
         projectRepository,
         const _FakeDeveloperRepository([]),
+        gameSessionRepository,
+      ),
+      TerminateOperatingProjectUseCase(
+        projectRepository,
         gameSessionRepository,
       ),
     );
@@ -228,7 +264,15 @@ final class _FakeProjectRepository implements ProjectRepository {
   }
 
   @override
-  Future<Project?> getProjectById(String id) => throw UnimplementedError();
+  Future<Project?> getProjectById(String id) async {
+    final projects = await onGetProjects(false);
+    for (final project in projects) {
+      if (project.id == id) {
+        return project;
+      }
+    }
+    return null;
+  }
 
   @override
   Future<List<OutsourceProject>> getOutsourceProjects() =>

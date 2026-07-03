@@ -9,6 +9,7 @@ import '../../domain/models/project_difficulty.dart';
 import '../../domain/repositories/game_session_repository.dart';
 import '../../domain/repositories/project_repository.dart';
 import '../../domain/use_cases/start_project_use_case.dart';
+import '../../domain/use_cases/terminate_operating_project_use_case.dart';
 import 'projects_ui_state.dart';
 
 class ProjectsViewModel extends ChangeNotifier {
@@ -16,6 +17,7 @@ class ProjectsViewModel extends ChangeNotifier {
     this._projectRepository,
     this._gameSessionRepository,
     this._startProjectUseCase,
+    this._terminateOperatingProjectUseCase,
   ) {
     _sessionSubscription = _gameSessionRepository.stateChanges.listen(
       _onSessionChanged,
@@ -25,6 +27,7 @@ class ProjectsViewModel extends ChangeNotifier {
   final ProjectRepository _projectRepository;
   final GameSessionRepository _gameSessionRepository;
   final StartProjectUseCase _startProjectUseCase;
+  final TerminateOperatingProjectUseCase _terminateOperatingProjectUseCase;
 
   late final StreamSubscription<GameSessionState> _sessionSubscription;
   ProjectsUiState _state = const ProjectsUiState.initial();
@@ -64,6 +67,11 @@ class ProjectsViewModel extends ChangeNotifier {
   Future<bool> startProject(String projectId) async {
     final result = await _startProjectUseCase.execute(projectId);
     return result.isStarted;
+  }
+
+  Future<bool> terminateOperatingProject(String projectId) async {
+    final result = await _terminateOperatingProjectUseCase.execute(projectId);
+    return result.isTerminated;
   }
 
   void _onSessionChanged(GameSessionState session) {
@@ -193,6 +201,7 @@ class ProjectsViewModel extends ChangeNotifier {
       actionLabel: '운영 중',
       isActive: false,
       showAction: false,
+      showTerminateOperation: true,
     );
   }
 

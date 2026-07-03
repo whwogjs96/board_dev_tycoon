@@ -35,6 +35,7 @@ class ProjectListItemUiModel {
     required this.isActive,
     this.countLabel,
     this.showAction = true,
+    this.showTerminateOperation = false,
     this.secondaryRewardLabel,
   });
 
@@ -54,4 +55,5 @@ class ProjectListItemUiModel {
   final bool isActive;
   final String? countLabel;
   final bool showAction;
+  final bool showTerminateOperation;
 }

@@ -9,6 +9,7 @@ import 'package:board_dev_tycoon/domain/models/project_grade.dart';
 import 'package:board_dev_tycoon/domain/repositories/developer_repository.dart';
 import 'package:board_dev_tycoon/domain/repositories/project_repository.dart';
 import 'package:board_dev_tycoon/domain/use_cases/start_project_use_case.dart';
+import 'package:board_dev_tycoon/domain/use_cases/terminate_operating_project_use_case.dart';
 import 'package:board_dev_tycoon/domain/use_cases/write_code_use_case.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -227,6 +228,59 @@ void main() {
       context.dispose();
     });
   });
+
+  group('TerminateOperatingProjectUseCase', () {
+    test('운영 중인 개발 프로젝트를 1개 종료한다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          runningProductCounts: const {'todo_saas': 2},
+        ),
+      );
+
+      final result = await context.terminateOperatingProject.execute(
+        'todo_saas',
+      );
+
+      expect(result.status, TerminateOperatingProjectStatus.terminated);
+      expect(context.session.currentState.runningProductCount('todo_saas'), 1);
+
+      context.dispose();
+    });
+
+    test('마지막 운영 프로젝트를 종료하면 운영 목록에서 제거한다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          runningProductCounts: const {'todo_saas': 1},
+        ),
+      );
+
+      await context.terminateOperatingProject.execute('todo_saas');
+
+      expect(context.session.currentState.runningProductCounts, isEmpty);
+
+      context.dispose();
+    });
+
+    test('외주 프로젝트와 운영 중이 아닌 개발 프로젝트는 종료하지 않는다', () async {
+      final context = _TestContext();
+
+      final outsource = await context.terminateOperatingProject.execute(
+        'landing_page',
+      );
+      final notOperating = await context.terminateOperatingProject.execute(
+        'todo_saas',
+      );
+
+      expect(
+        outsource.status,
+        TerminateOperatingProjectStatus.notProductProject,
+      );
+      expect(notOperating.status, TerminateOperatingProjectStatus.notOperating);
+      expect(context.session.currentState.runningProductCounts, isEmpty);
+
+      context.dispose();
+    });
+  });
 }
 
 final class _TestContext {
@@ -240,6 +294,10 @@ final class _TestContext {
       session,
     );
     writeCode = WriteCodeUseCase(projectRepository, session);
+    terminateOperatingProject = TerminateOperatingProjectUseCase(
+      projectRepository,
+      session,
+    );
   }
 
   late final ProjectRepository projectRepository;
@@ -247,6 +305,7 @@ final class _TestContext {
   late final InMemoryGameSessionRepository session;
   late final StartProjectUseCase startProject;
   late final WriteCodeUseCase writeCode;
+  late final TerminateOperatingProjectUseCase terminateOperatingProject;
 
   void dispose() => session.dispose();
 }

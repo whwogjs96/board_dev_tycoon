@@ -81,18 +81,21 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
             emptyTitle: '등록된 외주 프로젝트가 없습니다.',
             emptyMessage: '새 외주 데이터가 추가되면 이곳에 표시됩니다.',
             onStartProject: _startProject,
+            onTerminateOperation: _terminateOperatingProject,
           ),
           _ProjectList(
             projects: state.productProjects,
             emptyTitle: '등록된 개발 프로젝트가 없습니다.',
             emptyMessage: '새 개발 프로젝트가 추가되면 이곳에 표시됩니다.',
             onStartProject: _startProject,
+            onTerminateOperation: _terminateOperatingProject,
           ),
           _ProjectList(
             projects: state.operatingProjects,
             emptyTitle: '운영 중인 프로젝트가 없습니다.',
             emptyMessage: '개발 프로젝트를 완료하면 운영 개수가 이곳에 표시됩니다.',
             onStartProject: _startProject,
+            onTerminateOperation: _terminateOperatingProject,
           ),
         ],
       ),
@@ -104,6 +107,38 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
     if (started) {
       widget.onProjectStarted();
     }
+  }
+
+  Future<void> _terminateOperatingProject(
+    ProjectListItemUiModel project,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('운영 종료'),
+        content: Text(
+          '${project.name} 운영을 종료할까요?\n\n'
+          '동일 프로젝트를 여러 개 운영 중이면 1개만 종료됩니다. '
+          '종료한 운영 프로젝트의 수익과 유지 코드 소모는 즉시 사라집니다.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('취소'),
+          ),
+          FilledButton.tonalIcon(
+            onPressed: () => Navigator.of(context).pop(true),
+            icon: const Icon(Icons.power_settings_new_rounded),
+            label: const Text('운영 종료'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) {
+      return;
+    }
+
+    await widget.viewModel.terminateOperatingProject(project.id);
   }
 }
 
@@ -145,12 +180,14 @@ class _ProjectList extends StatelessWidget {
     required this.emptyTitle,
     required this.emptyMessage,
     required this.onStartProject,
+    required this.onTerminateOperation,
   });
 
   final List<ProjectListItemUiModel> projects;
   final String emptyTitle;
   final String emptyMessage;
   final ValueChanged<String> onStartProject;
+  final ValueChanged<ProjectListItemUiModel> onTerminateOperation;
 
   @override
   Widget build(BuildContext context) {
@@ -170,16 +207,22 @@ class _ProjectList extends StatelessWidget {
       itemBuilder: (context, index) => _ProjectListItem(
         project: projects[index],
         onStartProject: onStartProject,
+        onTerminateOperation: onTerminateOperation,
       ),
     );
   }
 }
 
 class _ProjectListItem extends StatelessWidget {
-  const _ProjectListItem({required this.project, required this.onStartProject});
+  const _ProjectListItem({
+    required this.project,
+    required this.onStartProject,
+    required this.onTerminateOperation,
+  });
 
   final ProjectListItemUiModel project;
   final ValueChanged<String> onStartProject;
+  final ValueChanged<ProjectListItemUiModel> onTerminateOperation;
 
   @override
   Widget build(BuildContext context) {
@@ -191,21 +234,54 @@ class _ProjectListItem extends StatelessWidget {
           children: [
             Row(
               children: [
-                Pill(label: project.badgeLabel, color: AppColors.progress),
-                const SizedBox(width: 6),
-                Pill(label: project.categoryLabel, color: AppColors.money),
-                if (project.countLabel case final label?) ...[
-                  const SizedBox(width: 6),
-                  Pill(label: label, color: AppColors.code),
-                ],
-                const Spacer(),
-                Text(
-                  project.gradeLabel,
-                  style: TextStyle(
-                    color: _gradeColor(project.gradeLabel),
-                    fontWeight: FontWeight.w900,
+                Expanded(
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      Pill(
+                        label: project.badgeLabel,
+                        color: AppColors.progress,
+                      ),
+                      Pill(
+                        label: project.categoryLabel,
+                        color: AppColors.money,
+                      ),
+                      if (project.countLabel case final label?)
+                        Pill(label: label, color: AppColors.code),
+                      if (project.showTerminateOperation)
+                        Pill(
+                          label: project.gradeLabel,
+                          color: _gradeColor(project.gradeLabel),
+                        ),
+                    ],
                   ),
                 ),
+                const SizedBox(width: 8),
+                if (project.showTerminateOperation)
+                  OutlinedButton.icon(
+                    key: Key('terminate-operation-${project.id}'),
+                    onPressed: () => onTerminateOperation(project),
+                    icon: const Icon(
+                      Icons.power_settings_new_rounded,
+                      size: 16,
+                    ),
+                    label: const Text('운영 종료'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.danger,
+                      side: const BorderSide(color: AppColors.danger),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  )
+                else
+                  Text(
+                    project.gradeLabel,
+                    style: TextStyle(
+                      color: _gradeColor(project.gradeLabel),
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
               ],
             ),
             const SizedBox(height: 12),
