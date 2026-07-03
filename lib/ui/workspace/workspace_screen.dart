@@ -41,7 +41,7 @@ class WorkspaceScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 12),
                   ],
-                  const _CodeFlowPanel(),
+                  _CodeFlowPanel(codeFlow: state.codeFlow),
                   const SizedBox(height: 12),
                   _WorkspaceBody(
                     state: state,
@@ -96,7 +96,9 @@ class _WorkspaceBody extends StatelessWidget {
 }
 
 class _CodeFlowPanel extends StatelessWidget {
-  const _CodeFlowPanel();
+  const _CodeFlowPanel({required this.codeFlow});
+
+  final CodeFlowUiModel codeFlow;
 
   @override
   Widget build(BuildContext context) {
@@ -106,28 +108,56 @@ class _CodeFlowPanel extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Row(
+            Row(
               children: [
-                Icon(Icons.hub_outlined, size: 19, color: AppColors.code),
-                SizedBox(width: 8),
-                Text('코드 생산 흐름', style: TextStyle(fontWeight: FontWeight.w800)),
-                Spacer(),
-                Pill(label: '안정', color: AppColors.code),
+                const Icon(Icons.hub_outlined, size: 19, color: AppColors.code),
+                const SizedBox(width: 8),
+                const Text(
+                  '코드 생산 흐름',
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
+                const Spacer(),
+                Pill(
+                  label: codeFlow.statusLabel,
+                  color: codeFlow.isStable ? AppColors.code : AppColors.danger,
+                ),
               ],
             ),
             const SizedBox(height: 14),
-            const Row(
+            Row(
               children: [
                 Expanded(
-                  child: _FlowMetric(label: '생산', value: '0/s'),
+                  child: _FlowMetric(
+                    label: '생산',
+                    value: codeFlow.productionLabel,
+                  ),
                 ),
-                Icon(Icons.arrow_forward_rounded, color: AppColors.inactive),
-                Expanded(
-                  child: _FlowMetric(label: '유지', value: '0/s'),
+                const Icon(
+                  Icons.arrow_forward_rounded,
+                  color: AppColors.inactive,
                 ),
-                Icon(Icons.arrow_forward_rounded, color: AppColors.inactive),
                 Expanded(
-                  child: _FlowMetric(label: '프로젝트', value: '0/s'),
+                  child: _FlowMetric(
+                    label: '운영 유지',
+                    value: codeFlow.maintenanceLabel,
+                  ),
+                ),
+                const Icon(
+                  Icons.arrow_forward_rounded,
+                  color: AppColors.inactive,
+                ),
+                Expanded(
+                  child: _FlowMetric(
+                    label: '프로젝트',
+                    value: codeFlow.projectInputLabel,
+                  ),
+                ),
+                const Icon(
+                  Icons.arrow_forward_rounded,
+                  color: AppColors.inactive,
+                ),
+                Expanded(
+                  child: _FlowMetric(label: '수익', value: codeFlow.incomeLabel),
                 ),
               ],
             ),
@@ -148,9 +178,13 @@ class _FlowMetric extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Text(
-          value,
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            value,
+            maxLines: 1,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+          ),
         ),
         const SizedBox(height: 2),
         Text(

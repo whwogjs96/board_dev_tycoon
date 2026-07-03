@@ -1,19 +1,23 @@
 import 'dart:async';
 
+import '../models/game_session_state.dart';
 import '../repositories/developer_repository.dart';
 import '../repositories/game_session_repository.dart';
+import '../repositories/project_repository.dart';
 import '../use_cases/write_code_use_case.dart';
 
 class AutoCodeProductionService {
   AutoCodeProductionService(
     this._gameSessionRepository,
     this._developerRepository,
+    this._projectRepository,
     this._writeCodeUseCase, {
     this.tickInterval = const Duration(seconds: 1),
   });
 
   final GameSessionRepository _gameSessionRepository;
   final DeveloperRepository _developerRepository;
+  final ProjectRepository _projectRepository;
   final WriteCodeUseCase _writeCodeUseCase;
   final Duration tickInterval;
 
@@ -40,7 +44,7 @@ class AutoCodeProductionService {
     _isTicking = true;
     try {
       final state = _gameSessionRepository.currentState;
-      if (state.activeProjectId == null || state.hiredDeveloperIds.isEmpty) {
+      if (state.hiredDeveloperIds.isEmpty) {
         return const AutoCodeProductionResult.skipped();
       }
 
@@ -49,11 +53,33 @@ class AutoCodeProductionService {
         return const AutoCodeProductionResult.skipped();
       }
 
-      final result = await _writeCodeUseCase.execute(amount: codePerSecond);
+      final maintenance = await _calculateMaintenance(state);
+      final maintainedCode = codePerSecond.clamp(0, maintenance.requiredCode);
+      final remainingCode = codePerSecond - maintainedCode;
+      final income = maintenance.incomeFor(maintainedCode);
+
+      var appliedCode = 0;
+      var completedProject = false;
+      if (remainingCode > 0 && state.activeProjectId != null) {
+        final result = await _writeCodeUseCase.execute(amount: remainingCode);
+        appliedCode = result.appliedCode;
+        completedProject = result.isCompleted;
+      }
+
+      if (income > 0) {
+        final latestState = _gameSessionRepository.currentState;
+        _gameSessionRepository.save(
+          latestState.copyWith(money: latestState.money + income),
+        );
+      }
+
       return AutoCodeProductionResult(
         producedCode: codePerSecond,
-        appliedCode: result.appliedCode,
-        completedProject: result.isCompleted,
+        maintenanceRequiredCode: maintenance.requiredCode,
+        maintainedCode: maintainedCode,
+        operatingIncome: income,
+        appliedCode: appliedCode,
+        completedProject: completedProject,
       );
     } finally {
       _isTicking = false;
@@ -76,6 +102,32 @@ class AutoCodeProductionService {
     return total;
   }
 
+  Future<_MaintenanceSummary> _calculateMaintenance(
+    GameSessionState state,
+  ) async {
+    if (state.runningProductCounts.isEmpty) {
+      return const _MaintenanceSummary.empty();
+    }
+
+    final products = await _projectRepository.getProductProjects();
+    var requiredCode = 0;
+    var potentialIncome = 0;
+
+    for (final project in products) {
+      final count = state.runningProductCount(project.id);
+      if (count <= 0) {
+        continue;
+      }
+      requiredCode += project.maintenanceCodePerSecond * count;
+      potentialIncome += project.incomePerSecond * count;
+    }
+
+    return _MaintenanceSummary(
+      requiredCode: requiredCode,
+      potentialIncome: potentialIncome,
+    );
+  }
+
   void dispose() {
     _isDisposed = true;
     _timer?.cancel();
@@ -86,18 +138,50 @@ class AutoCodeProductionService {
 class AutoCodeProductionResult {
   const AutoCodeProductionResult({
     required this.producedCode,
+    required this.maintenanceRequiredCode,
+    required this.maintainedCode,
+    required this.operatingIncome,
     required this.appliedCode,
     required this.completedProject,
   });
 
   const AutoCodeProductionResult.skipped()
     : producedCode = 0,
+      maintenanceRequiredCode = 0,
+      maintainedCode = 0,
+      operatingIncome = 0,
       appliedCode = 0,
       completedProject = false;
 
   final int producedCode;
+  final int maintenanceRequiredCode;
+  final int maintainedCode;
+  final int operatingIncome;
   final int appliedCode;
   final bool completedProject;
 
   bool get didApplyCode => appliedCode > 0;
+  int get maintenanceShortageCode => maintenanceRequiredCode - maintainedCode;
+}
+
+class _MaintenanceSummary {
+  const _MaintenanceSummary({
+    required this.requiredCode,
+    required this.potentialIncome,
+  });
+
+  const _MaintenanceSummary.empty() : requiredCode = 0, potentialIncome = 0;
+
+  final int requiredCode;
+  final int potentialIncome;
+
+  int incomeFor(int maintainedCode) {
+    if (requiredCode <= 0) {
+      return potentialIncome;
+    }
+    if (maintainedCode >= requiredCode) {
+      return potentialIncome;
+    }
+    return potentialIncome * maintainedCode ~/ requiredCode;
+  }
 }

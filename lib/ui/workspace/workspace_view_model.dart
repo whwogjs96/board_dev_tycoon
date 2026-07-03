@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../domain/models/game_session_state.dart';
 import '../../domain/models/project.dart';
+import '../../domain/repositories/developer_repository.dart';
 import '../../domain/repositories/game_session_repository.dart';
 import '../../domain/repositories/project_repository.dart';
 import '../../domain/use_cases/write_code_use_case.dart';
@@ -12,6 +13,7 @@ import 'workspace_ui_state.dart';
 class WorkspaceViewModel extends ChangeNotifier {
   WorkspaceViewModel(
     this._projectRepository,
+    this._developerRepository,
     this._gameSessionRepository,
     this._writeCodeUseCase,
   ) {
@@ -22,6 +24,7 @@ class WorkspaceViewModel extends ChangeNotifier {
   }
 
   final ProjectRepository _projectRepository;
+  final DeveloperRepository _developerRepository;
   final GameSessionRepository _gameSessionRepository;
   final WriteCodeUseCase _writeCodeUseCase;
 
@@ -52,6 +55,7 @@ class WorkspaceViewModel extends ChangeNotifier {
     _noticeMessage = null;
     _state = WorkspaceUiState(
       status: _state.status,
+      codeFlow: _state.codeFlow,
       activeProject: _state.activeProject,
       errorMessage: _state.errorMessage,
     );
@@ -84,9 +88,15 @@ class WorkspaceViewModel extends ChangeNotifier {
   Future<void> _refresh(GameSessionState session) async {
     final refreshVersion = ++_refreshVersion;
     final activeProjectId = session.activeProjectId;
+    final codeFlow = await _mapCodeFlow(session);
+    if (_isDisposed || refreshVersion != _refreshVersion) {
+      return;
+    }
+
     if (activeProjectId == null) {
       _state = WorkspaceUiState(
         status: WorkspaceStatus.success,
+        codeFlow: codeFlow,
         noticeMessage: _noticeMessage,
       );
       _notifyListeners();
@@ -106,6 +116,7 @@ class WorkspaceViewModel extends ChangeNotifier {
       } else {
         _state = WorkspaceUiState(
           status: WorkspaceStatus.success,
+          codeFlow: codeFlow,
           activeProject: _mapActiveProject(project, session),
           noticeMessage: _noticeMessage,
         );
@@ -139,6 +150,79 @@ class WorkspaceViewModel extends ChangeNotifier {
           '완료 후 +${_formatNumber(project.incomePerSecond)}/s · 유지 ${_formatNumber(project.maintenanceCodePerSecond)} 코드/s',
       },
     );
+  }
+
+  Future<CodeFlowUiModel> _mapCodeFlow(GameSessionState session) async {
+    final production = await _totalCodePerSecond(session);
+    final maintenance = await _totalMaintenanceCodePerSecond(session);
+    final maintainedCode = production.clamp(0, maintenance);
+    final projectInput = production - maintainedCode;
+    final income = await _operatingIncome(session, maintainedCode, maintenance);
+    final shortage = maintenance - maintainedCode;
+
+    return CodeFlowUiModel(
+      productionLabel: '${_formatNumber(production)}/s',
+      maintenanceLabel: maintenance > 0
+          ? '${_formatNumber(maintainedCode)}/${_formatNumber(maintenance)}/s'
+          : '0/s',
+      projectInputLabel: '${_formatNumber(projectInput)}/s',
+      incomeLabel: '+${_formatNumber(income)}/s',
+      statusLabel: shortage > 0 ? '부족 ${_formatNumber(shortage)}/s' : '안정',
+      isStable: shortage <= 0,
+    );
+  }
+
+  Future<int> _totalCodePerSecond(GameSessionState session) async {
+    var total = 0;
+    for (final developerId in session.hiredDeveloperIds) {
+      final developer =
+          session.hiredDevelopers[developerId] ??
+          await _developerRepository.getDeveloperById(developerId);
+      if (developer == null) {
+        continue;
+      }
+      total += developer.codePerSecond;
+    }
+    return total;
+  }
+
+  Future<int> _totalMaintenanceCodePerSecond(GameSessionState session) async {
+    if (session.runningProductCounts.isEmpty) {
+      return 0;
+    }
+    final products = await _projectRepository.getProductProjects();
+    var total = 0;
+    for (final product in products) {
+      final count = session.runningProductCount(product.id);
+      if (count <= 0) {
+        continue;
+      }
+      total += product.maintenanceCodePerSecond * count;
+    }
+    return total;
+  }
+
+  Future<int> _operatingIncome(
+    GameSessionState session,
+    int maintainedCode,
+    int maintenance,
+  ) async {
+    if (session.runningProductCounts.isEmpty) {
+      return 0;
+    }
+    final products = await _projectRepository.getProductProjects();
+    var potentialIncome = 0;
+    for (final product in products) {
+      final count = session.runningProductCount(product.id);
+      if (count <= 0) {
+        continue;
+      }
+      potentialIncome += product.incomePerSecond * count;
+    }
+    if (maintenance <= 0 || maintainedCode >= maintenance) {
+      return potentialIncome;
+    }
+    return potentialIncome * maintainedCode ~/ maintenance;
   }
 
   String _formatNumber(int value) {

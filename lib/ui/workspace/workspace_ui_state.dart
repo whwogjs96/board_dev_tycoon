@@ -3,6 +3,7 @@ enum WorkspaceStatus { loading, success, error }
 class WorkspaceUiState {
   const WorkspaceUiState({
     required this.status,
+    this.codeFlow = const CodeFlowUiModel.empty(),
     this.activeProject,
     this.noticeMessage,
     this.errorMessage,
@@ -11,9 +12,36 @@ class WorkspaceUiState {
   const WorkspaceUiState.loading() : this(status: WorkspaceStatus.loading);
 
   final WorkspaceStatus status;
+  final CodeFlowUiModel codeFlow;
   final ActiveProjectUiModel? activeProject;
   final String? noticeMessage;
   final String? errorMessage;
+}
+
+class CodeFlowUiModel {
+  const CodeFlowUiModel({
+    required this.productionLabel,
+    required this.maintenanceLabel,
+    required this.projectInputLabel,
+    required this.incomeLabel,
+    required this.statusLabel,
+    required this.isStable,
+  });
+
+  const CodeFlowUiModel.empty()
+    : productionLabel = '0/s',
+      maintenanceLabel = '0/s',
+      projectInputLabel = '0/s',
+      incomeLabel = '+0/s',
+      statusLabel = '안정',
+      isStable = true;
+
+  final String productionLabel;
+  final String maintenanceLabel;
+  final String projectInputLabel;
+  final String incomeLabel;
+  final String statusLabel;
+  final bool isStable;
 }
 
 class ActiveProjectUiModel {

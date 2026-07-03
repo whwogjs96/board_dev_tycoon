@@ -31,6 +31,54 @@ void main() {
       context.dispose();
     });
 
+    test('운영 프로젝트 유지 코드를 먼저 배정하고 남은 코드를 진행도에 반영한다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          money: 100,
+          activeProjectId: 'landing_page',
+          runningProductCounts: const {'todo_saas': 1},
+          hiredDeveloperIds: const {'web_dev', 'server_dev'},
+        ),
+      );
+
+      final result = await context.service.tick();
+
+      expect(result.producedCode, 12);
+      expect(result.maintenanceRequiredCode, 5);
+      expect(result.maintainedCode, 5);
+      expect(result.maintenanceShortageCode, 0);
+      expect(result.operatingIncome, 25);
+      expect(result.appliedCode, 7);
+      expect(context.session.currentState.progressFor('landing_page'), 7);
+      expect(context.session.currentState.money, 125);
+
+      context.dispose();
+    });
+
+    test('유지 코드가 부족하면 운영 수익이 비율대로 줄고 진행도에는 코드가 남지 않는다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          money: 100,
+          activeProjectId: 'landing_page',
+          runningProductCounts: const {'bug_tracker': 1},
+          hiredDeveloperIds: const {'server_dev'},
+        ),
+      );
+
+      final result = await context.service.tick();
+
+      expect(result.producedCode, 5);
+      expect(result.maintenanceRequiredCode, 10);
+      expect(result.maintainedCode, 5);
+      expect(result.maintenanceShortageCode, 5);
+      expect(result.operatingIncome, 20);
+      expect(result.appliedCode, 0);
+      expect(context.session.currentState.progressFor('landing_page'), 0);
+      expect(context.session.currentState.money, 120);
+
+      context.dispose();
+    });
+
     test('생성형 고용 개발자 스냅샷의 생산량도 반영한다', () async {
       final generatedDeveloper = Developer(
         id: 'candidate_web',
@@ -101,6 +149,7 @@ final class _TestContext {
     service = AutoCodeProductionService(
       session,
       _FakeDeveloperRepository(_developers),
+      _FakeProjectRepository(_projects),
       WriteCodeUseCase(_FakeProjectRepository(_projects), session),
     );
   }
@@ -146,6 +195,26 @@ final _projects = <Project>[
     requiredCode: 100,
     difficulty: ProjectDifficulty.beginner,
     rewardMoney: 300,
+  ),
+  ProductProject(
+    id: 'todo_saas',
+    name: '할 일 관리 SaaS',
+    description: '',
+    grade: ProjectGrade.c,
+    requiredCode: 500,
+    incomePerSecond: 25,
+    maintenanceCodePerSecond: 5,
+    requiredParts: const {DeveloperPart.web: 1, DeveloperPart.server: 1},
+  ),
+  ProductProject(
+    id: 'bug_tracker',
+    name: '버그 트래커',
+    description: '',
+    grade: ProjectGrade.c,
+    requiredCode: 600,
+    incomePerSecond: 40,
+    maintenanceCodePerSecond: 10,
+    requiredParts: const {DeveloperPart.web: 1, DeveloperPart.server: 1},
   ),
 ];
 
@@ -196,7 +265,7 @@ final class _FakeProjectRepository implements ProjectRepository {
   }
 
   @override
-  Future<List<ProductProject>> getProductProjects() {
-    throw UnimplementedError();
+  Future<List<ProductProject>> getProductProjects() async {
+    return projects.whereType<ProductProject>().toList(growable: false);
   }
 }

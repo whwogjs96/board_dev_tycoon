@@ -1,0 +1,199 @@
+import 'package:board_dev_tycoon/data/repositories/in_memory_game_session_repository.dart';
+import 'package:board_dev_tycoon/domain/models/developer.dart';
+import 'package:board_dev_tycoon/domain/models/developer_grade.dart';
+import 'package:board_dev_tycoon/domain/models/developer_part.dart';
+import 'package:board_dev_tycoon/domain/models/game_session_state.dart';
+import 'package:board_dev_tycoon/domain/models/project.dart';
+import 'package:board_dev_tycoon/domain/models/project_difficulty.dart';
+import 'package:board_dev_tycoon/domain/models/project_grade.dart';
+import 'package:board_dev_tycoon/domain/repositories/developer_repository.dart';
+import 'package:board_dev_tycoon/domain/repositories/project_repository.dart';
+import 'package:board_dev_tycoon/domain/use_cases/write_code_use_case.dart';
+import 'package:board_dev_tycoon/ui/workspace/workspace_view_model.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  group('WorkspaceViewModel', () {
+    test('코드 생산 흐름에 생산, 유지, 프로젝트 투입, 수익을 표시한다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          activeProjectId: 'landing_page',
+          runningProductCounts: const {'todo_saas': 1},
+          hiredDevelopers: {
+            _webDeveloper.id: _webDeveloper,
+            _serverDeveloper.id: _serverDeveloper,
+          },
+        ),
+      );
+
+      await _pumpAsync();
+
+      final flow = context.viewModel.state.codeFlow;
+      expect(flow.productionLabel, '12/s');
+      expect(flow.maintenanceLabel, '5/5/s');
+      expect(flow.projectInputLabel, '7/s');
+      expect(flow.incomeLabel, '+25/s');
+      expect(flow.statusLabel, '안정');
+      expect(flow.isStable, isTrue);
+
+      context.dispose();
+    });
+
+    test('유지 코드가 부족하면 부족 상태와 감소된 수익을 표시한다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          activeProjectId: 'landing_page',
+          runningProductCounts: const {'bug_tracker': 1},
+          hiredDevelopers: {_serverDeveloper.id: _serverDeveloper},
+        ),
+      );
+
+      await _pumpAsync();
+
+      final flow = context.viewModel.state.codeFlow;
+      expect(flow.productionLabel, '5/s');
+      expect(flow.maintenanceLabel, '5/10/s');
+      expect(flow.projectInputLabel, '0/s');
+      expect(flow.incomeLabel, '+20/s');
+      expect(flow.statusLabel, '부족 5/s');
+      expect(flow.isStable, isFalse);
+
+      context.dispose();
+    });
+  });
+}
+
+Future<void> _pumpAsync() async {
+  for (var index = 0; index < 5; index += 1) {
+    await Future<void>.delayed(Duration.zero);
+  }
+}
+
+final class _TestContext {
+  _TestContext({required GameSessionState initialState}) {
+    session = InMemoryGameSessionRepository(initialState: initialState);
+    final projectRepository = _FakeProjectRepository(_projects);
+    viewModel = WorkspaceViewModel(
+      projectRepository,
+      _FakeDeveloperRepository(_developers),
+      session,
+      WriteCodeUseCase(projectRepository, session),
+    );
+  }
+
+  late final InMemoryGameSessionRepository session;
+  late final WorkspaceViewModel viewModel;
+
+  void dispose() {
+    viewModel.dispose();
+    session.dispose();
+  }
+}
+
+final _developers = <Developer>[_webDeveloper, _serverDeveloper];
+
+final _webDeveloper = Developer(
+  id: 'web_dev',
+  name: '김도현',
+  grade: DeveloperGrade.d,
+  parts: const {DeveloperPart.web},
+  codePerSecond: 7,
+  salary: 120,
+  stress: 0,
+  hireCost: 200,
+);
+
+final _serverDeveloper = Developer(
+  id: 'server_dev',
+  name: '이서준',
+  grade: DeveloperGrade.d,
+  parts: const {DeveloperPart.server},
+  codePerSecond: 5,
+  salary: 110,
+  stress: 0,
+  hireCost: 180,
+);
+
+final _projects = <Project>[
+  OutsourceProject(
+    id: 'landing_page',
+    name: '랜딩 페이지 제작',
+    description: '',
+    grade: ProjectGrade.d,
+    requiredCode: 100,
+    difficulty: ProjectDifficulty.beginner,
+    rewardMoney: 300,
+  ),
+  ProductProject(
+    id: 'todo_saas',
+    name: '할 일 관리 SaaS',
+    description: '',
+    grade: ProjectGrade.c,
+    requiredCode: 500,
+    incomePerSecond: 25,
+    maintenanceCodePerSecond: 5,
+    requiredParts: const {DeveloperPart.web: 1, DeveloperPart.server: 1},
+  ),
+  ProductProject(
+    id: 'bug_tracker',
+    name: '버그 트래커',
+    description: '',
+    grade: ProjectGrade.c,
+    requiredCode: 600,
+    incomePerSecond: 40,
+    maintenanceCodePerSecond: 10,
+    requiredParts: const {DeveloperPart.web: 1, DeveloperPart.server: 1},
+  ),
+];
+
+final class _FakeDeveloperRepository implements DeveloperRepository {
+  const _FakeDeveloperRepository(this.developers);
+
+  final List<Developer> developers;
+
+  @override
+  Future<List<Developer>> getDevelopers({bool forceRefresh = false}) async {
+    return developers;
+  }
+
+  @override
+  Future<Developer?> getDeveloperById(String id) async {
+    for (final developer in developers) {
+      if (developer.id == id) {
+        return developer;
+      }
+    }
+    return null;
+  }
+}
+
+final class _FakeProjectRepository implements ProjectRepository {
+  const _FakeProjectRepository(this.projects);
+
+  final List<Project> projects;
+
+  @override
+  Future<List<Project>> getProjects({bool forceRefresh = false}) async {
+    return projects;
+  }
+
+  @override
+  Future<Project?> getProjectById(String id) async {
+    for (final project in projects) {
+      if (project.id == id) {
+        return project;
+      }
+    }
+    return null;
+  }
+
+  @override
+  Future<List<OutsourceProject>> getOutsourceProjects() async {
+    return projects.whereType<OutsourceProject>().toList(growable: false);
+  }
+
+  @override
+  Future<List<ProductProject>> getProductProjects() async {
+    return projects.whereType<ProductProject>().toList(growable: false);
+  }
+}
