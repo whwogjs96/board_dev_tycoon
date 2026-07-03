@@ -38,24 +38,34 @@ class GenerateDeveloperCandidatesUseCase {
   final bool _usesInjectedRandom;
   final Random _seedRandom = Random();
   final int candidateCount;
-  int _generation = 0;
 
   Future<List<Developer>> execute({bool forceRefresh = false}) async {
+    final state = _gameSessionRepository.currentState;
+    if (!forceRefresh && state.developerCandidates.isNotEmpty) {
+      return List.unmodifiable(state.developerCandidates);
+    }
+
     final developers = await _developerRepository.getDevelopers(
       forceRefresh: forceRefresh,
     );
     final projects = await _projectRepository.getProjects(
       forceRefresh: forceRefresh,
     );
-    final state = _gameSessionRepository.currentState;
     final weights = DeveloperCandidateGradeWeights.fromState(state, projects);
-    final generation = _generation++;
+    final generation = state.developerCandidateGeneration;
     final candidates = await _generateCandidates(
       developers,
       weights,
       generation: generation,
     );
 
+    final latestState = _gameSessionRepository.currentState;
+    _gameSessionRepository.save(
+      latestState.copyWith(
+        developerCandidates: candidates,
+        developerCandidateGeneration: generation + 1,
+      ),
+    );
     return List.unmodifiable(candidates);
   }
 

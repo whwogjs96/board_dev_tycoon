@@ -136,6 +136,51 @@ void main() {
 
       context.dispose();
     });
+
+    test('저장된 후보가 있으면 앱 재실행 후에도 다시 생성하지 않고 그대로 반환한다', () async {
+      var roll = 0;
+      final cachedCandidate = Developer(
+        id: 'candidate_0_0_d_web',
+        name: '정하윤',
+        grade: DeveloperGrade.d,
+        parts: const {DeveloperPart.web},
+        codePerSecond: 9,
+        salary: 130,
+        stress: 0,
+        hireCost: 320,
+      );
+      final context = _TestContext(
+        initialState: GameSessionState(
+          developerCandidates: [cachedCandidate],
+          developerCandidateGeneration: 1,
+        ),
+        nextRandomInt: (max) {
+          roll += 1;
+          return roll % max;
+        },
+      );
+
+      final candidates = await context.useCase.execute();
+
+      expect(candidates, [cachedCandidate]);
+      expect(roll, 0);
+
+      context.dispose();
+    });
+
+    test('후보를 새로 생성하면 세대값을 올리고 세션에 저장한다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(developerCandidateGeneration: 3),
+      );
+
+      final candidates = await context.useCase.execute(forceRefresh: true);
+
+      expect(candidates.first.id, startsWith('candidate_3_0_'));
+      expect(context.session.currentState.developerCandidates, candidates);
+      expect(context.session.currentState.developerCandidateGeneration, 4);
+
+      context.dispose();
+    });
   });
 }
 

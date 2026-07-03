@@ -12,12 +12,15 @@ class GameSaveDto {
     required Map<String, int> runningProductCounts,
     required Set<String> hiredDeveloperIds,
     Map<String, DeveloperDto> hiredDevelopers = const {},
+    List<DeveloperDto> developerCandidates = const [],
+    this.developerCandidateGeneration = 0,
     required this.lastSavedAt,
   }) : projectProgress = Map.unmodifiable(projectProgress),
        outsourceCompletionCounts = Map.unmodifiable(outsourceCompletionCounts),
        runningProductCounts = Map.unmodifiable(runningProductCounts),
        hiredDeveloperIds = Set.unmodifiable(hiredDeveloperIds),
-       hiredDevelopers = Map.unmodifiable(hiredDevelopers) {
+       hiredDevelopers = Map.unmodifiable(hiredDevelopers),
+       developerCandidates = List.unmodifiable(developerCandidates) {
     if (schemaVersion != currentSchemaVersion) {
       throw FormatException('지원하지 않는 저장 버전입니다: $schemaVersion');
     }
@@ -32,6 +35,10 @@ class GameSaveDto {
       hiredDevelopers: this.hiredDevelopers.map(
         (id, developer) => MapEntry(id, developer.toDomain()),
       ),
+      developerCandidates: this.developerCandidates
+          .map((developer) => developer.toDomain())
+          .toList(growable: false),
+      developerCandidateGeneration: developerCandidateGeneration,
     );
   }
 
@@ -51,6 +58,10 @@ class GameSaveDto {
       hiredDevelopers: state.hiredDevelopers.map(
         (id, developer) => MapEntry(id, DeveloperDto.fromDomain(developer)),
       ),
+      developerCandidates: state.developerCandidates
+          .map(DeveloperDto.fromDomain)
+          .toList(growable: false),
+      developerCandidateGeneration: state.developerCandidateGeneration,
       lastSavedAt: savedAt.toUtc(),
     );
   }
@@ -67,6 +78,15 @@ class GameSaveDto {
       runningProductCounts: _readIntMap(json, 'runningProductCounts'),
       hiredDeveloperIds: _readOptionalStringSet(json, 'hiredDeveloperIds'),
       hiredDevelopers: _readOptionalDeveloperMap(json, 'hiredDevelopers'),
+      developerCandidates: _readOptionalDeveloperList(
+        json,
+        'developerCandidates',
+      ),
+      developerCandidateGeneration: _readOptionalInt(
+        json,
+        'developerCandidateGeneration',
+        defaultValue: 0,
+      ),
       lastSavedAt: _readDateTime(json, 'lastSavedAt'),
     );
   }
@@ -82,6 +102,8 @@ class GameSaveDto {
   final Map<String, int> runningProductCounts;
   final Set<String> hiredDeveloperIds;
   final Map<String, DeveloperDto> hiredDevelopers;
+  final List<DeveloperDto> developerCandidates;
+  final int developerCandidateGeneration;
   final DateTime lastSavedAt;
 
   Map<String, Object?> toJson() {
@@ -97,6 +119,10 @@ class GameSaveDto {
       'hiredDevelopers': hiredDevelopers.map(
         (id, developer) => MapEntry(id, developer.toJson()),
       ),
+      'developerCandidates': developerCandidates
+          .map((developer) => developer.toJson())
+          .toList(growable: false),
+      'developerCandidateGeneration': developerCandidateGeneration,
       'lastSavedAt': lastSavedAt.toUtc().toIso8601String(),
     };
   }
@@ -113,6 +139,10 @@ class GameSaveDto {
       hiredDevelopers: hiredDevelopers.map(
         (id, developer) => MapEntry(id, developer.toDomain()),
       ),
+      developerCandidates: developerCandidates
+          .map((developer) => developer.toDomain())
+          .toList(growable: false),
+      developerCandidateGeneration: developerCandidateGeneration,
     );
   }
 }
@@ -208,6 +238,29 @@ Map<String, DeveloperDto> _readOptionalDeveloperMap(
     result[entry.key] = developer;
   }
   return Map.unmodifiable(result);
+}
+
+List<DeveloperDto> _readOptionalDeveloperList(
+  Map<String, Object?> json,
+  String key,
+) {
+  if (!json.containsKey(key)) {
+    return const [];
+  }
+  final value = json[key];
+  if (value is! List<Object?>) {
+    throw FormatException('"$key"는 배열이어야 합니다.');
+  }
+
+  final result = <DeveloperDto>[];
+  for (var index = 0; index < value.length; index += 1) {
+    final rawDeveloper = value[index];
+    if (rawDeveloper is! Map<String, Object?>) {
+      throw FormatException('"$key[$index]"는 객체여야 합니다.');
+    }
+    result.add(DeveloperDto.fromJson(rawDeveloper));
+  }
+  return List.unmodifiable(result);
 }
 
 DateTime _readDateTime(Map<String, Object?> json, String key) {

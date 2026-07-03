@@ -68,6 +68,36 @@ void main() {
       expect(restoredDeveloper?.traitIds, ['low_salary']);
     });
 
+    test('생성된 채용 후보 목록을 저장하고 복원한다', () {
+      final candidate = Developer(
+        id: 'candidate_1_0_d_web',
+        name: '정하윤',
+        grade: DeveloperGrade.d,
+        parts: const {DeveloperPart.web},
+        codePerSecond: 8,
+        salary: 130,
+        stress: 0,
+        hireCost: 350,
+      );
+      final state = GameSessionState(
+        money: 900,
+        developerCandidates: [candidate],
+        developerCandidateGeneration: 2,
+      );
+
+      final dto = GameSaveDto.fromDomain(
+        state,
+        savedAt: DateTime.utc(2026, 7, 3),
+      );
+      final restored = GameSaveDto.fromJson(dto.toJson()).toDomain();
+
+      expect(restored.developerCandidateGeneration, 2);
+      expect(restored.developerCandidates, hasLength(1));
+      expect(restored.developerCandidates.first.id, 'candidate_1_0_d_web');
+      expect(restored.developerCandidates.first.name, '정하윤');
+      expect(restored.developerCandidates.first.stress, 0);
+    });
+
     test('활성 프로젝트가 없는 상태를 복원한다', () {
       final dto = GameSaveDto.fromDomain(
         GameSessionState(),
@@ -85,12 +115,16 @@ void main() {
     test('이전 저장 데이터에 없는 고용 필드는 기본값으로 복원한다', () {
       final json = _validJson()
         ..remove('welfareScore')
-        ..remove('hiredDeveloperIds');
+        ..remove('hiredDeveloperIds')
+        ..remove('developerCandidates')
+        ..remove('developerCandidateGeneration');
 
       final restored = GameSaveDto.fromJson(json).toDomain();
 
       expect(restored.welfareScore, 0);
       expect(restored.hiredDeveloperIds, isEmpty);
+      expect(restored.developerCandidates, isEmpty);
+      expect(restored.developerCandidateGeneration, 0);
     });
 
     test('지원하지 않는 스키마 버전을 거부한다', () {
@@ -161,6 +195,8 @@ Map<String, Object?> _validJson() {
     'outsourceCompletionCounts': <String, Object?>{'landing_page': 1},
     'runningProductCounts': <String, Object?>{},
     'hiredDeveloperIds': <Object?>['kim_minjun'],
+    'developerCandidates': <Object?>[],
+    'developerCandidateGeneration': 0,
     'lastSavedAt': '2026-06-23T12:00:00.000Z',
   };
 }

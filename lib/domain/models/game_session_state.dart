@@ -10,6 +10,8 @@ class GameSessionState {
     Map<String, int> runningProductCounts = const {},
     Set<String> hiredDeveloperIds = const {},
     Map<String, Developer> hiredDevelopers = const {},
+    List<Developer> developerCandidates = const [],
+    this.developerCandidateGeneration = 0,
   }) : projectProgress = Map.unmodifiable(projectProgress),
        outsourceCompletionCounts = Map.unmodifiable(outsourceCompletionCounts),
        runningProductCounts = Map.unmodifiable(runningProductCounts),
@@ -17,7 +19,8 @@ class GameSessionState {
          ...hiredDeveloperIds,
          ...hiredDevelopers.keys,
        }),
-       hiredDevelopers = Map.unmodifiable(hiredDevelopers) {
+       hiredDevelopers = Map.unmodifiable(hiredDevelopers),
+       developerCandidates = List.unmodifiable(developerCandidates) {
     if (money < 0) {
       throw ArgumentError.value(money, 'money', '보유 자금은 음수일 수 없습니다.');
     }
@@ -26,6 +29,13 @@ class GameSessionState {
         welfareScore,
         'welfareScore',
         '복지 점수는 음수일 수 없습니다.',
+      );
+    }
+    if (developerCandidateGeneration < 0) {
+      throw ArgumentError.value(
+        developerCandidateGeneration,
+        'developerCandidateGeneration',
+        '개발자 후보 세대값은 음수일 수 없습니다.',
       );
     }
     for (final entry in projectProgress.entries) {
@@ -54,6 +64,8 @@ class GameSessionState {
   final Map<String, int> runningProductCounts;
   final Set<String> hiredDeveloperIds;
   final Map<String, Developer> hiredDevelopers;
+  final List<Developer> developerCandidates;
+  final int developerCandidateGeneration;
 
   int progressFor(String projectId) => projectProgress[projectId] ?? 0;
   int outsourceCompletionCount(String projectId) =>
@@ -72,6 +84,8 @@ class GameSessionState {
     Map<String, int>? runningProductCounts,
     Set<String>? hiredDeveloperIds,
     Map<String, Developer>? hiredDevelopers,
+    List<Developer>? developerCandidates,
+    int? developerCandidateGeneration,
   }) {
     return GameSessionState(
       money: money ?? this.money,
@@ -85,6 +99,9 @@ class GameSessionState {
       runningProductCounts: runningProductCounts ?? this.runningProductCounts,
       hiredDeveloperIds: hiredDeveloperIds ?? this.hiredDeveloperIds,
       hiredDevelopers: hiredDevelopers ?? this.hiredDevelopers,
+      developerCandidates: developerCandidates ?? this.developerCandidates,
+      developerCandidateGeneration:
+          developerCandidateGeneration ?? this.developerCandidateGeneration,
     );
   }
 

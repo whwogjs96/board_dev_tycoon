@@ -63,6 +63,9 @@ class HireDeveloperUseCase {
         money: state.money - developer.hireCost,
         hiredDeveloperIds: {...state.hiredDeveloperIds, developer.id},
         hiredDevelopers: {...state.hiredDevelopers, developer.id: developer},
+        developerCandidates: state.developerCandidates
+            .where((candidate) => candidate.id != developer.id)
+            .toList(growable: false),
       ),
     );
 

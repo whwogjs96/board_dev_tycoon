@@ -28,9 +28,6 @@ void main() {
     });
 
     test('생성형 개발자 스냅샷을 직접 고용한다', () {
-      final context = _TestContext(
-        initialState: GameSessionState(money: 1000, welfareScore: 10),
-      );
       final generatedDeveloper = Developer(
         id: 'candidate_0_0_d_web',
         name: '최유진',
@@ -40,6 +37,13 @@ void main() {
         salary: 150,
         stress: 4,
         hireCost: 300,
+      );
+      final context = _TestContext(
+        initialState: GameSessionState(
+          money: 1000,
+          welfareScore: 10,
+          developerCandidates: [generatedDeveloper],
+        ),
       );
 
       final result = context.hireDeveloper.executeDeveloper(generatedDeveloper);
@@ -53,6 +57,7 @@ void main() {
         context.session.currentState.hiredDevelopers['candidate_0_0_d_web'],
         same(generatedDeveloper),
       );
+      expect(context.session.currentState.developerCandidates, isEmpty);
 
       context.dispose();
     });
