@@ -24,6 +24,8 @@ class CodeFlowUiModel {
     required this.maintenanceLabel,
     required this.projectInputLabel,
     required this.incomeLabel,
+    required this.payrollExpenseLabel,
+    required this.netIncomeLabel,
     required this.statusLabel,
     required this.isStable,
   });
@@ -33,6 +35,8 @@ class CodeFlowUiModel {
       maintenanceLabel = '0/s',
       projectInputLabel = '0/s',
       incomeLabel = '+0/s',
+      payrollExpenseLabel = '-0/s',
+      netIncomeLabel = '+0/s',
       statusLabel = '안정',
       isStable = true;
 
@@ -40,6 +44,8 @@ class CodeFlowUiModel {
   final String maintenanceLabel;
   final String projectInputLabel;
   final String incomeLabel;
+  final String payrollExpenseLabel;
+  final String netIncomeLabel;
   final String statusLabel;
   final bool isStable;
 }

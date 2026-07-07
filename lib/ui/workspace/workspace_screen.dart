@@ -152,12 +152,35 @@ class _CodeFlowPanel extends StatelessWidget {
                     value: codeFlow.projectInputLabel,
                   ),
                 ),
-                const Icon(
-                  Icons.arrow_forward_rounded,
-                  color: AppColors.inactive,
+              ],
+            ),
+            const SizedBox(height: 12),
+            const Divider(),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: _FlowMetric(
+                    label: '운영 수익',
+                    value: codeFlow.incomeLabel,
+                    color: AppColors.money,
+                  ),
                 ),
                 Expanded(
-                  child: _FlowMetric(label: '수익', value: codeFlow.incomeLabel),
+                  child: _FlowMetric(
+                    label: '인건비',
+                    value: codeFlow.payrollExpenseLabel,
+                    color: AppColors.warning,
+                  ),
+                ),
+                Expanded(
+                  child: _FlowMetric(
+                    label: '순수익',
+                    value: codeFlow.netIncomeLabel,
+                    color: codeFlow.netIncomeLabel.startsWith('-')
+                        ? AppColors.danger
+                        : AppColors.code,
+                  ),
                 ),
               ],
             ),
@@ -169,10 +192,11 @@ class _CodeFlowPanel extends StatelessWidget {
 }
 
 class _FlowMetric extends StatelessWidget {
-  const _FlowMetric({required this.label, required this.value});
+  const _FlowMetric({required this.label, required this.value, this.color});
 
   final String label;
   final String value;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -183,7 +207,11 @@ class _FlowMetric extends StatelessWidget {
           child: Text(
             value,
             maxLines: 1,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+            style: TextStyle(
+              color: color ?? AppColors.textPrimary,
+              fontSize: 18,
+              fontWeight: FontWeight.w900,
+            ),
           ),
         ),
         const SizedBox(height: 2),

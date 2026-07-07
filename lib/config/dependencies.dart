@@ -10,6 +10,7 @@ import '../domain/repositories/developer_repository.dart';
 import '../domain/repositories/game_session_repository.dart';
 import '../domain/repositories/project_repository.dart';
 import '../domain/services/auto_code_production_service.dart';
+import '../domain/services/payroll_expense_service.dart';
 import '../domain/use_cases/developer_employment_use_cases.dart';
 import '../domain/use_cases/generate_developer_candidates_use_case.dart';
 import '../domain/use_cases/start_project_use_case.dart';
@@ -45,6 +46,10 @@ class AppDependencies {
       developerRepository,
       projectRepository,
       writeCodeUseCase,
+    );
+    payrollExpenseService = PayrollExpenseService(
+      gameSessionRepository,
+      developerRepository,
     );
     hireDeveloperUseCase = HireDeveloperUseCase(
       developerRepository,
@@ -107,6 +112,7 @@ class AppDependencies {
 
   void startRuntimeServices() {
     autoCodeProductionService.start();
+    payrollExpenseService.start();
   }
 
   factory AppDependencies.inMemory() {
@@ -129,6 +135,7 @@ class AppDependencies {
   late final WriteCodeUseCase writeCodeUseCase;
   late final TerminateOperatingProjectUseCase terminateOperatingProjectUseCase;
   late final AutoCodeProductionService autoCodeProductionService;
+  late final PayrollExpenseService payrollExpenseService;
   late final HireDeveloperUseCase hireDeveloperUseCase;
   late final FireDeveloperUseCase fireDeveloperUseCase;
   late final RefreshDeveloperCandidatesUseCase
@@ -142,6 +149,7 @@ class AppDependencies {
 
   void dispose() {
     autoCodeProductionService.dispose();
+    payrollExpenseService.dispose();
     mainShellViewModel.dispose();
     developersViewModel.dispose();
     projectsViewModel.dispose();

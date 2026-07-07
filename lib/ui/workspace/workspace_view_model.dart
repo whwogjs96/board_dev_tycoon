@@ -158,6 +158,8 @@ class WorkspaceViewModel extends ChangeNotifier {
     final maintainedCode = production.clamp(0, maintenance);
     final projectInput = production - maintainedCode;
     final income = await _operatingIncome(session, maintainedCode, maintenance);
+    final payrollExpense = await _payrollExpensePerSecond(session);
+    final netIncome = income - payrollExpense;
     final shortage = maintenance - maintainedCode;
 
     return CodeFlowUiModel(
@@ -167,6 +169,8 @@ class WorkspaceViewModel extends ChangeNotifier {
           : '0/s',
       projectInputLabel: '${_formatNumber(projectInput)}/s',
       incomeLabel: '+${_formatNumber(income)}/s',
+      payrollExpenseLabel: '-${_formatNumber(payrollExpense)}/s',
+      netIncomeLabel: _formatSignedPerSecond(netIncome),
       statusLabel: shortage > 0 ? '부족 ${_formatNumber(shortage)}/s' : '안정',
       isStable: shortage <= 0,
     );
@@ -223,6 +227,25 @@ class WorkspaceViewModel extends ChangeNotifier {
       return potentialIncome;
     }
     return potentialIncome * maintainedCode ~/ maintenance;
+  }
+
+  Future<int> _payrollExpensePerSecond(GameSessionState session) async {
+    var totalSalary = 0;
+    for (final developerId in session.hiredDeveloperIds) {
+      final developer =
+          session.hiredDevelopers[developerId] ??
+          await _developerRepository.getDeveloperById(developerId);
+      if (developer == null) {
+        continue;
+      }
+      totalSalary += developer.salary;
+    }
+    return totalSalary ~/ 60;
+  }
+
+  String _formatSignedPerSecond(int value) {
+    final sign = value >= 0 ? '+' : '-';
+    return '$sign${_formatNumber(value.abs())}/s';
   }
 
   String _formatNumber(int value) {
