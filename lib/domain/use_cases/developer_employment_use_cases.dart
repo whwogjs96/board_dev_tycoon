@@ -112,6 +112,7 @@ class FireDeveloperUseCase {
         money: state.money - severance,
         hiredDeveloperIds: {...state.hiredDeveloperIds}..remove(developerId),
         hiredDevelopers: {...state.hiredDevelopers}..remove(developerId),
+        payrollPriorities: {...state.payrollPriorities}..remove(developerId),
       ),
     );
 

@@ -5,6 +5,7 @@ import 'package:board_dev_tycoon/domain/models/developer.dart';
 import 'package:board_dev_tycoon/domain/models/developer_grade.dart';
 import 'package:board_dev_tycoon/domain/models/developer_part.dart';
 import 'package:board_dev_tycoon/domain/models/game_session_state.dart';
+import 'package:board_dev_tycoon/domain/models/payroll_priority.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -98,6 +99,27 @@ void main() {
       expect(restored.developerCandidates.first.stress, 0);
     });
 
+    test('체불 우선순위를 저장하고 복원한다', () {
+      final state = GameSessionState(
+        hiredDeveloperIds: const {'kim_minjun', 'park_jihoon'},
+        payrollPriorities: const {
+          'kim_minjun': PayrollPriority.protected,
+          'park_jihoon': PayrollPriority.early,
+        },
+      );
+
+      final dto = GameSaveDto.fromDomain(
+        state,
+        savedAt: DateTime.utc(2026, 7, 8),
+      );
+      final restored = GameSaveDto.fromJson(dto.toJson()).toDomain();
+
+      expect(restored.payrollPriorities, {
+        'kim_minjun': PayrollPriority.protected,
+        'park_jihoon': PayrollPriority.early,
+      });
+    });
+
     test('활성 프로젝트가 없는 상태를 복원한다', () {
       final dto = GameSaveDto.fromDomain(
         GameSessionState(),
@@ -117,7 +139,8 @@ void main() {
         ..remove('welfareScore')
         ..remove('hiredDeveloperIds')
         ..remove('developerCandidates')
-        ..remove('developerCandidateGeneration');
+        ..remove('developerCandidateGeneration')
+        ..remove('payrollPriorities');
 
       final restored = GameSaveDto.fromJson(json).toDomain();
 
@@ -125,6 +148,7 @@ void main() {
       expect(restored.hiredDeveloperIds, isEmpty);
       expect(restored.developerCandidates, isEmpty);
       expect(restored.developerCandidateGeneration, 0);
+      expect(restored.payrollPriorities, isEmpty);
     });
 
     test('지원하지 않는 스키마 버전을 거부한다', () {
@@ -197,6 +221,7 @@ Map<String, Object?> _validJson() {
     'hiredDeveloperIds': <Object?>['kim_minjun'],
     'developerCandidates': <Object?>[],
     'developerCandidateGeneration': 0,
+    'payrollPriorities': <String, Object?>{},
     'lastSavedAt': '2026-06-23T12:00:00.000Z',
   };
 }

@@ -3,6 +3,7 @@ import 'package:board_dev_tycoon/domain/models/developer.dart';
 import 'package:board_dev_tycoon/domain/models/developer_grade.dart';
 import 'package:board_dev_tycoon/domain/models/developer_part.dart';
 import 'package:board_dev_tycoon/domain/models/game_session_state.dart';
+import 'package:board_dev_tycoon/domain/models/payroll_priority.dart';
 import 'package:board_dev_tycoon/domain/repositories/developer_repository.dart';
 import 'package:board_dev_tycoon/domain/use_cases/developer_employment_use_cases.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -127,6 +128,10 @@ void main() {
         initialState: GameSessionState(
           money: 500,
           hiredDeveloperIds: const {'kim_minjun', 'park_jihoon'},
+          payrollPriorities: const {
+            'kim_minjun': PayrollPriority.protected,
+            'park_jihoon': PayrollPriority.early,
+          },
         ),
       );
 
@@ -139,6 +144,9 @@ void main() {
       expect(result.severance, 120);
       expect(context.session.currentState.money, 380);
       expect(context.session.currentState.hiredDeveloperIds, {'park_jihoon'});
+      expect(context.session.currentState.payrollPriorities, {
+        'park_jihoon': PayrollPriority.early,
+      });
 
       context.dispose();
     });

@@ -1,4 +1,5 @@
 import '../../domain/models/game_session_state.dart';
+import '../../domain/models/payroll_priority.dart';
 import 'developer_dto.dart';
 
 class GameSaveDto {
@@ -14,13 +15,15 @@ class GameSaveDto {
     Map<String, DeveloperDto> hiredDevelopers = const {},
     List<DeveloperDto> developerCandidates = const [],
     this.developerCandidateGeneration = 0,
+    Map<String, PayrollPriority> payrollPriorities = const {},
     required this.lastSavedAt,
   }) : projectProgress = Map.unmodifiable(projectProgress),
        outsourceCompletionCounts = Map.unmodifiable(outsourceCompletionCounts),
        runningProductCounts = Map.unmodifiable(runningProductCounts),
        hiredDeveloperIds = Set.unmodifiable(hiredDeveloperIds),
        hiredDevelopers = Map.unmodifiable(hiredDevelopers),
-       developerCandidates = List.unmodifiable(developerCandidates) {
+       developerCandidates = List.unmodifiable(developerCandidates),
+       payrollPriorities = Map.unmodifiable(payrollPriorities) {
     if (schemaVersion != currentSchemaVersion) {
       throw FormatException('지원하지 않는 저장 버전입니다: $schemaVersion');
     }
@@ -39,6 +42,7 @@ class GameSaveDto {
           .map((developer) => developer.toDomain())
           .toList(growable: false),
       developerCandidateGeneration: developerCandidateGeneration,
+      payrollPriorities: this.payrollPriorities,
     );
   }
 
@@ -62,6 +66,7 @@ class GameSaveDto {
           .map(DeveloperDto.fromDomain)
           .toList(growable: false),
       developerCandidateGeneration: state.developerCandidateGeneration,
+      payrollPriorities: state.payrollPriorities,
       lastSavedAt: savedAt.toUtc(),
     );
   }
@@ -87,6 +92,10 @@ class GameSaveDto {
         'developerCandidateGeneration',
         defaultValue: 0,
       ),
+      payrollPriorities: _readOptionalPayrollPriorities(
+        json,
+        'payrollPriorities',
+      ),
       lastSavedAt: _readDateTime(json, 'lastSavedAt'),
     );
   }
@@ -104,6 +113,7 @@ class GameSaveDto {
   final Map<String, DeveloperDto> hiredDevelopers;
   final List<DeveloperDto> developerCandidates;
   final int developerCandidateGeneration;
+  final Map<String, PayrollPriority> payrollPriorities;
   final DateTime lastSavedAt;
 
   Map<String, Object?> toJson() {
@@ -123,6 +133,9 @@ class GameSaveDto {
           .map((developer) => developer.toJson())
           .toList(growable: false),
       'developerCandidateGeneration': developerCandidateGeneration,
+      'payrollPriorities': payrollPriorities.map(
+        (id, priority) => MapEntry(id, priority.name),
+      ),
       'lastSavedAt': lastSavedAt.toUtc().toIso8601String(),
     };
   }
@@ -143,6 +156,7 @@ class GameSaveDto {
           .map((developer) => developer.toDomain())
           .toList(growable: false),
       developerCandidateGeneration: developerCandidateGeneration,
+      payrollPriorities: payrollPriorities,
     );
   }
 }
@@ -261,6 +275,34 @@ List<DeveloperDto> _readOptionalDeveloperList(
     result.add(DeveloperDto.fromJson(rawDeveloper));
   }
   return List.unmodifiable(result);
+}
+
+Map<String, PayrollPriority> _readOptionalPayrollPriorities(
+  Map<String, Object?> json,
+  String key,
+) {
+  if (!json.containsKey(key)) {
+    return const {};
+  }
+  final value = json[key];
+  if (value is! Map<String, Object?>) {
+    throw FormatException('"$key"는 객체여야 합니다.');
+  }
+
+  final result = <String, PayrollPriority>{};
+  for (final entry in value.entries) {
+    final rawPriority = entry.value;
+    if (rawPriority is! String) {
+      throw FormatException('"$key.${entry.key}"는 문자열이어야 합니다.');
+    }
+    result[entry.key] = PayrollPriority.values.firstWhere(
+      (priority) => priority.name == rawPriority,
+      orElse: () => throw FormatException(
+        '"$key.${entry.key}"의 체불 우선순위가 올바르지 않습니다: $rawPriority',
+      ),
+    );
+  }
+  return Map.unmodifiable(result);
 }
 
 DateTime _readDateTime(Map<String, Object?> json, String key) {

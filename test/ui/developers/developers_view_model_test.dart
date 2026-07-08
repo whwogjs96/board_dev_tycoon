@@ -5,6 +5,7 @@ import 'package:board_dev_tycoon/domain/models/developer.dart';
 import 'package:board_dev_tycoon/domain/models/developer_grade.dart';
 import 'package:board_dev_tycoon/domain/models/developer_part.dart';
 import 'package:board_dev_tycoon/domain/models/game_session_state.dart';
+import 'package:board_dev_tycoon/domain/models/payroll_priority.dart';
 import 'package:board_dev_tycoon/domain/models/project.dart';
 import 'package:board_dev_tycoon/domain/repositories/developer_repository.dart';
 import 'package:board_dev_tycoon/domain/repositories/project_repository.dart';
@@ -206,6 +207,46 @@ void main() {
       expect(context.session.currentState.money, 900);
       expect(context.session.currentState.hiredDeveloperIds, isEmpty);
       expect(viewModel.state.hiredDevelopers, isEmpty);
+
+      context.dispose();
+    });
+
+    test('재직자의 체불 우선순위를 설정하고 기본값이면 설정을 제거한다', () async {
+      final hiredDeveloper = _developers.first;
+      final context = _TestContext(
+        initialState: GameSessionState(
+          money: 1000,
+          welfareScore: 60,
+          hiredDevelopers: {hiredDeveloper.id: hiredDeveloper},
+        ),
+        developerRepository: _FakeDeveloperRepository(
+          onGetDevelopers: (_) async => _developers,
+        ),
+      );
+      final viewModel = context.viewModel;
+
+      await viewModel.loadDevelopers();
+      viewModel.setPayrollPriority(
+        hiredDeveloper.id,
+        PayrollPriority.protected,
+      );
+
+      expect(context.session.currentState.payrollPriorities, {
+        hiredDeveloper.id: PayrollPriority.protected,
+      });
+      expect(
+        viewModel.state.hiredDevelopers.single.payrollPriority,
+        PayrollPriority.protected,
+      );
+      expect(viewModel.state.hiredDevelopers.single.payrollPriorityLabel, '보호');
+
+      viewModel.setPayrollPriority(hiredDeveloper.id, PayrollPriority.normal);
+
+      expect(context.session.currentState.payrollPriorities, isEmpty);
+      expect(
+        viewModel.state.hiredDevelopers.single.payrollPriority,
+        PayrollPriority.normal,
+      );
 
       context.dispose();
     });

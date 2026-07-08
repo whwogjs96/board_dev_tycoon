@@ -6,6 +6,7 @@ import '../../domain/models/developer.dart';
 import '../../domain/models/developer_grade.dart';
 import '../../domain/models/developer_part.dart';
 import '../../domain/models/game_session_state.dart';
+import '../../domain/models/payroll_priority.dart';
 import '../../domain/repositories/game_session_repository.dart';
 import '../../domain/use_cases/developer_employment_use_cases.dart';
 import '../../domain/use_cases/generate_developer_candidates_use_case.dart';
@@ -172,6 +173,26 @@ class DevelopersViewModel extends ChangeNotifier {
     return result;
   }
 
+  void setPayrollPriority(String developerId, PayrollPriority priority) {
+    if (!_session.isDeveloperHired(developerId)) {
+      _setNotice('재직 중인 개발자만 체불 우선순위를 설정할 수 있습니다.');
+      return;
+    }
+
+    final priorities = Map<String, PayrollPriority>.of(
+      _session.payrollPriorities,
+    );
+    if (priority == PayrollPriority.normal) {
+      priorities.remove(developerId);
+    } else {
+      priorities[developerId] = priority;
+    }
+    _gameSessionRepository.save(
+      _session.copyWith(payrollPriorities: priorities),
+    );
+    _setNotice('체불 우선순위를 변경했습니다.');
+  }
+
   int severanceFor(Developer developer) => developer.salary;
 
   void selectGrade(DeveloperGrade? grade) {
@@ -259,6 +280,11 @@ class DevelopersViewModel extends ChangeNotifier {
       ),
       canHire: disabledReason == null,
       canFire: fireDisabledReason == null,
+      payrollPriority:
+          _session.payrollPriorities[developer.id] ?? PayrollPriority.normal,
+      payrollPriorityLabel: _payrollPriorityLabel(
+        _session.payrollPriorities[developer.id] ?? PayrollPriority.normal,
+      ),
       disabledReason: disabledReason,
       fireDisabledReason: fireDisabledReason,
     );
@@ -364,6 +390,14 @@ class DevelopersViewModel extends ChangeNotifier {
       DeveloperPart.ios => 'iOS',
       DeveloperPart.web => '웹',
       DeveloperPart.server => '서버',
+    };
+  }
+
+  String _payrollPriorityLabel(PayrollPriority priority) {
+    return switch (priority) {
+      PayrollPriority.early => '먼저 체불',
+      PayrollPriority.normal => '기본',
+      PayrollPriority.protected => '보호',
     };
   }
 

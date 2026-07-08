@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../domain/models/developer_grade.dart';
 import '../../domain/models/developer_part.dart';
+import '../../domain/models/payroll_priority.dart';
 import '../../domain/use_cases/developer_employment_use_cases.dart';
 import '../core/themes/app_theme.dart';
 import '../core/widgets/page_heading.dart';
@@ -81,6 +82,7 @@ class _DevelopersScreenState extends State<DevelopersScreen> {
           _HiredDeveloperList(
             developers: state.hiredDevelopers,
             onFire: _fireDeveloper,
+            onPayrollPriorityChanged: widget.viewModel.setPayrollPriority,
           ),
           Column(
             children: [
@@ -238,10 +240,16 @@ class _CandidateActions extends StatelessWidget {
 }
 
 class _HiredDeveloperList extends StatelessWidget {
-  const _HiredDeveloperList({required this.developers, required this.onFire});
+  const _HiredDeveloperList({
+    required this.developers,
+    required this.onFire,
+    required this.onPayrollPriorityChanged,
+  });
 
   final List<DeveloperListItemUiModel> developers;
   final ValueChanged<DeveloperListItemUiModel> onFire;
+  final void Function(String developerId, PayrollPriority priority)
+  onPayrollPriorityChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -267,8 +275,92 @@ class _HiredDeveloperList extends StatelessWidget {
             icon: const Icon(Icons.person_remove_alt_1_rounded),
             label: const Text('해고'),
           ),
+          bottom: _PayrollPriorityControl(
+            developer: developer,
+            onChanged: (priority) =>
+                onPayrollPriorityChanged(developer.id, priority),
+          ),
         );
       },
+    );
+  }
+}
+
+class _PayrollPriorityControl extends StatelessWidget {
+  const _PayrollPriorityControl({
+    required this.developer,
+    required this.onChanged,
+  });
+
+  final DeveloperListItemUiModel developer;
+  final ValueChanged<PayrollPriority> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF7F8FA),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.priority_high_rounded,
+                size: 17,
+                color: AppColors.warning,
+              ),
+              const SizedBox(width: 6),
+              const Expanded(
+                child: Text(
+                  '체불 우선순위',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                ),
+              ),
+              Text(
+                developer.payrollPriorityLabel,
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<PayrollPriority>(
+              key: Key('payroll-priority-${developer.id}'),
+              showSelectedIcon: false,
+              selected: {developer.payrollPriority},
+              segments: const [
+                ButtonSegment(
+                  value: PayrollPriority.early,
+                  icon: Icon(Icons.arrow_upward_rounded, size: 16),
+                  label: Text('먼저'),
+                ),
+                ButtonSegment(
+                  value: PayrollPriority.normal,
+                  icon: Icon(Icons.drag_handle_rounded, size: 16),
+                  label: Text('기본'),
+                ),
+                ButtonSegment(
+                  value: PayrollPriority.protected,
+                  icon: Icon(Icons.shield_outlined, size: 16),
+                  label: Text('보호'),
+                ),
+              ],
+              onSelectionChanged: (selection) => onChanged(selection.single),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -480,11 +572,13 @@ class _DeveloperListItem extends StatelessWidget {
     required this.developer,
     this.onTap,
     this.trailing,
+    this.bottom,
   });
 
   final DeveloperListItemUiModel developer;
   final VoidCallback? onTap;
   final Widget? trailing;
+  final Widget? bottom;
 
   @override
   Widget build(BuildContext context) {
@@ -585,6 +679,10 @@ class _DeveloperListItem extends StatelessWidget {
                   ],
                 ],
               ),
+              if (bottom case final bottom?) ...[
+                const SizedBox(height: 12),
+                bottom,
+              ],
             ],
           ),
         ),

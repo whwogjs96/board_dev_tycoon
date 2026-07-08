@@ -1,5 +1,6 @@
 import '../../domain/models/developer_grade.dart';
 import '../../domain/models/developer_part.dart';
+import '../../domain/models/payroll_priority.dart';
 
 enum DevelopersStatus { initial, loading, success, error }
 
@@ -47,6 +48,8 @@ class DeveloperListItemUiModel {
     required this.traitLabels,
     required this.canHire,
     required this.canFire,
+    required this.payrollPriority,
+    required this.payrollPriorityLabel,
     this.disabledReason,
     this.fireDisabledReason,
   });
@@ -65,6 +68,8 @@ class DeveloperListItemUiModel {
   final List<String> traitLabels;
   final bool canHire;
   final bool canFire;
+  final PayrollPriority payrollPriority;
+  final String payrollPriorityLabel;
   final String? disabledReason;
   final String? fireDisabledReason;
 }
