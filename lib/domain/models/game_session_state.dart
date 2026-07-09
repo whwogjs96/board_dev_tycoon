@@ -1,4 +1,5 @@
 import 'developer.dart';
+import 'payroll_debt_state.dart';
 import 'payroll_priority.dart';
 
 class GameSessionState {
@@ -14,6 +15,7 @@ class GameSessionState {
     List<Developer> developerCandidates = const [],
     this.developerCandidateGeneration = 0,
     Map<String, PayrollPriority> payrollPriorities = const {},
+    Map<String, PayrollDebtState> payrollDebts = const {},
   }) : projectProgress = Map.unmodifiable(projectProgress),
        outsourceCompletionCounts = Map.unmodifiable(outsourceCompletionCounts),
        runningProductCounts = Map.unmodifiable(runningProductCounts),
@@ -23,7 +25,8 @@ class GameSessionState {
        }),
        hiredDevelopers = Map.unmodifiable(hiredDevelopers),
        developerCandidates = List.unmodifiable(developerCandidates),
-       payrollPriorities = Map.unmodifiable(payrollPriorities) {
+       payrollPriorities = Map.unmodifiable(payrollPriorities),
+       payrollDebts = Map.unmodifiable(payrollDebts) {
     if (money < 0) {
       throw ArgumentError.value(money, 'money', '보유 자금은 음수일 수 없습니다.');
     }
@@ -58,6 +61,7 @@ class GameSessionState {
     _validateDeveloperIds(this.hiredDeveloperIds);
     _validateHiredDevelopers(this.hiredDevelopers);
     _validatePayrollPriorities(this.payrollPriorities);
+    _validatePayrollDebts(this.payrollDebts);
   }
 
   final int money;
@@ -71,6 +75,7 @@ class GameSessionState {
   final List<Developer> developerCandidates;
   final int developerCandidateGeneration;
   final Map<String, PayrollPriority> payrollPriorities;
+  final Map<String, PayrollDebtState> payrollDebts;
 
   int progressFor(String projectId) => projectProgress[projectId] ?? 0;
   int outsourceCompletionCount(String projectId) =>
@@ -92,6 +97,7 @@ class GameSessionState {
     List<Developer>? developerCandidates,
     int? developerCandidateGeneration,
     Map<String, PayrollPriority>? payrollPriorities,
+    Map<String, PayrollDebtState>? payrollDebts,
   }) {
     return GameSessionState(
       money: money ?? this.money,
@@ -109,6 +115,7 @@ class GameSessionState {
       developerCandidateGeneration:
           developerCandidateGeneration ?? this.developerCandidateGeneration,
       payrollPriorities: payrollPriorities ?? this.payrollPriorities,
+      payrollDebts: payrollDebts ?? this.payrollDebts,
     );
   }
 
@@ -157,6 +164,20 @@ class GameSessionState {
           priorities,
           'payrollPriorities',
           '급여 우선순위 개발자 ID는 비어 있을 수 없습니다.',
+        );
+      }
+    }
+  }
+
+  static void _validatePayrollDebts(Map<String, PayrollDebtState> debts) {
+    for (final entry in debts.entries) {
+      if (entry.key.trim().isEmpty ||
+          entry.value.unpaidAmount < 0 ||
+          entry.value.resignationCountdownSeconds < 0) {
+        throw ArgumentError.value(
+          debts,
+          'payrollDebts',
+          '체불 개발자 ID는 비어 있을 수 없고 체불 금액과 카운트다운은 음수일 수 없습니다.',
         );
       }
     }

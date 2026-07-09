@@ -5,6 +5,7 @@ import 'package:board_dev_tycoon/domain/models/developer.dart';
 import 'package:board_dev_tycoon/domain/models/developer_grade.dart';
 import 'package:board_dev_tycoon/domain/models/developer_part.dart';
 import 'package:board_dev_tycoon/domain/models/game_session_state.dart';
+import 'package:board_dev_tycoon/domain/models/payroll_debt_state.dart';
 import 'package:board_dev_tycoon/domain/models/payroll_priority.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -106,6 +107,7 @@ void main() {
           'kim_minjun': PayrollPriority.protected,
           'park_jihoon': PayrollPriority.early,
         },
+        payrollDebts: const {'kim_minjun': PayrollDebtState(unpaidAmount: 240)},
       );
 
       final dto = GameSaveDto.fromDomain(
@@ -118,6 +120,11 @@ void main() {
         'kim_minjun': PayrollPriority.protected,
         'park_jihoon': PayrollPriority.early,
       });
+      expect(restored.payrollDebts['kim_minjun']?.unpaidAmount, 240);
+      expect(
+        restored.payrollDebts['kim_minjun']?.resignationCountdownSeconds,
+        0,
+      );
     });
 
     test('활성 프로젝트가 없는 상태를 복원한다', () {
@@ -140,7 +147,8 @@ void main() {
         ..remove('hiredDeveloperIds')
         ..remove('developerCandidates')
         ..remove('developerCandidateGeneration')
-        ..remove('payrollPriorities');
+        ..remove('payrollPriorities')
+        ..remove('payrollDebts');
 
       final restored = GameSaveDto.fromJson(json).toDomain();
 
@@ -149,6 +157,7 @@ void main() {
       expect(restored.developerCandidates, isEmpty);
       expect(restored.developerCandidateGeneration, 0);
       expect(restored.payrollPriorities, isEmpty);
+      expect(restored.payrollDebts, isEmpty);
     });
 
     test('지원하지 않는 스키마 버전을 거부한다', () {
@@ -222,6 +231,7 @@ Map<String, Object?> _validJson() {
     'developerCandidates': <Object?>[],
     'developerCandidateGeneration': 0,
     'payrollPriorities': <String, Object?>{},
+    'payrollDebts': <String, Object?>{},
     'lastSavedAt': '2026-06-23T12:00:00.000Z',
   };
 }

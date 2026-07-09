@@ -50,6 +50,10 @@ class DeveloperListItemUiModel {
     required this.canFire,
     required this.payrollPriority,
     required this.payrollPriorityLabel,
+    required this.payrollDebtAmount,
+    required this.payrollDebtLabel,
+    required this.payrollDebtRatioLabel,
+    required this.canRepayPayrollDebt,
     this.disabledReason,
     this.fireDisabledReason,
   });
@@ -70,6 +74,10 @@ class DeveloperListItemUiModel {
   final bool canFire;
   final PayrollPriority payrollPriority;
   final String payrollPriorityLabel;
+  final int payrollDebtAmount;
+  final String payrollDebtLabel;
+  final String payrollDebtRatioLabel;
+  final bool canRepayPayrollDebt;
   final String? disabledReason;
   final String? fireDisabledReason;
 }

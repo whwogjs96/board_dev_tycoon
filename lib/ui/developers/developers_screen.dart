@@ -83,6 +83,7 @@ class _DevelopersScreenState extends State<DevelopersScreen> {
             developers: state.hiredDevelopers,
             onFire: _fireDeveloper,
             onPayrollPriorityChanged: widget.viewModel.setPayrollPriority,
+            onRepayPayrollDebt: _repayPayrollDebt,
           ),
           Column(
             children: [
@@ -168,6 +169,14 @@ class _DevelopersScreenState extends State<DevelopersScreen> {
       context,
     ).showSnackBar(SnackBar(content: Text(message)));
   }
+
+  void _repayPayrollDebt(DeveloperListItemUiModel developer) {
+    widget.viewModel.repayPayrollDebt(developer.id);
+    final message = widget.viewModel.state.noticeMessage ?? '밀린 월급을 지급했습니다.';
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
 }
 
 class _DeveloperTabBar extends StatelessWidget {
@@ -244,12 +253,14 @@ class _HiredDeveloperList extends StatelessWidget {
     required this.developers,
     required this.onFire,
     required this.onPayrollPriorityChanged,
+    required this.onRepayPayrollDebt,
   });
 
   final List<DeveloperListItemUiModel> developers;
   final ValueChanged<DeveloperListItemUiModel> onFire;
   final void Function(String developerId, PayrollPriority priority)
   onPayrollPriorityChanged;
+  final ValueChanged<DeveloperListItemUiModel> onRepayPayrollDebt;
 
   @override
   Widget build(BuildContext context) {
@@ -279,6 +290,7 @@ class _HiredDeveloperList extends StatelessWidget {
             developer: developer,
             onChanged: (priority) =>
                 onPayrollPriorityChanged(developer.id, priority),
+            onRepay: () => onRepayPayrollDebt(developer),
           ),
         );
       },
@@ -290,10 +302,12 @@ class _PayrollPriorityControl extends StatelessWidget {
   const _PayrollPriorityControl({
     required this.developer,
     required this.onChanged,
+    required this.onRepay,
   });
 
   final DeveloperListItemUiModel developer;
   final ValueChanged<PayrollPriority> onChanged;
+  final VoidCallback onRepay;
 
   @override
   Widget build(BuildContext context) {
@@ -359,6 +373,54 @@ class _PayrollPriorityControl extends StatelessWidget {
               onSelectionChanged: (selection) => onChanged(selection.single),
             ),
           ),
+          if (developer.payrollDebtAmount > 0) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF3E8),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.payments_outlined,
+                          size: 18,
+                          color: AppColors.warning,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            '체불 ${developer.payrollDebtLabel}원 · ${developer.payrollDebtRatioLabel}',
+                            style: const TextStyle(
+                              color: AppColors.textPrimary,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: FilledButton.tonal(
+                      key: Key('repay-payroll-debt-${developer.id}'),
+                      onPressed: developer.canRepayPayrollDebt ? onRepay : null,
+                      child: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text('밀린 월급 지급'),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );

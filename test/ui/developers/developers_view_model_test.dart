@@ -5,12 +5,14 @@ import 'package:board_dev_tycoon/domain/models/developer.dart';
 import 'package:board_dev_tycoon/domain/models/developer_grade.dart';
 import 'package:board_dev_tycoon/domain/models/developer_part.dart';
 import 'package:board_dev_tycoon/domain/models/game_session_state.dart';
+import 'package:board_dev_tycoon/domain/models/payroll_debt_state.dart';
 import 'package:board_dev_tycoon/domain/models/payroll_priority.dart';
 import 'package:board_dev_tycoon/domain/models/project.dart';
 import 'package:board_dev_tycoon/domain/repositories/developer_repository.dart';
 import 'package:board_dev_tycoon/domain/repositories/project_repository.dart';
 import 'package:board_dev_tycoon/domain/use_cases/developer_employment_use_cases.dart';
 import 'package:board_dev_tycoon/domain/use_cases/generate_developer_candidates_use_case.dart';
+import 'package:board_dev_tycoon/domain/use_cases/repay_payroll_debt_use_case.dart';
 import 'package:board_dev_tycoon/ui/developers/developers_ui_state.dart';
 import 'package:board_dev_tycoon/ui/developers/developers_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -250,6 +252,35 @@ void main() {
 
       context.dispose();
     });
+
+    test('재직자의 밀린 월급을 지급한다', () async {
+      final hiredDeveloper = _developers.first;
+      final context = _TestContext(
+        initialState: GameSessionState(
+          money: 40,
+          welfareScore: 60,
+          hiredDevelopers: {hiredDeveloper.id: hiredDeveloper},
+          payrollDebts: {
+            hiredDeveloper.id: const PayrollDebtState(unpaidAmount: 30),
+          },
+        ),
+        developerRepository: _FakeDeveloperRepository(
+          onGetDevelopers: (_) async => _developers,
+        ),
+      );
+      final viewModel = context.viewModel;
+
+      await viewModel.loadDevelopers();
+      final result = viewModel.repayPayrollDebt(hiredDeveloper.id);
+
+      expect(result.status, RepayPayrollDebtStatus.paid);
+      expect(result.paidAmount, 30);
+      expect(context.session.currentState.money, 10);
+      expect(context.session.currentState.payrollDebts, isEmpty);
+      expect(viewModel.state.hiredDevelopers.single.payrollDebtAmount, 0);
+
+      context.dispose();
+    });
   });
 }
 
@@ -272,6 +303,7 @@ final class _TestContext {
       HireDeveloperUseCase(developerRepository, session),
       FireDeveloperUseCase(session),
       RefreshDeveloperCandidatesUseCase(session),
+      RepayPayrollDebtUseCase(session),
       session,
     );
   }

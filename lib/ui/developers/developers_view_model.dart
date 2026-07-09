@@ -10,6 +10,7 @@ import '../../domain/models/payroll_priority.dart';
 import '../../domain/repositories/game_session_repository.dart';
 import '../../domain/use_cases/developer_employment_use_cases.dart';
 import '../../domain/use_cases/generate_developer_candidates_use_case.dart';
+import '../../domain/use_cases/repay_payroll_debt_use_case.dart';
 import 'developers_ui_state.dart';
 
 class DevelopersViewModel extends ChangeNotifier {
@@ -18,6 +19,7 @@ class DevelopersViewModel extends ChangeNotifier {
     this._hireDeveloperUseCase,
     this._fireDeveloperUseCase,
     this._refreshDeveloperCandidatesUseCase,
+    this._repayPayrollDebtUseCase,
     this._gameSessionRepository,
   ) : _session = _gameSessionRepository.currentState {
     _sessionSubscription = _gameSessionRepository.stateChanges.listen(
@@ -29,6 +31,7 @@ class DevelopersViewModel extends ChangeNotifier {
   final HireDeveloperUseCase _hireDeveloperUseCase;
   final FireDeveloperUseCase _fireDeveloperUseCase;
   final RefreshDeveloperCandidatesUseCase _refreshDeveloperCandidatesUseCase;
+  final RepayPayrollDebtUseCase _repayPayrollDebtUseCase;
   final GameSessionRepository _gameSessionRepository;
 
   DevelopersUiState _state = const DevelopersUiState.initial();
@@ -193,6 +196,18 @@ class DevelopersViewModel extends ChangeNotifier {
     _setNotice('체불 우선순위를 변경했습니다.');
   }
 
+  RepayPayrollDebtResult repayPayrollDebt(String developerId) {
+    final result = _repayPayrollDebtUseCase.execute(developerId);
+    final message = switch (result.status) {
+      RepayPayrollDebtStatus.paid =>
+        '밀린 월급 ${_formatNumber(result.paidAmount)}원을 지급했습니다.',
+      RepayPayrollDebtStatus.noDebt => '밀린 월급이 없습니다.',
+      RepayPayrollDebtStatus.notEnoughMoney => '보유 자금이 부족합니다.',
+    };
+    _setNotice(message);
+    return result;
+  }
+
   int severanceFor(Developer developer) => developer.salary;
 
   void selectGrade(DeveloperGrade? grade) {
@@ -263,6 +278,8 @@ class DevelopersViewModel extends ChangeNotifier {
   DeveloperListItemUiModel _mapDeveloper(Developer developer) {
     final disabledReason = _hireDisabledReason(developer);
     final fireDisabledReason = _fireDisabledReason(developer);
+    final payrollDebt = _session.payrollDebts[developer.id];
+    final payrollDebtAmount = payrollDebt?.unpaidAmount ?? 0;
     return DeveloperListItemUiModel(
       id: developer.id,
       name: developer.name,
@@ -285,6 +302,13 @@ class DevelopersViewModel extends ChangeNotifier {
       payrollPriorityLabel: _payrollPriorityLabel(
         _session.payrollPriorities[developer.id] ?? PayrollPriority.normal,
       ),
+      payrollDebtAmount: payrollDebtAmount,
+      payrollDebtLabel: _formatNumber(payrollDebtAmount),
+      payrollDebtRatioLabel: _payrollDebtRatioLabel(
+        payrollDebtAmount,
+        developer.salary,
+      ),
+      canRepayPayrollDebt: payrollDebtAmount > 0 && _session.money > 0,
       disabledReason: disabledReason,
       fireDisabledReason: fireDisabledReason,
     );
@@ -399,6 +423,13 @@ class DevelopersViewModel extends ChangeNotifier {
       PayrollPriority.normal => '기본',
       PayrollPriority.protected => '보호',
     };
+  }
+
+  String _payrollDebtRatioLabel(int debtAmount, int salary) {
+    if (debtAmount <= 0 || salary <= 0) {
+      return '0%';
+    }
+    return '${debtAmount * 100 ~/ salary}%';
   }
 
   String _formatNumber(int value) {

@@ -13,6 +13,7 @@ import '../domain/services/auto_code_production_service.dart';
 import '../domain/services/payroll_expense_service.dart';
 import '../domain/use_cases/developer_employment_use_cases.dart';
 import '../domain/use_cases/generate_developer_candidates_use_case.dart';
+import '../domain/use_cases/repay_payroll_debt_use_case.dart';
 import '../domain/use_cases/start_project_use_case.dart';
 import '../domain/use_cases/terminate_operating_project_use_case.dart';
 import '../domain/use_cases/write_code_use_case.dart';
@@ -59,6 +60,7 @@ class AppDependencies {
     refreshDeveloperCandidatesUseCase = RefreshDeveloperCandidatesUseCase(
       gameSessionRepository,
     );
+    repayPayrollDebtUseCase = RepayPayrollDebtUseCase(gameSessionRepository);
     generateDeveloperCandidatesUseCase = GenerateDeveloperCandidatesUseCase(
       developerRepository,
       projectRepository,
@@ -70,6 +72,7 @@ class AppDependencies {
       hireDeveloperUseCase,
       fireDeveloperUseCase,
       refreshDeveloperCandidatesUseCase,
+      repayPayrollDebtUseCase,
       gameSessionRepository,
     );
     projectsViewModel = ProjectsViewModel(
@@ -140,6 +143,7 @@ class AppDependencies {
   late final FireDeveloperUseCase fireDeveloperUseCase;
   late final RefreshDeveloperCandidatesUseCase
   refreshDeveloperCandidatesUseCase;
+  late final RepayPayrollDebtUseCase repayPayrollDebtUseCase;
   late final GenerateDeveloperCandidatesUseCase
   generateDeveloperCandidatesUseCase;
   late final MainShellViewModel mainShellViewModel;

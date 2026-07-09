@@ -113,6 +113,7 @@ class FireDeveloperUseCase {
         hiredDeveloperIds: {...state.hiredDeveloperIds}..remove(developerId),
         hiredDevelopers: {...state.hiredDevelopers}..remove(developerId),
         payrollPriorities: {...state.payrollPriorities}..remove(developerId),
+        payrollDebts: {...state.payrollDebts}..remove(developerId),
       ),
     );
 

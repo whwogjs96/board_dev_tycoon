@@ -3,6 +3,7 @@ import 'package:board_dev_tycoon/domain/models/developer.dart';
 import 'package:board_dev_tycoon/domain/models/developer_grade.dart';
 import 'package:board_dev_tycoon/domain/models/developer_part.dart';
 import 'package:board_dev_tycoon/domain/models/game_session_state.dart';
+import 'package:board_dev_tycoon/domain/models/payroll_priority.dart';
 import 'package:board_dev_tycoon/domain/repositories/developer_repository.dart';
 import 'package:board_dev_tycoon/domain/services/payroll_expense_service.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -42,7 +43,55 @@ void main() {
       expect(result.paid, 2);
       expect(result.unpaid, 1);
       expect(result.hasUnpaid, isTrue);
+      expect(result.debtIncreases, {'web_dev': 1});
       expect(context.session.currentState.money, 0);
+      expect(
+        context.session.currentState.payrollDebts['web_dev']?.unpaidAmount,
+        1,
+      );
+
+      context.dispose();
+    });
+
+    test('동일 우선순위의 체불은 직원별 이번 틱 급여 비율로 배분한다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          money: 1,
+          hiredDeveloperIds: const {'alpha_dev', 'beta_dev', 'gamma_dev'},
+        ),
+        developers: _equalPriorityDevelopers,
+      );
+
+      final result = await context.service.tick();
+
+      expect(result.expense, 6);
+      expect(result.unpaid, 5);
+      expect(result.debtIncreases, {
+        'alpha_dev': 2,
+        'beta_dev': 2,
+        'gamma_dev': 1,
+      });
+
+      context.dispose();
+    });
+
+    test('체불 우선순위가 먼저인 직원을 보호 직원보다 먼저 체불 처리한다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          money: 2,
+          hiredDeveloperIds: const {'web_dev', 'server_dev'},
+          payrollPriorities: const {
+            'web_dev': PayrollPriority.protected,
+            'server_dev': PayrollPriority.early,
+          },
+        ),
+      );
+
+      final result = await context.service.tick();
+
+      expect(result.expense, 3);
+      expect(result.unpaid, 1);
+      expect(result.debtIncreases, {'server_dev': 1});
 
       context.dispose();
     });
@@ -87,11 +136,14 @@ void main() {
 }
 
 final class _TestContext {
-  _TestContext({required GameSessionState initialState}) {
+  _TestContext({
+    required GameSessionState initialState,
+    List<Developer>? developers,
+  }) {
     session = InMemoryGameSessionRepository(initialState: initialState);
     service = PayrollExpenseService(
       session,
-      _FakeDeveloperRepository(_developers),
+      _FakeDeveloperRepository(developers ?? _developers),
     );
   }
 
@@ -124,6 +176,39 @@ final _developers = <Developer>[
     salary: 60,
     stress: 0,
     hireCost: 180,
+  ),
+];
+
+final _equalPriorityDevelopers = <Developer>[
+  Developer(
+    id: 'alpha_dev',
+    name: '김알파',
+    grade: DeveloperGrade.d,
+    parts: const {DeveloperPart.web},
+    codePerSecond: 4,
+    salary: 120,
+    stress: 0,
+    hireCost: 200,
+  ),
+  Developer(
+    id: 'beta_dev',
+    name: '김베타',
+    grade: DeveloperGrade.d,
+    parts: const {DeveloperPart.server},
+    codePerSecond: 4,
+    salary: 120,
+    stress: 0,
+    hireCost: 200,
+  ),
+  Developer(
+    id: 'gamma_dev',
+    name: '김감마',
+    grade: DeveloperGrade.d,
+    parts: const {DeveloperPart.web},
+    codePerSecond: 4,
+    salary: 120,
+    stress: 0,
+    hireCost: 200,
   ),
 ];
 
