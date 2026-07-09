@@ -3,6 +3,7 @@ import 'package:board_dev_tycoon/domain/models/developer.dart';
 import 'package:board_dev_tycoon/domain/models/developer_grade.dart';
 import 'package:board_dev_tycoon/domain/models/developer_part.dart';
 import 'package:board_dev_tycoon/domain/models/game_session_state.dart';
+import 'package:board_dev_tycoon/domain/models/payroll_debt_state.dart';
 import 'package:board_dev_tycoon/domain/models/payroll_priority.dart';
 import 'package:board_dev_tycoon/domain/repositories/developer_repository.dart';
 import 'package:board_dev_tycoon/domain/services/payroll_expense_service.dart';
@@ -118,6 +119,131 @@ void main() {
 
       expect(result.expense, 2);
       expect(context.session.currentState.money, 18);
+
+      context.dispose();
+    });
+
+    test('체불률이 200% 이상이면 퇴사 카운트다운을 시작한다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          money: 20,
+          hiredDeveloperIds: const {'web_dev'},
+          payrollDebts: const {
+            'web_dev': PayrollDebtState(unpaidAmount: 240),
+          },
+        ),
+      );
+
+      final result = await context.service.tick();
+
+      expect(result.resignedDeveloperIds, isEmpty);
+      expect(
+        context
+            .session
+            .currentState
+            .payrollDebts['web_dev']
+            ?.resignationCountdownSeconds,
+        60,
+      );
+
+      context.dispose();
+    });
+
+    test('체불률 200% 이상 상태가 유지되면 퇴사 카운트다운을 감소시킨다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          money: 20,
+          hiredDeveloperIds: const {'web_dev'},
+          payrollDebts: const {
+            'web_dev': PayrollDebtState(
+              unpaidAmount: 240,
+              resignationCountdownSeconds: 10,
+            ),
+          },
+        ),
+      );
+
+      await context.service.tick();
+
+      expect(
+        context
+            .session
+            .currentState
+            .payrollDebts['web_dev']
+            ?.resignationCountdownSeconds,
+        9,
+      );
+
+      context.dispose();
+    });
+
+    test('체불률이 200% 아래로 내려가면 퇴사 카운트다운을 해제한다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          money: 20,
+          hiredDeveloperIds: const {'web_dev'},
+          payrollDebts: const {
+            'web_dev': PayrollDebtState(
+              unpaidAmount: 239,
+              resignationCountdownSeconds: 10,
+            ),
+          },
+        ),
+      );
+
+      await context.service.tick();
+
+      expect(
+        context
+            .session
+            .currentState
+            .payrollDebts['web_dev']
+            ?.resignationCountdownSeconds,
+        0,
+      );
+
+      context.dispose();
+    });
+
+    test('체불률이 300% 이상이면 개발자가 즉시 퇴사한다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          money: 20,
+          hiredDeveloperIds: const {'web_dev'},
+          payrollDebts: const {
+            'web_dev': PayrollDebtState(unpaidAmount: 360),
+          },
+        ),
+      );
+
+      final result = await context.service.tick();
+
+      expect(result.resignedDeveloperIds, ['web_dev']);
+      expect(context.session.currentState.isDeveloperHired('web_dev'), isFalse);
+      expect(context.session.currentState.payrollDebts, isEmpty);
+
+      context.dispose();
+    });
+
+    test('퇴사 카운트다운이 0이 되면 개발자가 퇴사한다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          money: 20,
+          hiredDeveloperIds: const {'web_dev'},
+          payrollDebts: const {
+            'web_dev': PayrollDebtState(
+              unpaidAmount: 240,
+              resignationCountdownSeconds: 1,
+            ),
+          },
+        ),
+      );
+
+      final result = await context.service.tick();
+
+      expect(result.resignedDeveloperIds, ['web_dev']);
+      expect(context.session.currentState.isDeveloperHired('web_dev'), isFalse);
+      expect(context.session.currentState.payrollDebts, isEmpty);
 
       context.dispose();
     });

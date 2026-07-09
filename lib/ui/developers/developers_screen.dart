@@ -395,7 +395,7 @@ class _PayrollPriorityControl extends StatelessWidget {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            '체불 ${developer.payrollDebtLabel}원 · ${developer.payrollDebtRatioLabel}',
+                            _payrollDebtText(developer),
                             style: const TextStyle(
                               color: AppColors.textPrimary,
                               fontSize: 12,
@@ -425,6 +425,16 @@ class _PayrollPriorityControl extends StatelessWidget {
       ),
     );
   }
+}
+
+String _payrollDebtText(DeveloperListItemUiModel developer) {
+  final countdown = developer.payrollResignationCountdownLabel;
+  final base =
+      '체불 ${developer.payrollDebtLabel}원 · ${developer.payrollDebtRatioLabel}';
+  if (countdown.isEmpty) {
+    return base;
+  }
+  return '$base · $countdown';
 }
 
 class _FireDeveloperDialog extends StatelessWidget {

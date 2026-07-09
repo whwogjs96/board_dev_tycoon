@@ -14,6 +14,7 @@ class PayrollExpenseService {
     this._developerRepository, {
     this.tickInterval = const Duration(seconds: 1),
     this.payPeriod = const Duration(seconds: 60),
+    this.resignationCountdownDuration = const Duration(seconds: 60),
   }) {
     if (payPeriod.inSeconds <= 0) {
       throw ArgumentError.value(
@@ -22,12 +23,20 @@ class PayrollExpenseService {
         '급여 기준 시간은 0보다 커야 합니다.',
       );
     }
+    if (resignationCountdownDuration.inSeconds <= 0) {
+      throw ArgumentError.value(
+        resignationCountdownDuration,
+        'resignationCountdownDuration',
+        '퇴사 카운트다운은 0보다 커야 합니다.',
+      );
+    }
   }
 
   final GameSessionRepository _gameSessionRepository;
   final DeveloperRepository _developerRepository;
   final Duration tickInterval;
   final Duration payPeriod;
+  final Duration resignationCountdownDuration;
 
   Timer? _timer;
   bool _isTicking = false;
@@ -90,12 +99,21 @@ class PayrollExpenseService {
               currentDebt?.resignationCountdownSeconds ?? 0,
         );
       }
+      final payrollRiskResult = _applyPayrollDebtRisk(
+        payrollDues,
+        payrollDebts,
+      );
 
-      if (paid > 0 || debtIncreases.isNotEmpty) {
+      if (paid > 0 ||
+          debtIncreases.isNotEmpty ||
+          payrollRiskResult.didChangeState) {
         _gameSessionRepository.save(
           latestState.copyWith(
             money: latestState.money - paid,
-            payrollDebts: payrollDebts,
+            hiredDeveloperIds: payrollRiskResult.hiredDeveloperIds,
+            hiredDevelopers: payrollRiskResult.hiredDevelopers,
+            payrollPriorities: payrollRiskResult.payrollPriorities,
+            payrollDebts: payrollRiskResult.payrollDebts,
           ),
         );
       }
@@ -106,6 +124,7 @@ class PayrollExpenseService {
         paid: paid,
         unpaid: unpaid,
         debtIncreases: debtIncreases,
+        resignedDeveloperIds: payrollRiskResult.resignedDeveloperIds,
       );
     } finally {
       _isTicking = false;
@@ -220,6 +239,95 @@ class PayrollExpenseService {
     return Map.unmodifiable(allocations);
   }
 
+  _PayrollDebtRiskResult _applyPayrollDebtRisk(
+    List<_PayrollDue> dues,
+    Map<String, PayrollDebtState> currentDebts,
+  ) {
+    final state = _gameSessionRepository.currentState;
+    final debts = Map<String, PayrollDebtState>.of(currentDebts);
+    final hiredDeveloperIds = Set<String>.of(state.hiredDeveloperIds);
+    final hiredDevelopers = Map<String, Developer>.of(state.hiredDevelopers);
+    final payrollPriorities = Map<String, PayrollPriority>.of(
+      state.payrollPriorities,
+    );
+    final resignedDeveloperIds = <String>[];
+    var didChangeState = false;
+
+    for (final due in dues) {
+      final developer = due.developer;
+      final debt = debts[developer.id];
+      if (debt == null) {
+        continue;
+      }
+
+      final ratioPercent = _payrollDebtRatioPercent(
+        debt.unpaidAmount,
+        developer.salary,
+      );
+      if (ratioPercent >= 300) {
+        _resignDeveloper(
+          developer.id,
+          hiredDeveloperIds,
+          hiredDevelopers,
+          payrollPriorities,
+          debts,
+        );
+        resignedDeveloperIds.add(developer.id);
+        didChangeState = true;
+        continue;
+      }
+
+      if (ratioPercent >= 200) {
+        final nextCountdown = debt.resignationCountdownSeconds <= 0
+            ? resignationCountdownDuration.inSeconds
+            : debt.resignationCountdownSeconds - tickInterval.inSeconds;
+        if (nextCountdown <= 0) {
+          _resignDeveloper(
+            developer.id,
+            hiredDeveloperIds,
+            hiredDevelopers,
+            payrollPriorities,
+            debts,
+          );
+          resignedDeveloperIds.add(developer.id);
+        } else {
+          debts[developer.id] = debt.copyWith(
+            resignationCountdownSeconds: nextCountdown,
+          );
+        }
+        didChangeState = true;
+        continue;
+      }
+
+      if (debt.resignationCountdownSeconds > 0) {
+        debts[developer.id] = debt.copyWith(resignationCountdownSeconds: 0);
+        didChangeState = true;
+      }
+    }
+
+    return _PayrollDebtRiskResult(
+      payrollDebts: Map.unmodifiable(debts),
+      hiredDeveloperIds: Set.unmodifiable(hiredDeveloperIds),
+      hiredDevelopers: Map.unmodifiable(hiredDevelopers),
+      payrollPriorities: Map.unmodifiable(payrollPriorities),
+      resignedDeveloperIds: List.unmodifiable(resignedDeveloperIds),
+      didChangeState: didChangeState,
+    );
+  }
+
+  void _resignDeveloper(
+    String developerId,
+    Set<String> hiredDeveloperIds,
+    Map<String, Developer> hiredDevelopers,
+    Map<String, PayrollPriority> payrollPriorities,
+    Map<String, PayrollDebtState> payrollDebts,
+  ) {
+    hiredDeveloperIds.remove(developerId);
+    hiredDevelopers.remove(developerId);
+    payrollPriorities.remove(developerId);
+    payrollDebts.remove(developerId);
+  }
+
   void dispose() {
     _isDisposed = true;
     _timer?.cancel();
@@ -234,6 +342,7 @@ class PayrollExpenseResult {
     required this.paid,
     required this.unpaid,
     this.debtIncreases = const {},
+    this.resignedDeveloperIds = const [],
   });
 
   const PayrollExpenseResult.skipped()
@@ -241,16 +350,25 @@ class PayrollExpenseResult {
       expense = 0,
       paid = 0,
       unpaid = 0,
-      debtIncreases = const {};
+      debtIncreases = const {},
+      resignedDeveloperIds = const [];
 
   final int totalSalary;
   final int expense;
   final int paid;
   final int unpaid;
   final Map<String, int> debtIncreases;
+  final List<String> resignedDeveloperIds;
 
   bool get didPay => paid > 0;
   bool get hasUnpaid => unpaid > 0;
+}
+
+int _payrollDebtRatioPercent(int unpaidAmount, int salary) {
+  if (unpaidAmount <= 0 || salary <= 0) {
+    return 0;
+  }
+  return unpaidAmount * 100 ~/ salary;
 }
 
 final _debtPriorityOrder = <PayrollPriority>[
@@ -271,6 +389,24 @@ final class _PayrollRemainder {
 
   final _PayrollDue due;
   final int remainder;
+}
+
+final class _PayrollDebtRiskResult {
+  const _PayrollDebtRiskResult({
+    required this.payrollDebts,
+    required this.hiredDeveloperIds,
+    required this.hiredDevelopers,
+    required this.payrollPriorities,
+    required this.resignedDeveloperIds,
+    required this.didChangeState,
+  });
+
+  final Map<String, PayrollDebtState> payrollDebts;
+  final Set<String> hiredDeveloperIds;
+  final Map<String, Developer> hiredDevelopers;
+  final Map<String, PayrollPriority> payrollPriorities;
+  final List<String> resignedDeveloperIds;
+  final bool didChangeState;
 }
 
 int _compareRemainder(_PayrollRemainder a, _PayrollRemainder b) {

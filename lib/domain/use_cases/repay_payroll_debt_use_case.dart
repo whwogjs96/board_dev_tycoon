@@ -45,7 +45,14 @@ class RepayPayrollDebtUseCase {
     if (remainingDebt <= 0) {
       debts.remove(developerId);
     } else {
-      debts[developerId] = debt.copyWith(unpaidAmount: remainingDebt);
+      final salary = state.hiredDevelopers[developerId]?.salary ?? 0;
+      final countdownSeconds = _isBelowResignationRisk(remainingDebt, salary)
+          ? 0
+          : debt.resignationCountdownSeconds;
+      debts[developerId] = debt.copyWith(
+        unpaidAmount: remainingDebt,
+        resignationCountdownSeconds: countdownSeconds,
+      );
     }
 
     _gameSessionRepository.save(
@@ -57,4 +64,11 @@ class RepayPayrollDebtUseCase {
       remainingDebt: remainingDebt,
     );
   }
+}
+
+bool _isBelowResignationRisk(int debtAmount, int salary) {
+  if (debtAmount <= 0 || salary <= 0) {
+    return true;
+  }
+  return debtAmount * 100 ~/ salary < 200;
 }

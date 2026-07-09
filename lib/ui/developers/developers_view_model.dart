@@ -308,6 +308,9 @@ class DevelopersViewModel extends ChangeNotifier {
         payrollDebtAmount,
         developer.salary,
       ),
+      payrollResignationCountdownLabel: _resignationCountdownLabel(
+        payrollDebt?.resignationCountdownSeconds ?? 0,
+      ),
       canRepayPayrollDebt: payrollDebtAmount > 0 && _session.money > 0,
       disabledReason: disabledReason,
       fireDisabledReason: fireDisabledReason,
@@ -430,6 +433,15 @@ class DevelopersViewModel extends ChangeNotifier {
       return '0%';
     }
     return '${debtAmount * 100 ~/ salary}%';
+  }
+
+  String _resignationCountdownLabel(int seconds) {
+    if (seconds <= 0) {
+      return '';
+    }
+    final minutes = seconds ~/ 60;
+    final remainingSeconds = seconds % 60;
+    return '퇴사까지 ${minutes.toString().padLeft(2, '0')}:${remainingSeconds.toString().padLeft(2, '0')}';
   }
 
   String _formatNumber(int value) {

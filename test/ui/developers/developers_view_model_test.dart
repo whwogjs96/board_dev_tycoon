@@ -281,6 +281,59 @@ void main() {
 
       context.dispose();
     });
+
+    test('밀린 월급 지급 후 체불률이 200% 아래면 퇴사 카운트다운을 해제한다', () async {
+      final hiredDeveloper = _developers.first;
+      final context = _TestContext(
+        initialState: GameSessionState(
+          money: 20,
+          welfareScore: 60,
+          hiredDevelopers: {hiredDeveloper.id: hiredDeveloper},
+          payrollDebts: {
+            hiredDeveloper.id: const PayrollDebtState(
+              unpaidAmount: 210,
+              resignationCountdownSeconds: 30,
+            ),
+          },
+        ),
+        developerRepository: _FakeDeveloperRepository(
+          onGetDevelopers: (_) async => _developers,
+        ),
+      );
+      final viewModel = context.viewModel;
+
+      await viewModel.loadDevelopers();
+      final result = viewModel.repayPayrollDebt(hiredDeveloper.id);
+
+      expect(result.status, RepayPayrollDebtStatus.paid);
+      expect(result.paidAmount, 20);
+      expect(
+        context
+            .session
+            .currentState
+            .payrollDebts[hiredDeveloper.id]
+            ?.unpaidAmount,
+        190,
+      );
+      expect(
+        context
+            .session
+            .currentState
+            .payrollDebts[hiredDeveloper.id]
+            ?.resignationCountdownSeconds,
+        0,
+      );
+      expect(
+        viewModel
+            .state
+            .hiredDevelopers
+            .single
+            .payrollResignationCountdownLabel,
+        isEmpty,
+      );
+
+      context.dispose();
+    });
   });
 }
 
