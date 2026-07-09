@@ -280,6 +280,12 @@ class DevelopersViewModel extends ChangeNotifier {
     final fireDisabledReason = _fireDisabledReason(developer);
     final payrollDebt = _session.payrollDebts[developer.id];
     final payrollDebtAmount = payrollDebt?.unpaidAmount ?? 0;
+    final payrollDebtRatioPercent = _payrollDebtRatioPercent(
+      payrollDebtAmount,
+      developer.salary,
+    );
+    final resignationCountdownSeconds =
+        payrollDebt?.resignationCountdownSeconds ?? 0;
     return DeveloperListItemUiModel(
       id: developer.id,
       name: developer.name,
@@ -304,13 +310,12 @@ class DevelopersViewModel extends ChangeNotifier {
       ),
       payrollDebtAmount: payrollDebtAmount,
       payrollDebtLabel: _formatNumber(payrollDebtAmount),
-      payrollDebtRatioLabel: _payrollDebtRatioLabel(
-        payrollDebtAmount,
-        developer.salary,
-      ),
+      payrollDebtRatioPercent: payrollDebtRatioPercent,
+      payrollDebtRatioLabel: '$payrollDebtRatioPercent%',
       payrollResignationCountdownLabel: _resignationCountdownLabel(
-        payrollDebt?.resignationCountdownSeconds ?? 0,
+        resignationCountdownSeconds,
       ),
+      isPayrollResignationRisk: resignationCountdownSeconds > 0,
       canRepayPayrollDebt: payrollDebtAmount > 0 && _session.money > 0,
       disabledReason: disabledReason,
       fireDisabledReason: fireDisabledReason,
@@ -321,7 +326,7 @@ class DevelopersViewModel extends ChangeNotifier {
     final developers = _session.hiredDevelopers.values
         .map(_mapDeveloper)
         .toList(growable: false);
-    developers.sort((a, b) => a.name.compareTo(b.name));
+    developers.sort(_compareHiredDeveloperRisk);
     return List.unmodifiable(developers);
   }
 
@@ -428,11 +433,11 @@ class DevelopersViewModel extends ChangeNotifier {
     };
   }
 
-  String _payrollDebtRatioLabel(int debtAmount, int salary) {
+  int _payrollDebtRatioPercent(int debtAmount, int salary) {
     if (debtAmount <= 0 || salary <= 0) {
-      return '0%';
+      return 0;
     }
-    return '${debtAmount * 100 ~/ salary}%';
+    return debtAmount * 100 ~/ salary;
   }
 
   String _resignationCountdownLabel(int seconds) {
@@ -463,6 +468,33 @@ class DevelopersViewModel extends ChangeNotifier {
       notifyListeners();
     }
   }
+}
+
+int _compareHiredDeveloperRisk(
+  DeveloperListItemUiModel a,
+  DeveloperListItemUiModel b,
+) {
+  final resignationRisk = _riskRank(b).compareTo(_riskRank(a));
+  if (resignationRisk != 0) {
+    return resignationRisk;
+  }
+  final debtRatio = b.payrollDebtRatioPercent.compareTo(
+    a.payrollDebtRatioPercent,
+  );
+  if (debtRatio != 0) {
+    return debtRatio;
+  }
+  return a.name.compareTo(b.name);
+}
+
+int _riskRank(DeveloperListItemUiModel developer) {
+  if (developer.isPayrollResignationRisk) {
+    return 2;
+  }
+  if (developer.payrollDebtAmount > 0) {
+    return 1;
+  }
+  return 0;
 }
 
 const _traitLabels = <String, String>{

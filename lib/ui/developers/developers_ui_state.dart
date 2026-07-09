@@ -52,8 +52,10 @@ class DeveloperListItemUiModel {
     required this.payrollPriorityLabel,
     required this.payrollDebtAmount,
     required this.payrollDebtLabel,
+    required this.payrollDebtRatioPercent,
     required this.payrollDebtRatioLabel,
     required this.payrollResignationCountdownLabel,
+    required this.isPayrollResignationRisk,
     required this.canRepayPayrollDebt,
     this.disabledReason,
     this.fireDisabledReason,
@@ -77,8 +79,10 @@ class DeveloperListItemUiModel {
   final String payrollPriorityLabel;
   final int payrollDebtAmount;
   final String payrollDebtLabel;
+  final int payrollDebtRatioPercent;
   final String payrollDebtRatioLabel;
   final String payrollResignationCountdownLabel;
+  final bool isPayrollResignationRisk;
   final bool canRepayPayrollDebt;
   final String? disabledReason;
   final String? fireDisabledReason;

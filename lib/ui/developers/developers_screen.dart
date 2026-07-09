@@ -272,13 +272,18 @@ class _HiredDeveloperList extends StatelessWidget {
       );
     }
 
+    final riskSummary = _PayrollRiskSummary.from(developers);
+    final hasRiskBanner = riskSummary.hasRisk;
     return ListView.separated(
       key: const PageStorageKey('hired-developers'),
       padding: const EdgeInsets.only(bottom: 28),
-      itemCount: developers.length,
+      itemCount: developers.length + (hasRiskBanner ? 1 : 0),
       separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
-        final developer = developers[index];
+        if (hasRiskBanner && index == 0) {
+          return _PayrollRiskBanner(summary: riskSummary);
+        }
+        final developer = developers[index - (hasRiskBanner ? 1 : 0)];
         return _DeveloperListItem(
           developer: developer,
           trailing: FilledButton.tonalIcon(
@@ -298,6 +303,108 @@ class _HiredDeveloperList extends StatelessWidget {
   }
 }
 
+class _PayrollRiskBanner extends StatelessWidget {
+  const _PayrollRiskBanner({required this.summary});
+
+  final _PayrollRiskSummary summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDanger = summary.resignationRiskCount > 0;
+    final color = isDanger ? AppColors.danger : AppColors.warning;
+    final backgroundColor = isDanger
+        ? const Color(0xFFFFECEE)
+        : const Color(0xFFFFF6E8);
+    final message = isDanger
+        ? '퇴사 위험 ${summary.resignationRiskCount}명 · 체불 ${summary.debtCount}명'
+        : '체불 ${summary.debtCount}명 · 가장 높은 체불률 ${summary.highestDebtRatioPercent}%';
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color.withValues(alpha: 0.36)),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            isDanger
+                ? Icons.warning_amber_rounded
+                : Icons.notifications_active_outlined,
+            color: color,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  '급여 리스크',
+                  style: TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  message,
+                  style: const TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          // 추후 "위험 직원 보기" 버튼을 추가해 위험 직원 필터/스크롤로 연결할 수 있습니다.
+        ],
+      ),
+    );
+  }
+}
+
+final class _PayrollRiskSummary {
+  const _PayrollRiskSummary({
+    required this.debtCount,
+    required this.resignationRiskCount,
+    required this.highestDebtRatioPercent,
+  });
+
+  factory _PayrollRiskSummary.from(List<DeveloperListItemUiModel> developers) {
+    var debtCount = 0;
+    var resignationRiskCount = 0;
+    var highestDebtRatioPercent = 0;
+    for (final developer in developers) {
+      if (developer.payrollDebtAmount <= 0) {
+        continue;
+      }
+      debtCount += 1;
+      if (developer.isPayrollResignationRisk) {
+        resignationRiskCount += 1;
+      }
+      if (developer.payrollDebtRatioPercent > highestDebtRatioPercent) {
+        highestDebtRatioPercent = developer.payrollDebtRatioPercent;
+      }
+    }
+
+    return _PayrollRiskSummary(
+      debtCount: debtCount,
+      resignationRiskCount: resignationRiskCount,
+      highestDebtRatioPercent: highestDebtRatioPercent,
+    );
+  }
+
+  final int debtCount;
+  final int resignationRiskCount;
+  final int highestDebtRatioPercent;
+
+  bool get hasRisk => debtCount > 0;
+}
+
 class _PayrollPriorityControl extends StatelessWidget {
   const _PayrollPriorityControl({
     required this.developer,
@@ -311,6 +418,7 @@ class _PayrollPriorityControl extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final debtStyle = _payrollDebtStyle(developer);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(10),
@@ -379,18 +487,19 @@ class _PayrollPriorityControl extends StatelessWidget {
               width: double.infinity,
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: const Color(0xFFFFF3E8),
+                color: debtStyle.backgroundColor,
                 borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: debtStyle.borderColor),
               ),
               child: Row(
                 children: [
                   Expanded(
                     child: Row(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.payments_outlined,
                           size: 18,
-                          color: AppColors.warning,
+                          color: debtStyle.iconColor,
                         ),
                         const SizedBox(width: 8),
                         Expanded(
@@ -435,6 +544,41 @@ String _payrollDebtText(DeveloperListItemUiModel developer) {
     return base;
   }
   return '$base · $countdown';
+}
+
+_PayrollDebtStyle _payrollDebtStyle(DeveloperListItemUiModel developer) {
+  if (developer.isPayrollResignationRisk ||
+      developer.payrollDebtRatioPercent >= 200) {
+    return const _PayrollDebtStyle(
+      backgroundColor: Color(0xFFFFECEE),
+      borderColor: Color(0xFFF4B7BA),
+      iconColor: AppColors.danger,
+    );
+  }
+  if (developer.payrollDebtRatioPercent >= 100) {
+    return const _PayrollDebtStyle(
+      backgroundColor: Color(0xFFFFF0DF),
+      borderColor: Color(0xFFF7C89A),
+      iconColor: AppColors.warning,
+    );
+  }
+  return const _PayrollDebtStyle(
+    backgroundColor: Color(0xFFFFF8E8),
+    borderColor: Color(0xFFF2DEAC),
+    iconColor: AppColors.welfare,
+  );
+}
+
+final class _PayrollDebtStyle {
+  const _PayrollDebtStyle({
+    required this.backgroundColor,
+    required this.borderColor,
+    required this.iconColor,
+  });
+
+  final Color backgroundColor;
+  final Color borderColor;
+  final Color iconColor;
 }
 
 class _FireDeveloperDialog extends StatelessWidget {
