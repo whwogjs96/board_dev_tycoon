@@ -14,6 +14,8 @@ class GameSessionState {
     Map<String, Developer> hiredDevelopers = const {},
     List<Developer> developerCandidates = const [],
     this.developerCandidateGeneration = 0,
+    Set<String> ownedWelfareItemIds = const {},
+    Set<String> activeWelfareItemIds = const {},
     Map<String, PayrollPriority> payrollPriorities = const {},
     Map<String, PayrollDebtState> payrollDebts = const {},
   }) : projectProgress = Map.unmodifiable(projectProgress),
@@ -25,6 +27,8 @@ class GameSessionState {
        }),
        hiredDevelopers = Map.unmodifiable(hiredDevelopers),
        developerCandidates = List.unmodifiable(developerCandidates),
+       ownedWelfareItemIds = Set.unmodifiable(ownedWelfareItemIds),
+       activeWelfareItemIds = Set.unmodifiable(activeWelfareItemIds),
        payrollPriorities = Map.unmodifiable(payrollPriorities),
        payrollDebts = Map.unmodifiable(payrollDebts) {
     if (money < 0) {
@@ -60,6 +64,12 @@ class GameSessionState {
     _validatePositiveCounts(runningProductCounts, 'runningProductCounts');
     _validateDeveloperIds(this.hiredDeveloperIds);
     _validateHiredDevelopers(this.hiredDevelopers);
+    _validateWelfareItemIds(this.ownedWelfareItemIds, 'ownedWelfareItemIds');
+    _validateWelfareItemIds(this.activeWelfareItemIds, 'activeWelfareItemIds');
+    _validateActiveWelfareItems(
+      this.ownedWelfareItemIds,
+      this.activeWelfareItemIds,
+    );
     _validatePayrollPriorities(this.payrollPriorities);
     _validatePayrollDebts(this.payrollDebts);
   }
@@ -74,6 +84,8 @@ class GameSessionState {
   final Map<String, Developer> hiredDevelopers;
   final List<Developer> developerCandidates;
   final int developerCandidateGeneration;
+  final Set<String> ownedWelfareItemIds;
+  final Set<String> activeWelfareItemIds;
   final Map<String, PayrollPriority> payrollPriorities;
   final Map<String, PayrollDebtState> payrollDebts;
 
@@ -96,6 +108,8 @@ class GameSessionState {
     Map<String, Developer>? hiredDevelopers,
     List<Developer>? developerCandidates,
     int? developerCandidateGeneration,
+    Set<String>? ownedWelfareItemIds,
+    Set<String>? activeWelfareItemIds,
     Map<String, PayrollPriority>? payrollPriorities,
     Map<String, PayrollDebtState>? payrollDebts,
   }) {
@@ -114,6 +128,8 @@ class GameSessionState {
       developerCandidates: developerCandidates ?? this.developerCandidates,
       developerCandidateGeneration:
           developerCandidateGeneration ?? this.developerCandidateGeneration,
+      ownedWelfareItemIds: ownedWelfareItemIds ?? this.ownedWelfareItemIds,
+      activeWelfareItemIds: activeWelfareItemIds ?? this.activeWelfareItemIds,
       payrollPriorities: payrollPriorities ?? this.payrollPriorities,
       payrollDebts: payrollDebts ?? this.payrollDebts,
     );
@@ -150,6 +166,29 @@ class GameSessionState {
           developers,
           'hiredDevelopers',
           '고용 개발자 Map의 key와 개발자 ID가 일치해야 합니다: ${entry.key}',
+        );
+      }
+    }
+  }
+
+  static void _validateWelfareItemIds(Set<String> itemIds, String name) {
+    for (final itemId in itemIds) {
+      if (itemId.trim().isEmpty) {
+        throw ArgumentError.value(itemIds, name, '복지 ID는 비어 있을 수 없습니다.');
+      }
+    }
+  }
+
+  static void _validateActiveWelfareItems(
+    Set<String> ownedItemIds,
+    Set<String> activeItemIds,
+  ) {
+    for (final itemId in activeItemIds) {
+      if (!ownedItemIds.contains(itemId)) {
+        throw ArgumentError.value(
+          activeItemIds,
+          'activeWelfareItemIds',
+          '구매하지 않은 복지는 활성화할 수 없습니다: $itemId',
         );
       }
     }

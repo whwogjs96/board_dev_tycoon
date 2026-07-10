@@ -20,6 +20,8 @@ void main() {
         outsourceCompletionCounts: const {'landing_page': 3},
         runningProductCounts: const {'todo_saas': 2},
         hiredDeveloperIds: const {'kim_minjun', 'park_jihoon'},
+        ownedWelfareItemIds: const {'coffee_machine', 'monitor_upgrade'},
+        activeWelfareItemIds: const {'coffee_machine'},
       );
       final savedAt = DateTime.utc(2026, 6, 23, 12, 30);
 
@@ -38,6 +40,11 @@ void main() {
       expect(restoredState.outsourceCompletionCount('landing_page'), 3);
       expect(restoredState.runningProductCount('todo_saas'), 2);
       expect(restoredState.hiredDeveloperIds, {'kim_minjun', 'park_jihoon'});
+      expect(restoredState.ownedWelfareItemIds, {
+        'coffee_machine',
+        'monitor_upgrade',
+      });
+      expect(restoredState.activeWelfareItemIds, {'coffee_machine'});
     });
 
     test('생성형 고용 개발자 스냅샷을 저장하고 복원한다', () {
@@ -147,6 +154,8 @@ void main() {
         ..remove('hiredDeveloperIds')
         ..remove('developerCandidates')
         ..remove('developerCandidateGeneration')
+        ..remove('ownedWelfareItemIds')
+        ..remove('activeWelfareItemIds')
         ..remove('payrollPriorities')
         ..remove('payrollDebts');
 
@@ -156,6 +165,8 @@ void main() {
       expect(restored.hiredDeveloperIds, isEmpty);
       expect(restored.developerCandidates, isEmpty);
       expect(restored.developerCandidateGeneration, 0);
+      expect(restored.ownedWelfareItemIds, isEmpty);
+      expect(restored.activeWelfareItemIds, isEmpty);
       expect(restored.payrollPriorities, isEmpty);
       expect(restored.payrollDebts, isEmpty);
     });
@@ -184,12 +195,18 @@ void main() {
         ..['runningProductCounts'] = {'todo_saas': 0};
       final invalidHiredDevelopers = _validJson()
         ..['hiredDeveloperIds'] = <Object?>[42];
+      final invalidActiveWelfare = _validJson()
+        ..['activeWelfareItemIds'] = <Object?>['coffee_machine'];
 
       expect(() => GameSaveDto.fromJson(negativeMoney), throwsArgumentError);
       expect(() => GameSaveDto.fromJson(invalidCount), throwsArgumentError);
       expect(
         () => GameSaveDto.fromJson(invalidHiredDevelopers),
         throwsFormatException,
+      );
+      expect(
+        () => GameSaveDto.fromJson(invalidActiveWelfare),
+        throwsArgumentError,
       );
     });
 
@@ -204,6 +221,8 @@ void main() {
         outsourceCompletionCounts: const {},
         runningProductCounts: const {},
         hiredDeveloperIds: const {},
+        ownedWelfareItemIds: const {'coffee_machine'},
+        activeWelfareItemIds: const {'coffee_machine'},
         lastSavedAt: DateTime.utc(2026, 6, 23),
       );
 
@@ -230,6 +249,8 @@ Map<String, Object?> _validJson() {
     'hiredDeveloperIds': <Object?>['kim_minjun'],
     'developerCandidates': <Object?>[],
     'developerCandidateGeneration': 0,
+    'ownedWelfareItemIds': <Object?>[],
+    'activeWelfareItemIds': <Object?>[],
     'payrollPriorities': <String, Object?>{},
     'payrollDebts': <String, Object?>{},
     'lastSavedAt': '2026-06-23T12:00:00.000Z',

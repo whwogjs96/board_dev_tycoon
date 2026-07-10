@@ -16,6 +16,8 @@ class GameSaveDto {
     Map<String, DeveloperDto> hiredDevelopers = const {},
     List<DeveloperDto> developerCandidates = const [],
     this.developerCandidateGeneration = 0,
+    Set<String> ownedWelfareItemIds = const {},
+    Set<String> activeWelfareItemIds = const {},
     Map<String, PayrollPriority> payrollPriorities = const {},
     Map<String, PayrollDebtState> payrollDebts = const {},
     required this.lastSavedAt,
@@ -25,6 +27,8 @@ class GameSaveDto {
        hiredDeveloperIds = Set.unmodifiable(hiredDeveloperIds),
        hiredDevelopers = Map.unmodifiable(hiredDevelopers),
        developerCandidates = List.unmodifiable(developerCandidates),
+       ownedWelfareItemIds = Set.unmodifiable(ownedWelfareItemIds),
+       activeWelfareItemIds = Set.unmodifiable(activeWelfareItemIds),
        payrollPriorities = Map.unmodifiable(payrollPriorities),
        payrollDebts = Map.unmodifiable(payrollDebts) {
     if (schemaVersion != currentSchemaVersion) {
@@ -45,6 +49,8 @@ class GameSaveDto {
           .map((developer) => developer.toDomain())
           .toList(growable: false),
       developerCandidateGeneration: developerCandidateGeneration,
+      ownedWelfareItemIds: this.ownedWelfareItemIds,
+      activeWelfareItemIds: this.activeWelfareItemIds,
       payrollPriorities: this.payrollPriorities,
       payrollDebts: this.payrollDebts,
     );
@@ -70,6 +76,8 @@ class GameSaveDto {
           .map(DeveloperDto.fromDomain)
           .toList(growable: false),
       developerCandidateGeneration: state.developerCandidateGeneration,
+      ownedWelfareItemIds: state.ownedWelfareItemIds,
+      activeWelfareItemIds: state.activeWelfareItemIds,
       payrollPriorities: state.payrollPriorities,
       payrollDebts: state.payrollDebts,
       lastSavedAt: savedAt.toUtc(),
@@ -97,6 +105,11 @@ class GameSaveDto {
         'developerCandidateGeneration',
         defaultValue: 0,
       ),
+      ownedWelfareItemIds: _readOptionalStringSet(json, 'ownedWelfareItemIds'),
+      activeWelfareItemIds: _readOptionalStringSet(
+        json,
+        'activeWelfareItemIds',
+      ),
       payrollPriorities: _readOptionalPayrollPriorities(
         json,
         'payrollPriorities',
@@ -119,6 +132,8 @@ class GameSaveDto {
   final Map<String, DeveloperDto> hiredDevelopers;
   final List<DeveloperDto> developerCandidates;
   final int developerCandidateGeneration;
+  final Set<String> ownedWelfareItemIds;
+  final Set<String> activeWelfareItemIds;
   final Map<String, PayrollPriority> payrollPriorities;
   final Map<String, PayrollDebtState> payrollDebts;
   final DateTime lastSavedAt;
@@ -140,6 +155,8 @@ class GameSaveDto {
           .map((developer) => developer.toJson())
           .toList(growable: false),
       'developerCandidateGeneration': developerCandidateGeneration,
+      'ownedWelfareItemIds': ownedWelfareItemIds.toList(growable: false),
+      'activeWelfareItemIds': activeWelfareItemIds.toList(growable: false),
       'payrollPriorities': payrollPriorities.map(
         (id, priority) => MapEntry(id, priority.name),
       ),
@@ -169,6 +186,8 @@ class GameSaveDto {
           .map((developer) => developer.toDomain())
           .toList(growable: false),
       developerCandidateGeneration: developerCandidateGeneration,
+      ownedWelfareItemIds: ownedWelfareItemIds,
+      activeWelfareItemIds: activeWelfareItemIds,
       payrollPriorities: payrollPriorities,
       payrollDebts: payrollDebts,
     );
