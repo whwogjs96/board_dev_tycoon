@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "items": [
+    {
+      "id": "coffee_machine",
+      "name": "커피 머신",
+      "description": "기본적인 카페인 공급으로 초반 직원 스트레스를 낮춥니다.",
+      "purchaseCost": 500,
+      "welfareScore": 5,
+      "upkeepCostPerSecond": 1,
+      "unlockConditionIds": []
+    },
+    {
+      "id": "office_chair",
+      "name": "고급 사무용 의자",
+      "description": "오래 앉아 일하는 개발자의 피로감을 줄이는 장비입니다.",
+      "purchaseCost": 1800,
+      "welfareScore": 12,
+      "upkeepCostPerSecond": 3,
+      "unlockConditionIds": ["complete_d_projects_3"]
+    },
+    {
+      "id": "monitor_upgrade",
+      "name": "모니터 업그레이드",
+      "description": "작업 환경을 넓혀 생산성과 만족도를 함께 끌어올립니다.",
+      "purchaseCost": 2400,
+      "welfareScore": 15,
+      "upkeepCostPerSecond": 4,
+      "unlockConditionIds": ["complete_d_projects_3"]
+    },
+    {
+      "id": "high_end_pc",
+      "name": "고성능 개발 PC",
+      "description": "빌드 대기 시간을 줄이고 고급 개발자를 붙잡는 핵심 장비입니다.",
+      "purchaseCost": 5200,
+      "welfareScore": 28,
+      "upkeepCostPerSecond": 10,
+      "unlockConditionIds": ["unlock_b_grade"]
+    },
+    {
+      "id": "remote_work",
+      "name": "재택 근무 제도",
+      "description": "출퇴근 부담을 줄여 높은 스트레스 직원을 고용하기 쉬워집니다.",
+      "purchaseCost": 8000,
+      "welfareScore": 38,
+      "upkeepCostPerSecond": 16,
+      "unlockConditionIds": ["unlock_b_grade"]
+    },
+    {
+      "id": "snack_bar",
+      "name": "간식 창고",
+      "description": "팀 전체의 소소한 불만을 낮추는 중반 유지용 복지입니다.",
+      "purchaseCost": 10000,
+      "welfareScore": 45,
+      "upkeepCostPerSecond": 22,
+      "unlockConditionIds": ["unlock_a_grade"]
+    },
+    {
+      "id": "health_checkup",
+      "name": "프리미엄 건강검진",
+      "description": "고급 인력의 이탈 위험을 줄이는 후반 안정화 복지입니다.",
+      "purchaseCost": 26000,
+      "welfareScore": 80,
+      "upkeepCostPerSecond": 60,
+      "unlockConditionIds": ["unlock_s_grade"]
+    }
+  ]
+}

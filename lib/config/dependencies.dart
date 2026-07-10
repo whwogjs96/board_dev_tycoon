@@ -2,6 +2,7 @@ import '../data/repositories/developer_repository.dart';
 import '../data/repositories/in_memory_game_session_repository.dart';
 import '../data/repositories/persistent_game_session_repository.dart';
 import '../data/repositories/project_repository.dart';
+import '../data/repositories/welfare_repository.dart';
 import '../data/services/background_json_codec.dart';
 import '../data/services/json_asset_service.dart';
 import '../data/services/local_save_service.dart';
@@ -9,6 +10,7 @@ import '../data/services/string_key_value_store.dart';
 import '../domain/repositories/developer_repository.dart';
 import '../domain/repositories/game_session_repository.dart';
 import '../domain/repositories/project_repository.dart';
+import '../domain/repositories/welfare_repository.dart';
 import '../domain/services/auto_code_production_service.dart';
 import '../domain/services/payroll_expense_service.dart';
 import '../domain/use_cases/developer_employment_use_cases.dart';
@@ -27,6 +29,7 @@ class AppDependencies {
     required this.jsonAssetService,
     required this.developerRepository,
     required this.projectRepository,
+    required this.welfareRepository,
     required this.gameSessionRepository,
   }) {
     startProjectUseCase = StartProjectUseCase(
@@ -93,6 +96,7 @@ class AppDependencies {
     final jsonAssetService = JsonAssetService();
     final developerRepository = AssetDeveloperRepository(jsonAssetService);
     final projectRepository = AssetProjectRepository(jsonAssetService);
+    final welfareRepository = AssetWelfareRepository(jsonAssetService);
     final keyValueStore = SharedPreferencesAsyncStore();
     final localSaveService = LocalSaveService(keyValueStore);
     final gameSessionRepository = PersistentGameSessionRepository(
@@ -102,6 +106,7 @@ class AppDependencies {
       jsonAssetService: jsonAssetService,
       developerRepository: developerRepository,
       projectRepository: projectRepository,
+      welfareRepository: welfareRepository,
       gameSessionRepository: gameSessionRepository,
     );
   }
@@ -126,6 +131,7 @@ class AppDependencies {
       jsonAssetService: jsonAssetService,
       developerRepository: AssetDeveloperRepository(jsonAssetService),
       projectRepository: AssetProjectRepository(jsonAssetService),
+      welfareRepository: AssetWelfareRepository(jsonAssetService),
       gameSessionRepository: InMemoryGameSessionRepository(),
     );
   }
@@ -133,6 +139,7 @@ class AppDependencies {
   final JsonAssetService jsonAssetService;
   final DeveloperRepository developerRepository;
   final ProjectRepository projectRepository;
+  final WelfareRepository welfareRepository;
   final GameSessionRepository gameSessionRepository;
   late final StartProjectUseCase startProjectUseCase;
   late final WriteCodeUseCase writeCodeUseCase;

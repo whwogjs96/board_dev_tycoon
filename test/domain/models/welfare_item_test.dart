@@ -1,0 +1,53 @@
+import 'package:board_dev_tycoon/domain/models/welfare_item.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  group('WelfareItem', () {
+    test('복지 정보를 생성한다', () {
+      final item = WelfareItem(
+        id: 'coffee_machine',
+        name: '커피 머신',
+        description: '기본 복지',
+        purchaseCost: 500,
+        welfareScore: 5,
+        upkeepCostPerSecond: 1,
+      );
+
+      expect(item.id, 'coffee_machine');
+      expect(item.welfareScore, 5);
+      expect(item.upkeepCostPerSecond, 1);
+    });
+
+    test('모든 복지는 0보다 큰 지속 비용이 필요하다', () {
+      expect(
+        () => WelfareItem(
+          id: 'free_snack',
+          name: '무료 간식',
+          description: '잘못된 복지',
+          purchaseCost: 100,
+          welfareScore: 1,
+          upkeepCostPerSecond: 0,
+        ),
+        throwsArgumentError,
+      );
+    });
+
+    test('중복 해금 조건 ID를 거부한다', () {
+      expect(
+        () => WelfareItem(
+          id: 'office_chair',
+          name: '고급 사무용 의자',
+          description: '중복 조건',
+          purchaseCost: 1800,
+          welfareScore: 12,
+          upkeepCostPerSecond: 3,
+          unlockConditionIds: const [
+            'complete_d_projects_3',
+            'complete_d_projects_3',
+          ],
+        ),
+        throwsArgumentError,
+      );
+    });
+  });
+}
