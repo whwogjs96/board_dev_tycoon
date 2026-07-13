@@ -20,6 +20,7 @@ import '../domain/use_cases/start_project_use_case.dart';
 import '../domain/use_cases/terminate_operating_project_use_case.dart';
 import '../domain/use_cases/welfare_activation_use_case.dart';
 import '../domain/use_cases/welfare_purchase_use_case.dart';
+import '../domain/use_cases/welfare_shutdown_priority_use_case.dart';
 import '../domain/use_cases/write_code_use_case.dart';
 import '../ui/developers/developers_view_model.dart';
 import '../ui/main_shell/main_shell_view_model.dart';
@@ -76,6 +77,9 @@ class AppDependencies {
     );
     deactivateWelfareUseCase = DeactivateWelfareUseCase(
       welfareRepository,
+      gameSessionRepository,
+    );
+    setWelfareShutdownPriorityUseCase = SetWelfareShutdownPriorityUseCase(
       gameSessionRepository,
     );
     generateDeveloperCandidatesUseCase = GenerateDeveloperCandidatesUseCase(
@@ -168,6 +172,8 @@ class AppDependencies {
   late final PurchaseWelfareUseCase purchaseWelfareUseCase;
   late final ActivateWelfareUseCase activateWelfareUseCase;
   late final DeactivateWelfareUseCase deactivateWelfareUseCase;
+  late final SetWelfareShutdownPriorityUseCase
+  setWelfareShutdownPriorityUseCase;
   late final GenerateDeveloperCandidatesUseCase
   generateDeveloperCandidatesUseCase;
   late final MainShellViewModel mainShellViewModel;
