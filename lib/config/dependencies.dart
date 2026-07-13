@@ -18,6 +18,7 @@ import '../domain/use_cases/generate_developer_candidates_use_case.dart';
 import '../domain/use_cases/repay_payroll_debt_use_case.dart';
 import '../domain/use_cases/start_project_use_case.dart';
 import '../domain/use_cases/terminate_operating_project_use_case.dart';
+import '../domain/use_cases/welfare_purchase_use_case.dart';
 import '../domain/use_cases/write_code_use_case.dart';
 import '../ui/developers/developers_view_model.dart';
 import '../ui/main_shell/main_shell_view_model.dart';
@@ -64,6 +65,10 @@ class AppDependencies {
       gameSessionRepository,
     );
     repayPayrollDebtUseCase = RepayPayrollDebtUseCase(gameSessionRepository);
+    purchaseWelfareUseCase = PurchaseWelfareUseCase(
+      welfareRepository,
+      gameSessionRepository,
+    );
     generateDeveloperCandidatesUseCase = GenerateDeveloperCandidatesUseCase(
       developerRepository,
       projectRepository,
@@ -151,6 +156,7 @@ class AppDependencies {
   late final RefreshDeveloperCandidatesUseCase
   refreshDeveloperCandidatesUseCase;
   late final RepayPayrollDebtUseCase repayPayrollDebtUseCase;
+  late final PurchaseWelfareUseCase purchaseWelfareUseCase;
   late final GenerateDeveloperCandidatesUseCase
   generateDeveloperCandidatesUseCase;
   late final MainShellViewModel mainShellViewModel;
