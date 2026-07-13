@@ -7,6 +7,7 @@ import 'package:board_dev_tycoon/domain/models/developer_part.dart';
 import 'package:board_dev_tycoon/domain/models/game_session_state.dart';
 import 'package:board_dev_tycoon/domain/models/payroll_debt_state.dart';
 import 'package:board_dev_tycoon/domain/models/payroll_priority.dart';
+import 'package:board_dev_tycoon/domain/models/welfare_shutdown_priority.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -22,6 +23,10 @@ void main() {
         hiredDeveloperIds: const {'kim_minjun', 'park_jihoon'},
         ownedWelfareItemIds: const {'coffee_machine', 'monitor_upgrade'},
         activeWelfareItemIds: const {'coffee_machine'},
+        welfareShutdownPriorities: const {
+          'coffee_machine': WelfareShutdownPriority.protected,
+          'monitor_upgrade': WelfareShutdownPriority.early,
+        },
       );
       final savedAt = DateTime.utc(2026, 6, 23, 12, 30);
 
@@ -45,6 +50,10 @@ void main() {
         'monitor_upgrade',
       });
       expect(restoredState.activeWelfareItemIds, {'coffee_machine'});
+      expect(restoredState.welfareShutdownPriorities, {
+        'coffee_machine': WelfareShutdownPriority.protected,
+        'monitor_upgrade': WelfareShutdownPriority.early,
+      });
     });
 
     test('생성형 고용 개발자 스냅샷을 저장하고 복원한다', () {
@@ -156,6 +165,7 @@ void main() {
         ..remove('developerCandidateGeneration')
         ..remove('ownedWelfareItemIds')
         ..remove('activeWelfareItemIds')
+        ..remove('welfareShutdownPriorities')
         ..remove('payrollPriorities')
         ..remove('payrollDebts');
 
@@ -167,6 +177,7 @@ void main() {
       expect(restored.developerCandidateGeneration, 0);
       expect(restored.ownedWelfareItemIds, isEmpty);
       expect(restored.activeWelfareItemIds, isEmpty);
+      expect(restored.welfareShutdownPriorities, isEmpty);
       expect(restored.payrollPriorities, isEmpty);
       expect(restored.payrollDebts, isEmpty);
     });
@@ -197,6 +208,14 @@ void main() {
         ..['hiredDeveloperIds'] = <Object?>[42];
       final invalidActiveWelfare = _validJson()
         ..['activeWelfareItemIds'] = <Object?>['coffee_machine'];
+      final invalidWelfareShutdownPriority = _validJson()
+        ..['welfareShutdownPriorities'] = <String, Object?>{
+          'coffee_machine': 'first',
+        };
+      final unownedWelfareShutdownPriority = _validJson()
+        ..['welfareShutdownPriorities'] = <String, Object?>{
+          'coffee_machine': 'early',
+        };
 
       expect(() => GameSaveDto.fromJson(negativeMoney), throwsArgumentError);
       expect(() => GameSaveDto.fromJson(invalidCount), throwsArgumentError);
@@ -206,6 +225,14 @@ void main() {
       );
       expect(
         () => GameSaveDto.fromJson(invalidActiveWelfare),
+        throwsArgumentError,
+      );
+      expect(
+        () => GameSaveDto.fromJson(invalidWelfareShutdownPriority),
+        throwsFormatException,
+      );
+      expect(
+        () => GameSaveDto.fromJson(unownedWelfareShutdownPriority),
         throwsArgumentError,
       );
     });
@@ -223,6 +250,9 @@ void main() {
         hiredDeveloperIds: const {},
         ownedWelfareItemIds: const {'coffee_machine'},
         activeWelfareItemIds: const {'coffee_machine'},
+        welfareShutdownPriorities: const {
+          'coffee_machine': WelfareShutdownPriority.protected,
+        },
         lastSavedAt: DateTime.utc(2026, 6, 23),
       );
 
@@ -251,6 +281,7 @@ Map<String, Object?> _validJson() {
     'developerCandidateGeneration': 0,
     'ownedWelfareItemIds': <Object?>[],
     'activeWelfareItemIds': <Object?>[],
+    'welfareShutdownPriorities': <String, Object?>{},
     'payrollPriorities': <String, Object?>{},
     'payrollDebts': <String, Object?>{},
     'lastSavedAt': '2026-06-23T12:00:00.000Z',

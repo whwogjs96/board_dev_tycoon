@@ -1,6 +1,7 @@
 import 'developer.dart';
 import 'payroll_debt_state.dart';
 import 'payroll_priority.dart';
+import 'welfare_shutdown_priority.dart';
 
 class GameSessionState {
   GameSessionState({
@@ -16,6 +17,7 @@ class GameSessionState {
     this.developerCandidateGeneration = 0,
     Set<String> ownedWelfareItemIds = const {},
     Set<String> activeWelfareItemIds = const {},
+    Map<String, WelfareShutdownPriority> welfareShutdownPriorities = const {},
     Map<String, PayrollPriority> payrollPriorities = const {},
     Map<String, PayrollDebtState> payrollDebts = const {},
   }) : projectProgress = Map.unmodifiable(projectProgress),
@@ -29,6 +31,7 @@ class GameSessionState {
        developerCandidates = List.unmodifiable(developerCandidates),
        ownedWelfareItemIds = Set.unmodifiable(ownedWelfareItemIds),
        activeWelfareItemIds = Set.unmodifiable(activeWelfareItemIds),
+       welfareShutdownPriorities = Map.unmodifiable(welfareShutdownPriorities),
        payrollPriorities = Map.unmodifiable(payrollPriorities),
        payrollDebts = Map.unmodifiable(payrollDebts) {
     if (money < 0) {
@@ -70,6 +73,10 @@ class GameSessionState {
       this.ownedWelfareItemIds,
       this.activeWelfareItemIds,
     );
+    _validateWelfareShutdownPriorities(
+      this.ownedWelfareItemIds,
+      this.welfareShutdownPriorities,
+    );
     _validatePayrollPriorities(this.payrollPriorities);
     _validatePayrollDebts(this.payrollDebts);
   }
@@ -86,6 +93,7 @@ class GameSessionState {
   final int developerCandidateGeneration;
   final Set<String> ownedWelfareItemIds;
   final Set<String> activeWelfareItemIds;
+  final Map<String, WelfareShutdownPriority> welfareShutdownPriorities;
   final Map<String, PayrollPriority> payrollPriorities;
   final Map<String, PayrollDebtState> payrollDebts;
 
@@ -110,6 +118,7 @@ class GameSessionState {
     int? developerCandidateGeneration,
     Set<String>? ownedWelfareItemIds,
     Set<String>? activeWelfareItemIds,
+    Map<String, WelfareShutdownPriority>? welfareShutdownPriorities,
     Map<String, PayrollPriority>? payrollPriorities,
     Map<String, PayrollDebtState>? payrollDebts,
   }) {
@@ -130,6 +139,8 @@ class GameSessionState {
           developerCandidateGeneration ?? this.developerCandidateGeneration,
       ownedWelfareItemIds: ownedWelfareItemIds ?? this.ownedWelfareItemIds,
       activeWelfareItemIds: activeWelfareItemIds ?? this.activeWelfareItemIds,
+      welfareShutdownPriorities:
+          welfareShutdownPriorities ?? this.welfareShutdownPriorities,
       payrollPriorities: payrollPriorities ?? this.payrollPriorities,
       payrollDebts: payrollDebts ?? this.payrollDebts,
     );
@@ -189,6 +200,28 @@ class GameSessionState {
           activeItemIds,
           'activeWelfareItemIds',
           '구매하지 않은 복지는 활성화할 수 없습니다: $itemId',
+        );
+      }
+    }
+  }
+
+  static void _validateWelfareShutdownPriorities(
+    Set<String> ownedItemIds,
+    Map<String, WelfareShutdownPriority> priorities,
+  ) {
+    for (final itemId in priorities.keys) {
+      if (itemId.trim().isEmpty) {
+        throw ArgumentError.value(
+          priorities,
+          'welfareShutdownPriorities',
+          '복지 비활성화 우선순위 ID는 비어 있을 수 없습니다.',
+        );
+      }
+      if (!ownedItemIds.contains(itemId)) {
+        throw ArgumentError.value(
+          priorities,
+          'welfareShutdownPriorities',
+          '구매하지 않은 복지에는 비활성화 우선순위를 설정할 수 없습니다: $itemId',
         );
       }
     }

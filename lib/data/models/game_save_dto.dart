@@ -1,6 +1,7 @@
 import '../../domain/models/game_session_state.dart';
 import '../../domain/models/payroll_debt_state.dart';
 import '../../domain/models/payroll_priority.dart';
+import '../../domain/models/welfare_shutdown_priority.dart';
 import 'developer_dto.dart';
 
 class GameSaveDto {
@@ -18,6 +19,7 @@ class GameSaveDto {
     this.developerCandidateGeneration = 0,
     Set<String> ownedWelfareItemIds = const {},
     Set<String> activeWelfareItemIds = const {},
+    Map<String, WelfareShutdownPriority> welfareShutdownPriorities = const {},
     Map<String, PayrollPriority> payrollPriorities = const {},
     Map<String, PayrollDebtState> payrollDebts = const {},
     required this.lastSavedAt,
@@ -29,6 +31,7 @@ class GameSaveDto {
        developerCandidates = List.unmodifiable(developerCandidates),
        ownedWelfareItemIds = Set.unmodifiable(ownedWelfareItemIds),
        activeWelfareItemIds = Set.unmodifiable(activeWelfareItemIds),
+       welfareShutdownPriorities = Map.unmodifiable(welfareShutdownPriorities),
        payrollPriorities = Map.unmodifiable(payrollPriorities),
        payrollDebts = Map.unmodifiable(payrollDebts) {
     if (schemaVersion != currentSchemaVersion) {
@@ -51,6 +54,7 @@ class GameSaveDto {
       developerCandidateGeneration: developerCandidateGeneration,
       ownedWelfareItemIds: this.ownedWelfareItemIds,
       activeWelfareItemIds: this.activeWelfareItemIds,
+      welfareShutdownPriorities: this.welfareShutdownPriorities,
       payrollPriorities: this.payrollPriorities,
       payrollDebts: this.payrollDebts,
     );
@@ -78,6 +82,7 @@ class GameSaveDto {
       developerCandidateGeneration: state.developerCandidateGeneration,
       ownedWelfareItemIds: state.ownedWelfareItemIds,
       activeWelfareItemIds: state.activeWelfareItemIds,
+      welfareShutdownPriorities: state.welfareShutdownPriorities,
       payrollPriorities: state.payrollPriorities,
       payrollDebts: state.payrollDebts,
       lastSavedAt: savedAt.toUtc(),
@@ -110,6 +115,10 @@ class GameSaveDto {
         json,
         'activeWelfareItemIds',
       ),
+      welfareShutdownPriorities: _readOptionalWelfareShutdownPriorities(
+        json,
+        'welfareShutdownPriorities',
+      ),
       payrollPriorities: _readOptionalPayrollPriorities(
         json,
         'payrollPriorities',
@@ -134,6 +143,7 @@ class GameSaveDto {
   final int developerCandidateGeneration;
   final Set<String> ownedWelfareItemIds;
   final Set<String> activeWelfareItemIds;
+  final Map<String, WelfareShutdownPriority> welfareShutdownPriorities;
   final Map<String, PayrollPriority> payrollPriorities;
   final Map<String, PayrollDebtState> payrollDebts;
   final DateTime lastSavedAt;
@@ -157,6 +167,9 @@ class GameSaveDto {
       'developerCandidateGeneration': developerCandidateGeneration,
       'ownedWelfareItemIds': ownedWelfareItemIds.toList(growable: false),
       'activeWelfareItemIds': activeWelfareItemIds.toList(growable: false),
+      'welfareShutdownPriorities': welfareShutdownPriorities.map(
+        (id, priority) => MapEntry(id, priority.name),
+      ),
       'payrollPriorities': payrollPriorities.map(
         (id, priority) => MapEntry(id, priority.name),
       ),
@@ -188,6 +201,7 @@ class GameSaveDto {
       developerCandidateGeneration: developerCandidateGeneration,
       ownedWelfareItemIds: ownedWelfareItemIds,
       activeWelfareItemIds: activeWelfareItemIds,
+      welfareShutdownPriorities: welfareShutdownPriorities,
       payrollPriorities: payrollPriorities,
       payrollDebts: payrollDebts,
     );
@@ -332,6 +346,34 @@ Map<String, PayrollPriority> _readOptionalPayrollPriorities(
       (priority) => priority.name == rawPriority,
       orElse: () => throw FormatException(
         '"$key.${entry.key}"의 체불 우선순위가 올바르지 않습니다: $rawPriority',
+      ),
+    );
+  }
+  return Map.unmodifiable(result);
+}
+
+Map<String, WelfareShutdownPriority> _readOptionalWelfareShutdownPriorities(
+  Map<String, Object?> json,
+  String key,
+) {
+  if (!json.containsKey(key)) {
+    return const {};
+  }
+  final value = json[key];
+  if (value is! Map<String, Object?>) {
+    throw FormatException('"$key"는 객체여야 합니다.');
+  }
+
+  final result = <String, WelfareShutdownPriority>{};
+  for (final entry in value.entries) {
+    final rawPriority = entry.value;
+    if (rawPriority is! String) {
+      throw FormatException('"$key.${entry.key}"는 문자열이어야 합니다.');
+    }
+    result[entry.key] = WelfareShutdownPriority.values.firstWhere(
+      (priority) => priority.name == rawPriority,
+      orElse: () => throw FormatException(
+        '"$key.${entry.key}"의 복지 비활성화 우선순위가 올바르지 않습니다: $rawPriority',
       ),
     );
   }

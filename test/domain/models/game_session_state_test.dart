@@ -1,4 +1,5 @@
 import 'package:board_dev_tycoon/domain/models/game_session_state.dart';
+import 'package:board_dev_tycoon/domain/models/welfare_shutdown_priority.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -18,6 +19,33 @@ void main() {
         () => GameSessionState(
           ownedWelfareItemIds: const {'coffee_machine'},
           activeWelfareItemIds: const {'monitor_upgrade'},
+        ),
+        throwsArgumentError,
+      );
+    });
+
+    test('구매한 복지에는 비활성화 우선순위를 저장할 수 있다', () {
+      final state = GameSessionState(
+        ownedWelfareItemIds: const {'coffee_machine', 'monitor_upgrade'},
+        welfareShutdownPriorities: const {
+          'coffee_machine': WelfareShutdownPriority.protected,
+          'monitor_upgrade': WelfareShutdownPriority.early,
+        },
+      );
+
+      expect(state.welfareShutdownPriorities, {
+        'coffee_machine': WelfareShutdownPriority.protected,
+        'monitor_upgrade': WelfareShutdownPriority.early,
+      });
+    });
+
+    test('구매하지 않은 복지에는 비활성화 우선순위를 저장할 수 없다', () {
+      expect(
+        () => GameSessionState(
+          ownedWelfareItemIds: const {'coffee_machine'},
+          welfareShutdownPriorities: const {
+            'monitor_upgrade': WelfareShutdownPriority.early,
+          },
         ),
         throwsArgumentError,
       );
