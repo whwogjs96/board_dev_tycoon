@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../company/company_screen.dart';
+import '../company/company_view_model.dart';
 import '../core/themes/app_theme.dart';
 import '../core/widgets/company_header.dart';
 import '../developers/developers_screen.dart';
@@ -18,12 +19,14 @@ class MainShellScreen extends StatefulWidget {
     required this.developersViewModel,
     required this.projectsViewModel,
     required this.workspaceViewModel,
+    required this.companyViewModel,
   });
 
   final MainShellViewModel viewModel;
   final DevelopersViewModel developersViewModel;
   final ProjectsViewModel projectsViewModel;
   final WorkspaceViewModel workspaceViewModel;
+  final CompanyViewModel companyViewModel;
 
   static const _destinations = <_AppDestination>[
     _AppDestination('작업실', Icons.code_rounded),
@@ -120,7 +123,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
         onProjectStarted: () => widget.viewModel.selectTab(0),
       ),
       2 => DevelopersScreen(viewModel: widget.developersViewModel),
-      3 => const CompanyScreen(),
+      3 => CompanyScreen(viewModel: widget.companyViewModel),
       _ => const SizedBox.shrink(),
     };
   }

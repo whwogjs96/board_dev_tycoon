@@ -90,6 +90,7 @@ class _BoardDevTycoonAppState extends State<BoardDevTycoonApp>
         developersViewModel: widget.dependencies.developersViewModel,
         projectsViewModel: widget.dependencies.projectsViewModel,
         workspaceViewModel: widget.dependencies.workspaceViewModel,
+        companyViewModel: widget.dependencies.companyViewModel,
       ),
     );
   }

@@ -22,6 +22,7 @@ import '../domain/use_cases/welfare_activation_use_case.dart';
 import '../domain/use_cases/welfare_purchase_use_case.dart';
 import '../domain/use_cases/welfare_shutdown_priority_use_case.dart';
 import '../domain/use_cases/write_code_use_case.dart';
+import '../ui/company/company_view_model.dart';
 import '../ui/developers/developers_view_model.dart';
 import '../ui/main_shell/main_shell_view_model.dart';
 import '../ui/projects/projects_view_model.dart';
@@ -108,6 +109,14 @@ class AppDependencies {
       gameSessionRepository,
       writeCodeUseCase,
     );
+    companyViewModel = CompanyViewModel(
+      welfareRepository,
+      gameSessionRepository,
+      purchaseWelfareUseCase,
+      activateWelfareUseCase,
+      deactivateWelfareUseCase,
+      setWelfareShutdownPriorityUseCase,
+    );
   }
 
   static AppDependencies create() {
@@ -180,6 +189,7 @@ class AppDependencies {
   late final DevelopersViewModel developersViewModel;
   late final ProjectsViewModel projectsViewModel;
   late final WorkspaceViewModel workspaceViewModel;
+  late final CompanyViewModel companyViewModel;
 
   void dispose() {
     autoCodeProductionService.dispose();
@@ -188,6 +198,7 @@ class AppDependencies {
     developersViewModel.dispose();
     projectsViewModel.dispose();
     workspaceViewModel.dispose();
+    companyViewModel.dispose();
     gameSessionRepository.dispose();
   }
 }

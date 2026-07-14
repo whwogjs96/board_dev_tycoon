@@ -36,6 +36,13 @@ void main() {
 
     expect(find.text('채용 후보 5'), findsOneWidget);
 
+    await tester.tap(_navigationLabel('회사'));
+    await _pumpUntilFound(tester, find.text('커피 머신'));
+
+    expect(find.text('복지 점수'), findsOneWidget);
+    expect(find.text('커피 머신'), findsOneWidget);
+    expect(find.text('구매'), findsWidgets);
+
     await _disposeApp(tester);
   });
 }
