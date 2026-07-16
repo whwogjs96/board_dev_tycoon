@@ -6,8 +6,10 @@ import 'package:board_dev_tycoon/domain/models/game_session_state.dart';
 import 'package:board_dev_tycoon/domain/models/project.dart';
 import 'package:board_dev_tycoon/domain/models/project_difficulty.dart';
 import 'package:board_dev_tycoon/domain/models/project_grade.dart';
+import 'package:board_dev_tycoon/domain/models/welfare_item.dart';
 import 'package:board_dev_tycoon/domain/repositories/developer_repository.dart';
 import 'package:board_dev_tycoon/domain/repositories/project_repository.dart';
+import 'package:board_dev_tycoon/domain/repositories/welfare_repository.dart';
 import 'package:board_dev_tycoon/domain/use_cases/write_code_use_case.dart';
 import 'package:board_dev_tycoon/ui/workspace/workspace_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,6 +21,8 @@ void main() {
         initialState: GameSessionState(
           activeProjectId: 'landing_page',
           runningProductCounts: const {'todo_saas': 1},
+          ownedWelfareItemIds: const {'coffee_machine'},
+          activeWelfareItemIds: const {'coffee_machine'},
           hiredDevelopers: {
             _webDeveloper.id: _webDeveloper,
             _serverDeveloper.id: _serverDeveloper,
@@ -34,7 +38,8 @@ void main() {
       expect(flow.projectInputLabel, '7/s');
       expect(flow.incomeLabel, '+25/s');
       expect(flow.payrollExpenseLabel, '-3/s');
-      expect(flow.netIncomeLabel, '+22/s');
+      expect(flow.welfareExpenseLabel, '-2/s');
+      expect(flow.netIncomeLabel, '+20/s');
       expect(flow.statusLabel, '안정');
       expect(flow.isStable, isTrue);
 
@@ -58,6 +63,7 @@ void main() {
       expect(flow.projectInputLabel, '0/s');
       expect(flow.incomeLabel, '+20/s');
       expect(flow.payrollExpenseLabel, '-1/s');
+      expect(flow.welfareExpenseLabel, '-0/s');
       expect(flow.netIncomeLabel, '+19/s');
       expect(flow.statusLabel, '부족 5/s');
       expect(flow.isStable, isFalse);
@@ -80,6 +86,7 @@ final class _TestContext {
     viewModel = WorkspaceViewModel(
       projectRepository,
       _FakeDeveloperRepository(_developers),
+      _FakeWelfareRepository(_welfareItems),
       session,
       WriteCodeUseCase(projectRepository, session),
     );
@@ -150,6 +157,17 @@ final _projects = <Project>[
   ),
 ];
 
+final _welfareItems = <WelfareItem>[
+  WelfareItem(
+    id: 'coffee_machine',
+    name: '커피 머신',
+    description: '',
+    purchaseCost: 500,
+    welfareScore: 5,
+    upkeepCostPerSecond: 2,
+  ),
+];
+
 final class _FakeDeveloperRepository implements DeveloperRepository {
   const _FakeDeveloperRepository(this.developers);
 
@@ -199,5 +217,26 @@ final class _FakeProjectRepository implements ProjectRepository {
   @override
   Future<List<ProductProject>> getProductProjects() async {
     return projects.whereType<ProductProject>().toList(growable: false);
+  }
+}
+
+final class _FakeWelfareRepository implements WelfareRepository {
+  const _FakeWelfareRepository(this.items);
+
+  final List<WelfareItem> items;
+
+  @override
+  Future<List<WelfareItem>> getWelfareItems({bool forceRefresh = false}) async {
+    return items;
+  }
+
+  @override
+  Future<WelfareItem?> getWelfareItemById(String id) async {
+    for (final item in items) {
+      if (item.id == id) {
+        return item;
+      }
+    }
+    return null;
   }
 }

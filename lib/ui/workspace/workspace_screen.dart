@@ -175,6 +175,13 @@ class _CodeFlowPanel extends StatelessWidget {
                 ),
                 Expanded(
                   child: _FlowMetric(
+                    label: '복지비',
+                    value: codeFlow.welfareExpenseLabel,
+                    color: AppColors.welfare,
+                  ),
+                ),
+                Expanded(
+                  child: _FlowMetric(
                     label: '순수익',
                     value: codeFlow.netIncomeLabel,
                     color: codeFlow.netIncomeLabel.startsWith('-')

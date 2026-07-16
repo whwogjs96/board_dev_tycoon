@@ -7,6 +7,7 @@ import '../../domain/models/project.dart';
 import '../../domain/repositories/developer_repository.dart';
 import '../../domain/repositories/game_session_repository.dart';
 import '../../domain/repositories/project_repository.dart';
+import '../../domain/repositories/welfare_repository.dart';
 import '../../domain/use_cases/write_code_use_case.dart';
 import 'workspace_ui_state.dart';
 
@@ -14,6 +15,7 @@ class WorkspaceViewModel extends ChangeNotifier {
   WorkspaceViewModel(
     this._projectRepository,
     this._developerRepository,
+    this._welfareRepository,
     this._gameSessionRepository,
     this._writeCodeUseCase,
   ) {
@@ -25,6 +27,7 @@ class WorkspaceViewModel extends ChangeNotifier {
 
   final ProjectRepository _projectRepository;
   final DeveloperRepository _developerRepository;
+  final WelfareRepository _welfareRepository;
   final GameSessionRepository _gameSessionRepository;
   final WriteCodeUseCase _writeCodeUseCase;
 
@@ -159,7 +162,9 @@ class WorkspaceViewModel extends ChangeNotifier {
     final projectInput = production - maintainedCode;
     final income = await _operatingIncome(session, maintainedCode, maintenance);
     final payrollExpense = await _payrollExpensePerSecond(session);
-    final netIncome = income - payrollExpense;
+    final welfareExpense = await _welfareExpensePerSecond(session);
+    final totalExpense = payrollExpense + welfareExpense;
+    final netIncome = income - totalExpense;
     final shortage = maintenance - maintainedCode;
 
     return CodeFlowUiModel(
@@ -170,6 +175,7 @@ class WorkspaceViewModel extends ChangeNotifier {
       projectInputLabel: '${_formatNumber(projectInput)}/s',
       incomeLabel: '+${_formatNumber(income)}/s',
       payrollExpenseLabel: '-${_formatNumber(payrollExpense)}/s',
+      welfareExpenseLabel: '-${_formatNumber(welfareExpense)}/s',
       netIncomeLabel: _formatSignedPerSecond(netIncome),
       statusLabel: shortage > 0 ? '부족 ${_formatNumber(shortage)}/s' : '안정',
       isStable: shortage <= 0,
@@ -241,6 +247,20 @@ class WorkspaceViewModel extends ChangeNotifier {
       totalSalary += developer.salary;
     }
     return totalSalary ~/ 60;
+  }
+
+  Future<int> _welfareExpensePerSecond(GameSessionState session) async {
+    if (session.activeWelfareItemIds.isEmpty) {
+      return 0;
+    }
+    final items = await _welfareRepository.getWelfareItems();
+    var total = 0;
+    for (final item in items) {
+      if (session.activeWelfareItemIds.contains(item.id)) {
+        total += item.upkeepCostPerSecond;
+      }
+    }
+    return total;
   }
 
   String _formatSignedPerSecond(int value) {

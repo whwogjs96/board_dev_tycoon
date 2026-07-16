@@ -3,9 +3,18 @@ import 'package:flutter/material.dart';
 import '../themes/app_theme.dart';
 
 class CompanyHeader extends StatelessWidget {
-  const CompanyHeader({super.key, required this.moneyLabel});
+  const CompanyHeader({
+    super.key,
+    required this.moneyLabel,
+    required this.netIncomeLabel,
+    required this.welfareScoreLabel,
+    required this.payrollExpenseLabel,
+  });
 
   final String moneyLabel;
+  final String netIncomeLabel;
+  final String welfareScoreLabel;
+  final String payrollExpenseLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -66,7 +75,12 @@ class CompanyHeader extends StatelessWidget {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-            child: _StatusStrip(moneyLabel: moneyLabel),
+            child: _StatusStrip(
+              moneyLabel: moneyLabel,
+              netIncomeLabel: netIncomeLabel,
+              welfareScoreLabel: welfareScoreLabel,
+              payrollExpenseLabel: payrollExpenseLabel,
+            ),
           ),
           const Divider(),
         ],
@@ -108,9 +122,17 @@ class CompanyHeader extends StatelessWidget {
 }
 
 class _StatusStrip extends StatelessWidget {
-  const _StatusStrip({required this.moneyLabel});
+  const _StatusStrip({
+    required this.moneyLabel,
+    required this.netIncomeLabel,
+    required this.welfareScoreLabel,
+    required this.payrollExpenseLabel,
+  });
 
   final String moneyLabel;
+  final String netIncomeLabel;
+  final String welfareScoreLabel;
+  final String payrollExpenseLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -129,8 +151,10 @@ class _StatusStrip extends StatelessWidget {
           child: _StatusItem(
             icon: Icons.trending_up_rounded,
             label: '순수익',
-            value: '+0/s',
-            color: AppColors.code,
+            value: netIncomeLabel,
+            color: netIncomeLabel.startsWith('-')
+                ? AppColors.danger
+                : AppColors.code,
           ),
         ),
         _StatusDivider(),
@@ -138,7 +162,7 @@ class _StatusStrip extends StatelessWidget {
           child: _StatusItem(
             icon: Icons.sentiment_satisfied_alt_rounded,
             label: '복지',
-            value: '0',
+            value: welfareScoreLabel,
             color: AppColors.welfare,
           ),
         ),
@@ -147,7 +171,7 @@ class _StatusStrip extends StatelessWidget {
           child: _StatusItem(
             icon: Icons.schedule_rounded,
             label: '월급',
-            value: '--:--',
+            value: payrollExpenseLabel,
             color: AppColors.warning,
           ),
         ),

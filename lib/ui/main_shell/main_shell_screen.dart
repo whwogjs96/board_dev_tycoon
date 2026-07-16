@@ -55,7 +55,12 @@ class _MainShellScreenState extends State<MainShellScreen> {
             final useRail = constraints.maxWidth >= 900;
             final content = Column(
               children: [
-                CompanyHeader(moneyLabel: widget.viewModel.moneyLabel),
+                CompanyHeader(
+                  moneyLabel: widget.viewModel.moneyLabel,
+                  netIncomeLabel: widget.viewModel.netIncomeLabel,
+                  welfareScoreLabel: widget.viewModel.welfareScoreLabel,
+                  payrollExpenseLabel: widget.viewModel.payrollExpenseLabel,
+                ),
                 Expanded(
                   child: IndexedStack(
                     index: selectedIndex,

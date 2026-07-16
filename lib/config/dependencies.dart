@@ -13,6 +13,7 @@ import '../domain/repositories/project_repository.dart';
 import '../domain/repositories/welfare_repository.dart';
 import '../domain/services/auto_code_production_service.dart';
 import '../domain/services/payroll_expense_service.dart';
+import '../domain/services/welfare_expense_service.dart';
 import '../domain/use_cases/developer_employment_use_cases.dart';
 import '../domain/use_cases/generate_developer_candidates_use_case.dart';
 import '../domain/use_cases/repay_payroll_debt_use_case.dart';
@@ -59,6 +60,10 @@ class AppDependencies {
       gameSessionRepository,
       developerRepository,
     );
+    welfareExpenseService = WelfareExpenseService(
+      gameSessionRepository,
+      welfareRepository,
+    );
     hireDeveloperUseCase = HireDeveloperUseCase(
       developerRepository,
       gameSessionRepository,
@@ -88,7 +93,12 @@ class AppDependencies {
       projectRepository,
       gameSessionRepository,
     );
-    mainShellViewModel = MainShellViewModel(gameSessionRepository);
+    mainShellViewModel = MainShellViewModel(
+      gameSessionRepository,
+      developerRepository,
+      projectRepository,
+      welfareRepository,
+    );
     developersViewModel = DevelopersViewModel(
       generateDeveloperCandidatesUseCase,
       hireDeveloperUseCase,
@@ -106,6 +116,7 @@ class AppDependencies {
     workspaceViewModel = WorkspaceViewModel(
       projectRepository,
       developerRepository,
+      welfareRepository,
       gameSessionRepository,
       writeCodeUseCase,
     );
@@ -148,6 +159,7 @@ class AppDependencies {
   void startRuntimeServices() {
     autoCodeProductionService.start();
     payrollExpenseService.start();
+    welfareExpenseService.start();
   }
 
   factory AppDependencies.inMemory() {
@@ -173,6 +185,7 @@ class AppDependencies {
   late final TerminateOperatingProjectUseCase terminateOperatingProjectUseCase;
   late final AutoCodeProductionService autoCodeProductionService;
   late final PayrollExpenseService payrollExpenseService;
+  late final WelfareExpenseService welfareExpenseService;
   late final HireDeveloperUseCase hireDeveloperUseCase;
   late final FireDeveloperUseCase fireDeveloperUseCase;
   late final RefreshDeveloperCandidatesUseCase
@@ -194,6 +207,7 @@ class AppDependencies {
   void dispose() {
     autoCodeProductionService.dispose();
     payrollExpenseService.dispose();
+    welfareExpenseService.dispose();
     mainShellViewModel.dispose();
     developersViewModel.dispose();
     projectsViewModel.dispose();
