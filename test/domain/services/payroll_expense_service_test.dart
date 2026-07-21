@@ -5,8 +5,10 @@ import 'package:board_dev_tycoon/domain/models/developer_part.dart';
 import 'package:board_dev_tycoon/domain/models/game_session_state.dart';
 import 'package:board_dev_tycoon/domain/models/payroll_debt_state.dart';
 import 'package:board_dev_tycoon/domain/models/payroll_priority.dart';
+import 'package:board_dev_tycoon/domain/models/welfare_effect.dart';
 import 'package:board_dev_tycoon/domain/repositories/developer_repository.dart';
 import 'package:board_dev_tycoon/domain/services/payroll_expense_service.dart';
+import 'package:board_dev_tycoon/domain/services/welfare_effect_calculator.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -97,6 +99,31 @@ void main() {
       context.dispose();
     });
 
+    test('활성 복지의 체불 속도 감소 효과를 체불 증가량에 반영한다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          money: 1,
+          hiredDeveloperIds: const {'alpha_dev', 'beta_dev', 'gamma_dev'},
+        ),
+        developers: _equalPriorityDevelopers,
+        welfareEffectCalculator: const _FixedWelfareEffectCalculator({
+          WelfareEffectType.payrollDebtSpeedPercent: 50,
+        }),
+      );
+
+      final result = await context.service.tick();
+
+      expect(result.expense, 6);
+      expect(result.unpaid, 5);
+      expect(result.debtIncreases, {
+        'alpha_dev': 1,
+        'beta_dev': 1,
+        'gamma_dev': 1,
+      });
+
+      context.dispose();
+    });
+
     test('생성형 고용 개발자 스냅샷의 월급도 반영한다', () async {
       final generatedDeveloper = Developer(
         id: 'candidate_web',
@@ -128,9 +155,7 @@ void main() {
         initialState: GameSessionState(
           money: 20,
           hiredDeveloperIds: const {'web_dev'},
-          payrollDebts: const {
-            'web_dev': PayrollDebtState(unpaidAmount: 240),
-          },
+          payrollDebts: const {'web_dev': PayrollDebtState(unpaidAmount: 240)},
         ),
       );
 
@@ -210,9 +235,7 @@ void main() {
         initialState: GameSessionState(
           money: 20,
           hiredDeveloperIds: const {'web_dev'},
-          payrollDebts: const {
-            'web_dev': PayrollDebtState(unpaidAmount: 360),
-          },
+          payrollDebts: const {'web_dev': PayrollDebtState(unpaidAmount: 360)},
         ),
       );
 
@@ -265,11 +288,14 @@ final class _TestContext {
   _TestContext({
     required GameSessionState initialState,
     List<Developer>? developers,
+    WelfareEffectCalculator welfareEffectCalculator =
+        const NoWelfareEffectCalculator(),
   }) {
     session = InMemoryGameSessionRepository(initialState: initialState);
     service = PayrollExpenseService(
       session,
       _FakeDeveloperRepository(developers ?? _developers),
+      welfareEffectCalculator: welfareEffectCalculator,
     );
   }
 
@@ -280,6 +306,15 @@ final class _TestContext {
     service.dispose();
     session.dispose();
   }
+}
+
+final class _FixedWelfareEffectCalculator implements WelfareEffectCalculator {
+  const _FixedWelfareEffectCalculator(this.values);
+
+  final Map<WelfareEffectType, int> values;
+
+  @override
+  Future<int> totalPercent(WelfareEffectType type) async => values[type] ?? 0;
 }
 
 final _developers = <Developer>[

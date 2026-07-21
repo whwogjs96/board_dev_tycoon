@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../domain/models/game_session_state.dart';
+import '../../domain/models/welfare_effect.dart';
 import '../../domain/repositories/developer_repository.dart';
 import '../../domain/repositories/game_session_repository.dart';
 import '../../domain/repositories/project_repository.dart';
 import '../../domain/repositories/welfare_repository.dart';
+import '../../domain/services/welfare_effect_calculator.dart';
 
 class MainShellViewModel extends ChangeNotifier {
   MainShellViewModel(
@@ -14,6 +16,7 @@ class MainShellViewModel extends ChangeNotifier {
     this._developerRepository,
     this._projectRepository,
     this._welfareRepository,
+    this._welfareEffectCalculator,
   ) {
     final session = _gameSessionRepository.currentState;
     _money = session.money;
@@ -28,6 +31,7 @@ class MainShellViewModel extends ChangeNotifier {
   final DeveloperRepository _developerRepository;
   final ProjectRepository _projectRepository;
   final WelfareRepository _welfareRepository;
+  final WelfareEffectCalculator _welfareEffectCalculator;
 
   late final StreamSubscription<GameSessionState> _sessionSubscription;
   int _selectedIndex = 0;
@@ -95,7 +99,10 @@ class MainShellViewModel extends ChangeNotifier {
       }
       total += developer.codePerSecond;
     }
-    return total;
+    final bonusPercent = await _welfareEffectCalculator.totalPercent(
+      WelfareEffectType.developerCodePercent,
+    );
+    return applyPercentBonus(total, bonusPercent);
   }
 
   Future<int> _totalMaintenanceCodePerSecond(GameSessionState session) async {

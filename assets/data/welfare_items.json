@@ -35,7 +35,13 @@
       "purchaseCost": 5200,
       "welfareScore": 28,
       "upkeepCostPerSecond": 10,
-      "unlockConditionIds": ["unlock_b_grade"]
+      "unlockConditionIds": ["unlock_b_grade"],
+      "effects": [
+        {
+          "type": "developerCodePercent",
+          "value": 5
+        }
+      ]
     },
     {
       "id": "remote_work",
@@ -53,7 +59,13 @@
       "purchaseCost": 10000,
       "welfareScore": 45,
       "upkeepCostPerSecond": 22,
-      "unlockConditionIds": ["unlock_a_grade"]
+      "unlockConditionIds": ["unlock_a_grade"],
+      "effects": [
+        {
+          "type": "payrollDebtSpeedPercent",
+          "value": 5
+        }
+      ]
     },
     {
       "id": "health_checkup",

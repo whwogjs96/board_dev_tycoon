@@ -4,10 +4,12 @@ import 'package:flutter/foundation.dart';
 
 import '../../domain/models/game_session_state.dart';
 import '../../domain/models/project.dart';
+import '../../domain/models/welfare_effect.dart';
 import '../../domain/repositories/developer_repository.dart';
 import '../../domain/repositories/game_session_repository.dart';
 import '../../domain/repositories/project_repository.dart';
 import '../../domain/repositories/welfare_repository.dart';
+import '../../domain/services/welfare_effect_calculator.dart';
 import '../../domain/use_cases/write_code_use_case.dart';
 import 'workspace_ui_state.dart';
 
@@ -17,8 +19,10 @@ class WorkspaceViewModel extends ChangeNotifier {
     this._developerRepository,
     this._welfareRepository,
     this._gameSessionRepository,
-    this._writeCodeUseCase,
-  ) {
+    this._writeCodeUseCase, {
+    WelfareEffectCalculator welfareEffectCalculator =
+        const NoWelfareEffectCalculator(),
+  }) : _welfareEffectCalculator = welfareEffectCalculator {
     _sessionSubscription = _gameSessionRepository.stateChanges.listen(
       _onSessionChanged,
     );
@@ -30,6 +34,7 @@ class WorkspaceViewModel extends ChangeNotifier {
   final WelfareRepository _welfareRepository;
   final GameSessionRepository _gameSessionRepository;
   final WriteCodeUseCase _writeCodeUseCase;
+  final WelfareEffectCalculator _welfareEffectCalculator;
 
   late final StreamSubscription<GameSessionState> _sessionSubscription;
   WorkspaceUiState _state = const WorkspaceUiState.loading();
@@ -193,7 +198,10 @@ class WorkspaceViewModel extends ChangeNotifier {
       }
       total += developer.codePerSecond;
     }
-    return total;
+    final bonusPercent = await _welfareEffectCalculator.totalPercent(
+      WelfareEffectType.developerCodePercent,
+    );
+    return applyPercentBonus(total, bonusPercent);
   }
 
   Future<int> _totalMaintenanceCodePerSecond(GameSessionState session) async {

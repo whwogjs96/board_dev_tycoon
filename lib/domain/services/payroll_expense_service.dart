@@ -5,17 +5,21 @@ import '../models/developer.dart';
 import '../models/developer_grade.dart';
 import '../models/payroll_debt_state.dart';
 import '../models/payroll_priority.dart';
+import '../models/welfare_effect.dart';
 import '../repositories/developer_repository.dart';
 import '../repositories/game_session_repository.dart';
+import 'welfare_effect_calculator.dart';
 
 class PayrollExpenseService {
   PayrollExpenseService(
     this._gameSessionRepository,
     this._developerRepository, {
+    WelfareEffectCalculator welfareEffectCalculator =
+        const NoWelfareEffectCalculator(),
     this.tickInterval = const Duration(seconds: 1),
     this.payPeriod = const Duration(seconds: 60),
     this.resignationCountdownDuration = const Duration(seconds: 60),
-  }) {
+  }) : _welfareEffectCalculator = welfareEffectCalculator {
     if (payPeriod.inSeconds <= 0) {
       throw ArgumentError.value(
         payPeriod,
@@ -34,6 +38,7 @@ class PayrollExpenseService {
 
   final GameSessionRepository _gameSessionRepository;
   final DeveloperRepository _developerRepository;
+  final WelfareEffectCalculator _welfareEffectCalculator;
   final Duration tickInterval;
   final Duration payPeriod;
   final Duration resignationCountdownDuration;
@@ -86,10 +91,11 @@ class PayrollExpenseService {
       final payrollDebts = Map<String, PayrollDebtState>.of(
         latestState.payrollDebts,
       );
-      final debtIncreases = _allocateUnpaid(
-        payrollDues,
-        unpaid,
-        latestState.payrollPriorities,
+      final debtIncreases = _applyPayrollDebtSpeedReduction(
+        _allocateUnpaid(payrollDues, unpaid, latestState.payrollPriorities),
+        await _welfareEffectCalculator.totalPercent(
+          WelfareEffectType.payrollDebtSpeedPercent,
+        ),
       );
       for (final entry in debtIncreases.entries) {
         final currentDebt = payrollDebts[entry.key];
@@ -237,6 +243,23 @@ class PayrollExpenseService {
     }
     allocations.removeWhere((_, amount) => amount <= 0);
     return Map.unmodifiable(allocations);
+  }
+
+  Map<String, int> _applyPayrollDebtSpeedReduction(
+    Map<String, int> debtIncreases,
+    int reductionPercent,
+  ) {
+    if (debtIncreases.isEmpty || reductionPercent <= 0) {
+      return debtIncreases;
+    }
+    final reduced = <String, int>{};
+    for (final entry in debtIncreases.entries) {
+      final amount = applyPercentReduction(entry.value, reductionPercent);
+      if (amount > 0) {
+        reduced[entry.key] = amount;
+      }
+    }
+    return Map.unmodifiable(reduced);
   }
 
   _PayrollDebtRiskResult _applyPayrollDebtRisk(

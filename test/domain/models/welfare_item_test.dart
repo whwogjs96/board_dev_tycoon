@@ -1,4 +1,5 @@
 import 'package:board_dev_tycoon/domain/models/welfare_item.dart';
+import 'package:board_dev_tycoon/domain/models/welfare_effect.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -16,6 +17,34 @@ void main() {
       expect(item.id, 'coffee_machine');
       expect(item.welfareScore, 5);
       expect(item.upkeepCostPerSecond, 1);
+    });
+
+    test('복지 효과를 저장한다', () {
+      final item = WelfareItem(
+        id: 'high_end_pc',
+        name: '고성능 개발 PC',
+        description: '생산량 보너스',
+        purchaseCost: 5200,
+        welfareScore: 28,
+        upkeepCostPerSecond: 10,
+        effects: [
+          WelfareEffect(type: WelfareEffectType.developerCodePercent, value: 5),
+        ],
+      );
+
+      expect(item.effects, hasLength(1));
+      expect(item.effects.first.type, WelfareEffectType.developerCodePercent);
+      expect(item.effects.first.value, 5);
+    });
+
+    test('0 이하 복지 효과 값을 거부한다', () {
+      expect(
+        () => WelfareEffect(
+          type: WelfareEffectType.developerCodePercent,
+          value: 0,
+        ),
+        throwsArgumentError,
+      );
     });
 
     test('모든 복지는 0보다 큰 지속 비용이 필요하다', () {

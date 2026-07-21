@@ -30,6 +30,7 @@ class WelfareItemUiModel {
     required this.purchaseCostLabel,
     required this.welfareScoreLabel,
     required this.upkeepCostLabel,
+    required this.effectLabels,
     required this.isOwned,
     required this.isActive,
     required this.canPurchase,
@@ -43,6 +44,7 @@ class WelfareItemUiModel {
   final String purchaseCostLabel;
   final String welfareScoreLabel;
   final String upkeepCostLabel;
+  final List<String> effectLabels;
   final bool isOwned;
   final bool isActive;
   final bool canPurchase;

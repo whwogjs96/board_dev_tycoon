@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../domain/models/game_session_state.dart';
+import '../../domain/models/welfare_effect.dart';
 import '../../domain/models/welfare_item.dart';
 import '../../domain/models/welfare_shutdown_priority.dart';
 import '../../domain/repositories/game_session_repository.dart';
@@ -135,6 +136,7 @@ class CompanyViewModel extends ChangeNotifier {
       purchaseCostLabel: _formatNumber(item.purchaseCost),
       welfareScoreLabel: _formatNumber(item.welfareScore),
       upkeepCostLabel: _formatNumber(item.upkeepCostPerSecond),
+      effectLabels: List.unmodifiable(item.effects.map(_effectLabel)),
       isOwned: isOwned,
       isActive: isActive,
       canPurchase: !isOwned && _session.money >= item.purchaseCost,
@@ -185,6 +187,18 @@ class CompanyViewModel extends ChangeNotifier {
       WelfareShutdownPriority.early => '먼저 끔',
       WelfareShutdownPriority.normal => '기본',
       WelfareShutdownPriority.protected => '보호',
+    };
+  }
+
+  String _effectLabel(WelfareEffect effect) {
+    return switch (effect.type) {
+      WelfareEffectType.developerCodePercent => '개발자 코드 +${effect.value}%',
+      WelfareEffectType.payrollDebtSpeedPercent => '체불 누적 -${effect.value}%',
+      WelfareEffectType.candidateHighGradeChancePercent =>
+        '고급 후보 확률 +${effect.value}%',
+      WelfareEffectType.clickCodePercent => '클릭 코드 +${effect.value}%',
+      WelfareEffectType.resignationCountdownPercent =>
+        '퇴사 카운트다운 +${effect.value}%',
     };
   }
 

@@ -6,9 +6,11 @@ import 'package:board_dev_tycoon/domain/models/game_session_state.dart';
 import 'package:board_dev_tycoon/domain/models/project.dart';
 import 'package:board_dev_tycoon/domain/models/project_difficulty.dart';
 import 'package:board_dev_tycoon/domain/models/project_grade.dart';
+import 'package:board_dev_tycoon/domain/models/welfare_effect.dart';
 import 'package:board_dev_tycoon/domain/repositories/developer_repository.dart';
 import 'package:board_dev_tycoon/domain/repositories/project_repository.dart';
 import 'package:board_dev_tycoon/domain/services/auto_code_production_service.dart';
+import 'package:board_dev_tycoon/domain/services/welfare_effect_calculator.dart';
 import 'package:board_dev_tycoon/domain/use_cases/write_code_use_case.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -105,6 +107,26 @@ void main() {
       context.dispose();
     });
 
+    test('활성 복지의 개발자 코드 생산량 보너스를 반영한다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          activeProjectId: 'landing_page',
+          hiredDeveloperIds: const {'web_dev', 'server_dev'},
+        ),
+        welfareEffectCalculator: const _FixedWelfareEffectCalculator({
+          WelfareEffectType.developerCodePercent: 100,
+        }),
+      );
+
+      final result = await context.service.tick();
+
+      expect(result.producedCode, 24);
+      expect(result.appliedCode, 24);
+      expect(context.session.currentState.progressFor('landing_page'), 24);
+
+      context.dispose();
+    });
+
     test('자동 코드로 프로젝트를 완료할 수 있다', () async {
       final context = _TestContext(
         initialState: GameSessionState(
@@ -144,13 +166,18 @@ void main() {
 }
 
 final class _TestContext {
-  _TestContext({required GameSessionState initialState}) {
+  _TestContext({
+    required GameSessionState initialState,
+    WelfareEffectCalculator welfareEffectCalculator =
+        const NoWelfareEffectCalculator(),
+  }) {
     session = InMemoryGameSessionRepository(initialState: initialState);
     service = AutoCodeProductionService(
       session,
       _FakeDeveloperRepository(_developers),
       _FakeProjectRepository(_projects),
       WriteCodeUseCase(_FakeProjectRepository(_projects), session),
+      welfareEffectCalculator: welfareEffectCalculator,
     );
   }
 
@@ -161,6 +188,15 @@ final class _TestContext {
     service.dispose();
     session.dispose();
   }
+}
+
+final class _FixedWelfareEffectCalculator implements WelfareEffectCalculator {
+  const _FixedWelfareEffectCalculator(this.values);
+
+  final Map<WelfareEffectType, int> values;
+
+  @override
+  Future<int> totalPercent(WelfareEffectType type) async => values[type] ?? 0;
 }
 
 final _developers = <Developer>[

@@ -1,4 +1,5 @@
 import '../../domain/models/welfare_item.dart';
+import '../../domain/models/welfare_effect.dart';
 
 final class WelfareCatalogDto {
   const WelfareCatalogDto({required this.schemaVersion, required this.items});
@@ -41,6 +42,7 @@ final class WelfareItemDto {
     required this.welfareScore,
     required this.upkeepCostPerSecond,
     required this.unlockConditionIds,
+    required this.effects,
   });
 
   factory WelfareItemDto.fromJson(Map<String, Object?> json) {
@@ -57,6 +59,7 @@ final class WelfareItemDto {
         'unlockConditionIds',
         context: id,
       ),
+      effects: _readEffectList(json, 'effects', context: id),
     );
   }
 
@@ -67,6 +70,7 @@ final class WelfareItemDto {
   final int welfareScore;
   final int upkeepCostPerSecond;
   final List<String> unlockConditionIds;
+  final List<WelfareEffectDto> effects;
 
   WelfareItem toDomain() {
     return WelfareItem(
@@ -77,7 +81,28 @@ final class WelfareItemDto {
       welfareScore: welfareScore,
       upkeepCostPerSecond: upkeepCostPerSecond,
       unlockConditionIds: unlockConditionIds,
+      effects: effects
+          .map((effect) => effect.toDomain())
+          .toList(growable: false),
     );
+  }
+}
+
+final class WelfareEffectDto {
+  const WelfareEffectDto({required this.type, required this.value});
+
+  factory WelfareEffectDto.fromJson(Map<String, Object?> json, String context) {
+    return WelfareEffectDto(
+      type: _readEffectType(json, 'type', context: context),
+      value: _readInt(json, 'value', context: context),
+    );
+  }
+
+  final WelfareEffectType type;
+  final int value;
+
+  WelfareEffect toDomain() {
+    return WelfareEffect(type: type, value: value);
   }
 }
 
@@ -120,4 +145,46 @@ List<String> _readStringList(
       return item;
     }),
   );
+}
+
+List<WelfareEffectDto> _readEffectList(
+  Map<String, Object?> json,
+  String key, {
+  required String context,
+}) {
+  final value = json[key];
+  if (value == null) {
+    return const [];
+  }
+  if (value is! List<Object?>) {
+    throw FormatException('[$context] "$key"는 배열이어야 합니다.');
+  }
+
+  return List.unmodifiable(
+    value.indexed.map((entry) {
+      final (index, item) = entry;
+      if (item is! Map<String, Object?>) {
+        throw FormatException('[$context] $key[$index]는 객체여야 합니다.');
+      }
+      return WelfareEffectDto.fromJson(item, '$context.$key[$index]');
+    }),
+  );
+}
+
+WelfareEffectType _readEffectType(
+  Map<String, Object?> json,
+  String key, {
+  required String context,
+}) {
+  final value = _readString(json, key, context: context);
+  return switch (value) {
+    'developerCodePercent' => WelfareEffectType.developerCodePercent,
+    'payrollDebtSpeedPercent' => WelfareEffectType.payrollDebtSpeedPercent,
+    'candidateHighGradeChancePercent' =>
+      WelfareEffectType.candidateHighGradeChancePercent,
+    'clickCodePercent' => WelfareEffectType.clickCodePercent,
+    'resignationCountdownPercent' =>
+      WelfareEffectType.resignationCountdownPercent,
+    _ => throw FormatException('[$context] 지원하지 않는 복지 효과 타입입니다: $value'),
+  };
 }

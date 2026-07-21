@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import '../models/game_session_state.dart';
+import '../models/welfare_effect.dart';
 import '../repositories/developer_repository.dart';
 import '../repositories/game_session_repository.dart';
 import '../repositories/project_repository.dart';
+import 'welfare_effect_calculator.dart';
 import '../use_cases/write_code_use_case.dart';
 
 class AutoCodeProductionService {
@@ -12,13 +14,16 @@ class AutoCodeProductionService {
     this._developerRepository,
     this._projectRepository,
     this._writeCodeUseCase, {
+    WelfareEffectCalculator welfareEffectCalculator =
+        const NoWelfareEffectCalculator(),
     this.tickInterval = const Duration(seconds: 1),
-  });
+  }) : _welfareEffectCalculator = welfareEffectCalculator;
 
   final GameSessionRepository _gameSessionRepository;
   final DeveloperRepository _developerRepository;
   final ProjectRepository _projectRepository;
   final WriteCodeUseCase _writeCodeUseCase;
+  final WelfareEffectCalculator _welfareEffectCalculator;
   final Duration tickInterval;
 
   Timer? _timer;
@@ -99,7 +104,10 @@ class AutoCodeProductionService {
       }
       total += developer.codePerSecond;
     }
-    return total;
+    final bonusPercent = await _welfareEffectCalculator.totalPercent(
+      WelfareEffectType.developerCodePercent,
+    );
+    return applyPercentBonus(total, bonusPercent);
   }
 
   Future<_MaintenanceSummary> _calculateMaintenance(

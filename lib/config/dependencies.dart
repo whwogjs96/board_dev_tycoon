@@ -13,6 +13,7 @@ import '../domain/repositories/project_repository.dart';
 import '../domain/repositories/welfare_repository.dart';
 import '../domain/services/auto_code_production_service.dart';
 import '../domain/services/payroll_expense_service.dart';
+import '../domain/services/welfare_effect_calculator.dart';
 import '../domain/services/welfare_expense_service.dart';
 import '../domain/use_cases/developer_employment_use_cases.dart';
 import '../domain/use_cases/generate_developer_candidates_use_case.dart';
@@ -46,6 +47,10 @@ class AppDependencies {
       projectRepository,
       gameSessionRepository,
     );
+    welfareEffectCalculator = ActiveWelfareEffectCalculator(
+      gameSessionRepository,
+      welfareRepository,
+    );
     terminateOperatingProjectUseCase = TerminateOperatingProjectUseCase(
       projectRepository,
       gameSessionRepository,
@@ -55,10 +60,12 @@ class AppDependencies {
       developerRepository,
       projectRepository,
       writeCodeUseCase,
+      welfareEffectCalculator: welfareEffectCalculator,
     );
     payrollExpenseService = PayrollExpenseService(
       gameSessionRepository,
       developerRepository,
+      welfareEffectCalculator: welfareEffectCalculator,
     );
     welfareExpenseService = WelfareExpenseService(
       gameSessionRepository,
@@ -98,6 +105,7 @@ class AppDependencies {
       developerRepository,
       projectRepository,
       welfareRepository,
+      welfareEffectCalculator,
     );
     developersViewModel = DevelopersViewModel(
       generateDeveloperCandidatesUseCase,
@@ -119,6 +127,7 @@ class AppDependencies {
       welfareRepository,
       gameSessionRepository,
       writeCodeUseCase,
+      welfareEffectCalculator: welfareEffectCalculator,
     );
     companyViewModel = CompanyViewModel(
       welfareRepository,
@@ -183,6 +192,7 @@ class AppDependencies {
   late final StartProjectUseCase startProjectUseCase;
   late final WriteCodeUseCase writeCodeUseCase;
   late final TerminateOperatingProjectUseCase terminateOperatingProjectUseCase;
+  late final ActiveWelfareEffectCalculator welfareEffectCalculator;
   late final AutoCodeProductionService autoCodeProductionService;
   late final PayrollExpenseService payrollExpenseService;
   late final WelfareExpenseService welfareExpenseService;

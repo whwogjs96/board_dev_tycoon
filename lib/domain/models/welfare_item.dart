@@ -1,3 +1,5 @@
+import 'welfare_effect.dart';
+
 final class WelfareItem {
   WelfareItem({
     required this.id,
@@ -7,7 +9,9 @@ final class WelfareItem {
     required this.welfareScore,
     required this.upkeepCostPerSecond,
     List<String> unlockConditionIds = const [],
-  }) : unlockConditionIds = List.unmodifiable(unlockConditionIds) {
+    List<WelfareEffect> effects = const [],
+  }) : unlockConditionIds = List.unmodifiable(unlockConditionIds),
+       effects = List.unmodifiable(effects) {
     if (id.trim().isEmpty) {
       throw ArgumentError.value(id, 'id', '복지 ID는 비어 있을 수 없습니다.');
     }
@@ -62,4 +66,5 @@ final class WelfareItem {
   final int welfareScore;
   final int upkeepCostPerSecond;
   final List<String> unlockConditionIds;
+  final List<WelfareEffect> effects;
 }

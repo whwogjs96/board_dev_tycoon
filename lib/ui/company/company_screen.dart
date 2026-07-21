@@ -348,6 +348,11 @@ class _WelfareCard extends StatelessWidget {
                   icon: Icons.payments_outlined,
                   label: '유지 ${item.upkeepCostLabel}/s',
                 ),
+                for (final effectLabel in item.effectLabels)
+                  _InfoPill(
+                    icon: Icons.auto_awesome_rounded,
+                    label: effectLabel,
+                  ),
               ],
             ),
             const SizedBox(height: 14),
