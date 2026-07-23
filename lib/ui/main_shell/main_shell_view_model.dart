@@ -21,6 +21,8 @@ class MainShellViewModel extends ChangeNotifier {
     final session = _gameSessionRepository.currentState;
     _money = session.money;
     _welfareScore = session.welfareScore;
+    _welfareAutoDisableNotificationsEnabled =
+        session.welfareAutoDisableNotificationsEnabled;
     _sessionSubscription = _gameSessionRepository.stateChanges.listen(
       _onSessionChanged,
     );
@@ -39,6 +41,7 @@ class MainShellViewModel extends ChangeNotifier {
   int _netIncome = 0;
   int _welfareScore = 0;
   int _payrollExpense = 0;
+  bool _welfareAutoDisableNotificationsEnabled = true;
   int _refreshVersion = 0;
   bool _isDisposed = false;
 
@@ -47,6 +50,8 @@ class MainShellViewModel extends ChangeNotifier {
   String get netIncomeLabel => _formatSignedPerSecond(_netIncome);
   String get welfareScoreLabel => _formatNumber(_welfareScore);
   String get payrollExpenseLabel => '-${_formatNumber(_payrollExpense)}/s';
+  bool get welfareAutoDisableNotificationsEnabled =>
+      _welfareAutoDisableNotificationsEnabled;
 
   void selectTab(int index) {
     if (_selectedIndex == index) {
@@ -77,7 +82,9 @@ class MainShellViewModel extends ChangeNotifier {
         _money != session.money ||
         _netIncome != netIncome ||
         _welfareScore != session.welfareScore ||
-        _payrollExpense != payrollExpense;
+        _payrollExpense != payrollExpense ||
+        _welfareAutoDisableNotificationsEnabled !=
+            session.welfareAutoDisableNotificationsEnabled;
     if (!didChange) {
       return;
     }
@@ -85,6 +92,8 @@ class MainShellViewModel extends ChangeNotifier {
     _netIncome = netIncome;
     _welfareScore = session.welfareScore;
     _payrollExpense = payrollExpense;
+    _welfareAutoDisableNotificationsEnabled =
+        session.welfareAutoDisableNotificationsEnabled;
     notifyListeners();
   }
 

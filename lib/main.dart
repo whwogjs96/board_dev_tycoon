@@ -91,6 +91,9 @@ class _BoardDevTycoonAppState extends State<BoardDevTycoonApp>
         projectsViewModel: widget.dependencies.projectsViewModel,
         workspaceViewModel: widget.dependencies.workspaceViewModel,
         companyViewModel: widget.dependencies.companyViewModel,
+        settingsViewModel: widget.dependencies.settingsViewModel,
+        welfareExpenseNotifications:
+            widget.dependencies.welfareExpenseService.notifications,
       ),
     );
   }

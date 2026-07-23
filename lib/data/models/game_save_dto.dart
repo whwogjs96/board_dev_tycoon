@@ -20,6 +20,7 @@ class GameSaveDto {
     Set<String> ownedWelfareItemIds = const {},
     Set<String> activeWelfareItemIds = const {},
     Map<String, WelfareShutdownPriority> welfareShutdownPriorities = const {},
+    this.welfareAutoDisableNotificationsEnabled = true,
     Map<String, PayrollPriority> payrollPriorities = const {},
     Map<String, PayrollDebtState> payrollDebts = const {},
     required this.lastSavedAt,
@@ -55,6 +56,8 @@ class GameSaveDto {
       ownedWelfareItemIds: this.ownedWelfareItemIds,
       activeWelfareItemIds: this.activeWelfareItemIds,
       welfareShutdownPriorities: this.welfareShutdownPriorities,
+      welfareAutoDisableNotificationsEnabled:
+          welfareAutoDisableNotificationsEnabled,
       payrollPriorities: this.payrollPriorities,
       payrollDebts: this.payrollDebts,
     );
@@ -83,6 +86,8 @@ class GameSaveDto {
       ownedWelfareItemIds: state.ownedWelfareItemIds,
       activeWelfareItemIds: state.activeWelfareItemIds,
       welfareShutdownPriorities: state.welfareShutdownPriorities,
+      welfareAutoDisableNotificationsEnabled:
+          state.welfareAutoDisableNotificationsEnabled,
       payrollPriorities: state.payrollPriorities,
       payrollDebts: state.payrollDebts,
       lastSavedAt: savedAt.toUtc(),
@@ -119,6 +124,11 @@ class GameSaveDto {
         json,
         'welfareShutdownPriorities',
       ),
+      welfareAutoDisableNotificationsEnabled: _readOptionalBool(
+        json,
+        'welfareAutoDisableNotificationsEnabled',
+        defaultValue: true,
+      ),
       payrollPriorities: _readOptionalPayrollPriorities(
         json,
         'payrollPriorities',
@@ -144,6 +154,7 @@ class GameSaveDto {
   final Set<String> ownedWelfareItemIds;
   final Set<String> activeWelfareItemIds;
   final Map<String, WelfareShutdownPriority> welfareShutdownPriorities;
+  final bool welfareAutoDisableNotificationsEnabled;
   final Map<String, PayrollPriority> payrollPriorities;
   final Map<String, PayrollDebtState> payrollDebts;
   final DateTime lastSavedAt;
@@ -170,6 +181,8 @@ class GameSaveDto {
       'welfareShutdownPriorities': welfareShutdownPriorities.map(
         (id, priority) => MapEntry(id, priority.name),
       ),
+      'welfareAutoDisableNotificationsEnabled':
+          welfareAutoDisableNotificationsEnabled,
       'payrollPriorities': payrollPriorities.map(
         (id, priority) => MapEntry(id, priority.name),
       ),
@@ -202,6 +215,8 @@ class GameSaveDto {
       ownedWelfareItemIds: ownedWelfareItemIds,
       activeWelfareItemIds: activeWelfareItemIds,
       welfareShutdownPriorities: welfareShutdownPriorities,
+      welfareAutoDisableNotificationsEnabled:
+          welfareAutoDisableNotificationsEnabled,
       payrollPriorities: payrollPriorities,
       payrollDebts: payrollDebts,
     );
@@ -225,6 +240,21 @@ int _readOptionalInt(
     return defaultValue;
   }
   return _readInt(json, key);
+}
+
+bool _readOptionalBool(
+  Map<String, Object?> json,
+  String key, {
+  required bool defaultValue,
+}) {
+  if (!json.containsKey(key)) {
+    return defaultValue;
+  }
+  final value = json[key];
+  if (value is! bool) {
+    throw FormatException('"$key"는 bool이어야 합니다.');
+  }
+  return value;
 }
 
 String? _readNullableString(Map<String, Object?> json, String key) {

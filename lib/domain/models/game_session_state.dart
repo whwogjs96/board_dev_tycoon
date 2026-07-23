@@ -18,6 +18,7 @@ class GameSessionState {
     Set<String> ownedWelfareItemIds = const {},
     Set<String> activeWelfareItemIds = const {},
     Map<String, WelfareShutdownPriority> welfareShutdownPriorities = const {},
+    this.welfareAutoDisableNotificationsEnabled = true,
     Map<String, PayrollPriority> payrollPriorities = const {},
     Map<String, PayrollDebtState> payrollDebts = const {},
   }) : projectProgress = Map.unmodifiable(projectProgress),
@@ -94,6 +95,7 @@ class GameSessionState {
   final Set<String> ownedWelfareItemIds;
   final Set<String> activeWelfareItemIds;
   final Map<String, WelfareShutdownPriority> welfareShutdownPriorities;
+  final bool welfareAutoDisableNotificationsEnabled;
   final Map<String, PayrollPriority> payrollPriorities;
   final Map<String, PayrollDebtState> payrollDebts;
 
@@ -119,6 +121,7 @@ class GameSessionState {
     Set<String>? ownedWelfareItemIds,
     Set<String>? activeWelfareItemIds,
     Map<String, WelfareShutdownPriority>? welfareShutdownPriorities,
+    bool? welfareAutoDisableNotificationsEnabled,
     Map<String, PayrollPriority>? payrollPriorities,
     Map<String, PayrollDebtState>? payrollDebts,
   }) {
@@ -141,6 +144,9 @@ class GameSessionState {
       activeWelfareItemIds: activeWelfareItemIds ?? this.activeWelfareItemIds,
       welfareShutdownPriorities:
           welfareShutdownPriorities ?? this.welfareShutdownPriorities,
+      welfareAutoDisableNotificationsEnabled:
+          welfareAutoDisableNotificationsEnabled ??
+          this.welfareAutoDisableNotificationsEnabled,
       payrollPriorities: payrollPriorities ?? this.payrollPriorities,
       payrollDebts: payrollDebts ?? this.payrollDebts,
     );

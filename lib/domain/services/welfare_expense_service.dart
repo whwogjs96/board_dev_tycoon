@@ -17,11 +17,15 @@ class WelfareExpenseService {
   final WelfareRepository _welfareRepository;
   final Duration tickInterval;
 
+  final _notificationController =
+      StreamController<WelfareExpenseNotification>.broadcast();
   Timer? _timer;
   bool _isTicking = false;
   bool _isDisposed = false;
 
   bool get isRunning => _timer != null;
+  Stream<WelfareExpenseNotification> get notifications =>
+      _notificationController.stream;
 
   void start() {
     if (_isDisposed || _timer != null) {
@@ -67,6 +71,7 @@ class WelfareExpenseService {
           welfareScore: shutdown.welfareScore,
         ),
       );
+      _notifyDisabledWelfare(shutdown.disabledWelfareItemIds, items);
       return WelfareExpenseResult(
         upkeepCost: upkeepCost,
         paid: paid,
@@ -160,11 +165,64 @@ class WelfareExpenseService {
     return items.fold<int>(0, (sum, item) => sum + item.upkeepCostPerSecond);
   }
 
+  void _notifyDisabledWelfare(
+    Set<String> disabledWelfareItemIds,
+    List<WelfareItem> activeItems,
+  ) {
+    if (_isDisposed || disabledWelfareItemIds.isEmpty) {
+      return;
+    }
+
+    final activeItemsById = {for (final item in activeItems) item.id: item};
+    final disabledItems = disabledWelfareItemIds
+        .map((id) {
+          final item = activeItemsById[id];
+          if (item == null) {
+            return null;
+          }
+          return DisabledWelfareItem(
+            id: item.id,
+            name: item.name,
+            upkeepCostPerSecond: item.upkeepCostPerSecond,
+          );
+        })
+        .nonNulls
+        .toList(growable: false);
+    if (disabledItems.isEmpty) {
+      return;
+    }
+
+    _notificationController.add(
+      WelfareExpenseNotification(disabledWelfareItems: disabledItems),
+    );
+  }
+
   void dispose() {
     _isDisposed = true;
     _timer?.cancel();
     _timer = null;
+    unawaited(_notificationController.close());
   }
+}
+
+class WelfareExpenseNotification {
+  const WelfareExpenseNotification({required this.disabledWelfareItems});
+
+  final List<DisabledWelfareItem> disabledWelfareItems;
+
+  bool get didDisableWelfare => disabledWelfareItems.isNotEmpty;
+}
+
+class DisabledWelfareItem {
+  const DisabledWelfareItem({
+    required this.id,
+    required this.name,
+    required this.upkeepCostPerSecond,
+  });
+
+  final String id;
+  final String name;
+  final int upkeepCostPerSecond;
 }
 
 class WelfareExpenseResult {

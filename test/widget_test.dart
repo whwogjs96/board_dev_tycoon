@@ -12,6 +12,7 @@ void main() {
     expect(find.text('프로젝트'), findsWidgets);
     expect(find.text('개발자'), findsWidgets);
     expect(find.text('회사'), findsOneWidget);
+    expect(find.text('설정'), findsOneWidget);
 
     await tester.tap(_navigationLabel('프로젝트'));
     await _pumpUntilFound(tester, find.text('랜딩 페이지 제작'));
@@ -42,6 +43,13 @@ void main() {
     expect(find.text('복지 점수'), findsOneWidget);
     expect(find.text('커피 머신'), findsOneWidget);
     expect(find.text('구매'), findsWidgets);
+
+    await tester.tap(_navigationLabel('설정'));
+    await _pumpUntilFound(tester, find.text('앱 알림 설정'));
+
+    expect(find.text('앱 알림 설정'), findsOneWidget);
+    expect(find.text('게임 내 알림 설정'), findsOneWidget);
+    expect(find.text('복지 자동 비활성화 알림'), findsOneWidget);
 
     await _disposeApp(tester);
   });

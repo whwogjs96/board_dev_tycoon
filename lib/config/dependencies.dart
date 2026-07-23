@@ -28,6 +28,7 @@ import '../ui/company/company_view_model.dart';
 import '../ui/developers/developers_view_model.dart';
 import '../ui/main_shell/main_shell_view_model.dart';
 import '../ui/projects/projects_view_model.dart';
+import '../ui/settings/settings_view_model.dart';
 import '../ui/workspace/workspace_view_model.dart';
 
 class AppDependencies {
@@ -138,6 +139,7 @@ class AppDependencies {
       deactivateWelfareUseCase,
       setWelfareShutdownPriorityUseCase,
     );
+    settingsViewModel = SettingsViewModel(gameSessionRepository);
   }
 
   static AppDependencies create() {
@@ -214,6 +216,7 @@ class AppDependencies {
   late final ProjectsViewModel projectsViewModel;
   late final WorkspaceViewModel workspaceViewModel;
   late final CompanyViewModel companyViewModel;
+  late final SettingsViewModel settingsViewModel;
 
   void dispose() {
     autoCodeProductionService.dispose();
@@ -224,6 +227,7 @@ class AppDependencies {
     projectsViewModel.dispose();
     workspaceViewModel.dispose();
     companyViewModel.dispose();
+    settingsViewModel.dispose();
     gameSessionRepository.dispose();
   }
 }

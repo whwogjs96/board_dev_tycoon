@@ -27,6 +27,7 @@ void main() {
           'coffee_machine': WelfareShutdownPriority.protected,
           'monitor_upgrade': WelfareShutdownPriority.early,
         },
+        welfareAutoDisableNotificationsEnabled: false,
       );
       final savedAt = DateTime.utc(2026, 6, 23, 12, 30);
 
@@ -54,6 +55,7 @@ void main() {
         'coffee_machine': WelfareShutdownPriority.protected,
         'monitor_upgrade': WelfareShutdownPriority.early,
       });
+      expect(restoredState.welfareAutoDisableNotificationsEnabled, false);
     });
 
     test('생성형 고용 개발자 스냅샷을 저장하고 복원한다', () {
@@ -166,6 +168,7 @@ void main() {
         ..remove('ownedWelfareItemIds')
         ..remove('activeWelfareItemIds')
         ..remove('welfareShutdownPriorities')
+        ..remove('welfareAutoDisableNotificationsEnabled')
         ..remove('payrollPriorities')
         ..remove('payrollDebts');
 
@@ -178,6 +181,7 @@ void main() {
       expect(restored.ownedWelfareItemIds, isEmpty);
       expect(restored.activeWelfareItemIds, isEmpty);
       expect(restored.welfareShutdownPriorities, isEmpty);
+      expect(restored.welfareAutoDisableNotificationsEnabled, true);
       expect(restored.payrollPriorities, isEmpty);
       expect(restored.payrollDebts, isEmpty);
     });
@@ -282,6 +286,7 @@ Map<String, Object?> _validJson() {
     'ownedWelfareItemIds': <Object?>[],
     'activeWelfareItemIds': <Object?>[],
     'welfareShutdownPriorities': <String, Object?>{},
+    'welfareAutoDisableNotificationsEnabled': true,
     'payrollPriorities': <String, Object?>{},
     'payrollDebts': <String, Object?>{},
     'lastSavedAt': '2026-06-23T12:00:00.000Z',

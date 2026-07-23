@@ -72,6 +72,43 @@ void main() {
       context.dispose();
     });
 
+    test('유지비 부족으로 복지가 자동 비활성화되면 알림을 보낸다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          money: 3,
+          welfareScore: 32,
+          ownedWelfareItemIds: const {
+            'coffee_machine',
+            'office_chair',
+            'monitor_upgrade',
+          },
+          activeWelfareItemIds: const {
+            'coffee_machine',
+            'office_chair',
+            'monitor_upgrade',
+          },
+          welfareShutdownPriorities: const {
+            'coffee_machine': WelfareShutdownPriority.protected,
+            'office_chair': WelfareShutdownPriority.early,
+          },
+        ),
+      );
+
+      final notificationFuture = context.service.notifications.first;
+      final result = await context.service.tick();
+      final notification = await notificationFuture.timeout(
+        const Duration(seconds: 1),
+      );
+
+      expect(result.didDisableWelfare, true);
+      expect(
+        notification.disabledWelfareItems.map((item) => item.name),
+        containsAllInOrder(['고급 사무용 의자', '모니터 업그레이드']),
+      );
+
+      context.dispose();
+    });
+
     test('활성 복지가 없으면 차감하지 않는다', () async {
       final context = _TestContext(
         initialState: GameSessionState(
