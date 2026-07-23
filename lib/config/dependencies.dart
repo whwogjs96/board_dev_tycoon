@@ -99,6 +99,7 @@ class AppDependencies {
       developerRepository,
       projectRepository,
       gameSessionRepository,
+      welfareEffectCalculator: welfareEffectCalculator,
     );
     mainShellViewModel = MainShellViewModel(
       gameSessionRepository,

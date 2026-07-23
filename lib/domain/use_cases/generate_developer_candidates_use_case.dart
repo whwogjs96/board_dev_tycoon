@@ -7,9 +7,11 @@ import '../models/game_session_state.dart';
 import '../models/project.dart';
 import '../models/project_difficulty.dart';
 import '../models/project_grade.dart';
+import '../models/welfare_effect.dart';
 import '../repositories/developer_repository.dart';
 import '../repositories/game_session_repository.dart';
 import '../repositories/project_repository.dart';
+import '../services/welfare_effect_calculator.dart';
 
 typedef NextRandomInt = int Function(int max);
 
@@ -18,9 +20,12 @@ class GenerateDeveloperCandidatesUseCase {
     this._developerRepository,
     this._projectRepository,
     this._gameSessionRepository, {
+    WelfareEffectCalculator welfareEffectCalculator =
+        const NoWelfareEffectCalculator(),
     NextRandomInt? nextRandomInt,
     this.candidateCount = 5,
-  }) : _nextRandomInt = nextRandomInt ?? Random().nextInt,
+  }) : _welfareEffectCalculator = welfareEffectCalculator,
+       _nextRandomInt = nextRandomInt ?? Random().nextInt,
        _usesInjectedRandom = nextRandomInt != null {
     if (candidateCount <= 0) {
       throw ArgumentError.value(
@@ -34,6 +39,7 @@ class GenerateDeveloperCandidatesUseCase {
   final DeveloperRepository _developerRepository;
   final ProjectRepository _projectRepository;
   final GameSessionRepository _gameSessionRepository;
+  final WelfareEffectCalculator _welfareEffectCalculator;
   final NextRandomInt _nextRandomInt;
   final bool _usesInjectedRandom;
   final Random _seedRandom = Random();
@@ -51,7 +57,13 @@ class GenerateDeveloperCandidatesUseCase {
     final projects = await _projectRepository.getProjects(
       forceRefresh: forceRefresh,
     );
-    final weights = DeveloperCandidateGradeWeights.fromState(state, projects);
+    final highGradeChanceBonusPercent = await _welfareEffectCalculator
+        .totalPercent(WelfareEffectType.candidateHighGradeChancePercent);
+    final weights = DeveloperCandidateGradeWeights.fromState(
+      state,
+      projects,
+      highGradeChanceBonusPercent: highGradeChanceBonusPercent,
+    );
     final generation = state.developerCandidateGeneration;
     final candidates = await _generateCandidates(
       developers,
@@ -360,10 +372,11 @@ class DeveloperCandidateGradeWeights {
 
   factory DeveloperCandidateGradeWeights.fromState(
     GameSessionState state,
-    List<Project> projects,
-  ) {
+    List<Project> projects, {
+    int highGradeChanceBonusPercent = 0,
+  }) {
     final highestGrade = _highestUnlockedGrade(state, projects);
-    return switch (highestGrade) {
+    final weights = switch (highestGrade) {
       DeveloperGrade.s => const DeveloperCandidateGradeWeights([
         DeveloperGradeWeight(DeveloperGrade.d, 40),
         DeveloperGradeWeight(DeveloperGrade.c, 30),
@@ -390,12 +403,37 @@ class DeveloperCandidateGradeWeights {
         DeveloperGradeWeight(DeveloperGrade.d, 100),
       ]),
     };
+    return weights.boostHighGradeChance(highGradeChanceBonusPercent);
   }
 
   final List<DeveloperGradeWeight> entries;
 
   bool contains(DeveloperGrade grade) {
     return entries.any((entry) => entry.grade == grade);
+  }
+
+  DeveloperCandidateGradeWeights boostHighGradeChance(int bonusPercent) {
+    if (bonusPercent <= 0 || entries.length < 2) {
+      return this;
+    }
+
+    final boostedEntries = entries.toList(growable: false);
+    final lowest = boostedEntries.first;
+    final highest = boostedEntries.last;
+    final transferableWeight = min(bonusPercent, lowest.weight - 1);
+    if (transferableWeight <= 0) {
+      return this;
+    }
+
+    boostedEntries[0] = DeveloperGradeWeight(
+      lowest.grade,
+      lowest.weight - transferableWeight,
+    );
+    boostedEntries[boostedEntries.length - 1] = DeveloperGradeWeight(
+      highest.grade,
+      highest.weight + transferableWeight,
+    );
+    return DeveloperCandidateGradeWeights(List.unmodifiable(boostedEntries));
   }
 
   static DeveloperGrade _highestUnlockedGrade(

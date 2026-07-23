@@ -6,8 +6,10 @@ import 'package:board_dev_tycoon/domain/models/game_session_state.dart';
 import 'package:board_dev_tycoon/domain/models/project.dart';
 import 'package:board_dev_tycoon/domain/models/project_difficulty.dart';
 import 'package:board_dev_tycoon/domain/models/project_grade.dart';
+import 'package:board_dev_tycoon/domain/models/welfare_effect.dart';
 import 'package:board_dev_tycoon/domain/repositories/developer_repository.dart';
 import 'package:board_dev_tycoon/domain/repositories/project_repository.dart';
+import 'package:board_dev_tycoon/domain/services/welfare_effect_calculator.dart';
 import 'package:board_dev_tycoon/domain/use_cases/generate_developer_candidates_use_case.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -84,6 +86,39 @@ void main() {
         DeveloperGrade.a: 10,
         DeveloperGrade.s: 2,
       });
+    });
+
+    test('고급 후보 등장 보너스는 최하위 등급 확률을 최상위 등급으로 이동한다', () {
+      final cUnlocked = DeveloperCandidateGradeWeights.fromState(
+        GameSessionState(outsourceCompletionCounts: const {'landing_page': 2}),
+        _projects,
+        highGradeChanceBonusPercent: 5,
+      );
+      final bUnlocked = DeveloperCandidateGradeWeights.fromState(
+        GameSessionState(welfareScore: 25),
+        _projects,
+        highGradeChanceBonusPercent: 5,
+      );
+
+      expect(_weightMap(cUnlocked), {
+        DeveloperGrade.d: 75,
+        DeveloperGrade.c: 25,
+      });
+      expect(_weightMap(bUnlocked), {
+        DeveloperGrade.d: 50,
+        DeveloperGrade.c: 35,
+        DeveloperGrade.b: 15,
+      });
+    });
+
+    test('D급만 열린 상태에서는 고급 후보 등장 보너스를 적용하지 않는다', () {
+      final weights = DeveloperCandidateGradeWeights.fromState(
+        GameSessionState(),
+        _projects,
+        highGradeChanceBonusPercent: 5,
+      );
+
+      expect(_weightMap(weights), {DeveloperGrade.d: 100});
     });
   });
 
@@ -181,6 +216,27 @@ void main() {
 
       context.dispose();
     });
+
+    test('활성 복지의 고급 후보 등장 보너스를 후보 등급 추첨에 반영한다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          outsourceCompletionCounts: const {'landing_page': 2},
+        ),
+        welfareEffectCalculator: const _FixedWelfareEffectCalculator({
+          WelfareEffectType.candidateHighGradeChancePercent: 100,
+        }),
+        nextRandomInt: (max) => max == 100 ? 99 : 0,
+      );
+
+      final candidates = await context.useCase.execute(forceRefresh: true);
+
+      expect(
+        candidates.map((developer) => developer.grade),
+        everyElement(DeveloperGrade.c),
+      );
+
+      context.dispose();
+    });
   });
 }
 
@@ -192,12 +248,15 @@ final class _TestContext {
   _TestContext({
     required GameSessionState initialState,
     NextRandomInt? nextRandomInt,
+    WelfareEffectCalculator welfareEffectCalculator =
+        const NoWelfareEffectCalculator(),
   }) {
     session = InMemoryGameSessionRepository(initialState: initialState);
     useCase = GenerateDeveloperCandidatesUseCase(
       _FakeDeveloperRepository(_developers),
       _FakeProjectRepository(_projects),
       session,
+      welfareEffectCalculator: welfareEffectCalculator,
       nextRandomInt: nextRandomInt ?? (_) => 0,
     );
   }
@@ -206,6 +265,15 @@ final class _TestContext {
   late final GenerateDeveloperCandidatesUseCase useCase;
 
   void dispose() => session.dispose();
+}
+
+final class _FixedWelfareEffectCalculator implements WelfareEffectCalculator {
+  const _FixedWelfareEffectCalculator(this.values);
+
+  final Map<WelfareEffectType, int> values;
+
+  @override
+  Future<int> totalPercent(WelfareEffectType type) async => values[type] ?? 0;
 }
 
 final _developers = <Developer>[

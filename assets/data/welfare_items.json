@@ -50,7 +50,13 @@
       "purchaseCost": 8000,
       "welfareScore": 38,
       "upkeepCostPerSecond": 16,
-      "unlockConditionIds": ["unlock_b_grade"]
+      "unlockConditionIds": ["unlock_b_grade"],
+      "effects": [
+        {
+          "type": "candidateHighGradeChancePercent",
+          "value": 5
+        }
+      ]
     },
     {
       "id": "snack_bar",
