@@ -40,7 +40,8 @@ class WorkspaceViewModel extends ChangeNotifier {
   WorkspaceUiState _state = const WorkspaceUiState.loading();
   bool _isProcessingWrites = false;
   bool _isDisposed = false;
-  int _pendingCode = 0;
+  int _pendingClicks = 0;
+  int _clickBonusRemainderPercent = 0;
   int _refreshVersion = 0;
   String? _noticeMessage;
 
@@ -50,7 +51,7 @@ class WorkspaceViewModel extends ChangeNotifier {
     if (_state.activeProject == null) {
       return;
     }
-    _pendingCode += 1;
+    _pendingClicks += 1;
     if (!_isProcessingWrites) {
       unawaited(_processPendingCode());
     }
@@ -73,9 +74,10 @@ class WorkspaceViewModel extends ChangeNotifier {
   Future<void> _processPendingCode() async {
     _isProcessingWrites = true;
     try {
-      while (_pendingCode > 0 && !_isDisposed) {
-        final amount = _pendingCode;
-        _pendingCode = 0;
+      while (_pendingClicks > 0 && !_isDisposed) {
+        final clicks = _pendingClicks;
+        _pendingClicks = 0;
+        final amount = await _manualClickCodeAmount(clicks);
         final result = await _writeCodeUseCase.execute(amount: amount);
         if (result.isCompleted && result.project != null) {
           _noticeMessage = result.rewardMoney > 0
@@ -87,6 +89,21 @@ class WorkspaceViewModel extends ChangeNotifier {
     } finally {
       _isProcessingWrites = false;
     }
+  }
+
+  Future<int> _manualClickCodeAmount(int clicks) async {
+    final bonusPercent = await _welfareEffectCalculator.totalPercent(
+      WelfareEffectType.clickCodePercent,
+    );
+    if (bonusPercent <= 0) {
+      return clicks;
+    }
+
+    final totalBonusPercent =
+        _clickBonusRemainderPercent + bonusPercent * clicks;
+    final bonusCode = totalBonusPercent ~/ 100;
+    _clickBonusRemainderPercent = totalBonusPercent % 100;
+    return clicks + bonusCode;
   }
 
   void _onSessionChanged(GameSessionState session) {

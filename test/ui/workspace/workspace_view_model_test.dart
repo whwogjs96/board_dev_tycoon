@@ -6,10 +6,12 @@ import 'package:board_dev_tycoon/domain/models/game_session_state.dart';
 import 'package:board_dev_tycoon/domain/models/project.dart';
 import 'package:board_dev_tycoon/domain/models/project_difficulty.dart';
 import 'package:board_dev_tycoon/domain/models/project_grade.dart';
+import 'package:board_dev_tycoon/domain/models/welfare_effect.dart';
 import 'package:board_dev_tycoon/domain/models/welfare_item.dart';
 import 'package:board_dev_tycoon/domain/repositories/developer_repository.dart';
 import 'package:board_dev_tycoon/domain/repositories/project_repository.dart';
 import 'package:board_dev_tycoon/domain/repositories/welfare_repository.dart';
+import 'package:board_dev_tycoon/domain/services/welfare_effect_calculator.dart';
 import 'package:board_dev_tycoon/domain/use_cases/write_code_use_case.dart';
 import 'package:board_dev_tycoon/ui/workspace/workspace_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -70,6 +72,25 @@ void main() {
 
       context.dispose();
     });
+
+    test('클릭 코드 보너스를 수동 입력 코드량에 반영한다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(activeProjectId: 'landing_page'),
+        welfareEffectCalculator: const _FixedWelfareEffectCalculator({
+          WelfareEffectType.clickCodePercent: 50,
+        }),
+      );
+
+      await _pumpAsync();
+
+      context.viewModel.writeCode();
+      context.viewModel.writeCode();
+      await _pumpAsync();
+
+      expect(context.session.currentState.progressFor('landing_page'), 3);
+
+      context.dispose();
+    });
   });
 }
 
@@ -80,7 +101,11 @@ Future<void> _pumpAsync() async {
 }
 
 final class _TestContext {
-  _TestContext({required GameSessionState initialState}) {
+  _TestContext({
+    required GameSessionState initialState,
+    WelfareEffectCalculator welfareEffectCalculator =
+        const NoWelfareEffectCalculator(),
+  }) {
     session = InMemoryGameSessionRepository(initialState: initialState);
     final projectRepository = _FakeProjectRepository(_projects);
     viewModel = WorkspaceViewModel(
@@ -89,6 +114,7 @@ final class _TestContext {
       _FakeWelfareRepository(_welfareItems),
       session,
       WriteCodeUseCase(projectRepository, session),
+      welfareEffectCalculator: welfareEffectCalculator,
     );
   }
 
@@ -98,6 +124,17 @@ final class _TestContext {
   void dispose() {
     viewModel.dispose();
     session.dispose();
+  }
+}
+
+final class _FixedWelfareEffectCalculator implements WelfareEffectCalculator {
+  const _FixedWelfareEffectCalculator(this.values);
+
+  final Map<WelfareEffectType, int> values;
+
+  @override
+  Future<int> totalPercent(WelfareEffectType type) async {
+    return values[type] ?? 0;
   }
 }
 
