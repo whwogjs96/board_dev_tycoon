@@ -1,6 +1,7 @@
 import '../models/developer.dart';
 import '../repositories/developer_repository.dart';
 import '../repositories/game_session_repository.dart';
+import '../services/developer_trait_effect_calculator.dart';
 
 enum HireDeveloperStatus {
   hired,
@@ -22,11 +23,14 @@ class HireDeveloperResult {
 class HireDeveloperUseCase {
   const HireDeveloperUseCase(
     this._developerRepository,
-    this._gameSessionRepository,
-  );
+    this._gameSessionRepository, {
+    DeveloperTraitEffectCalculator developerTraitEffectCalculator =
+        const NoDeveloperTraitEffectCalculator(),
+  }) : _developerTraitEffectCalculator = developerTraitEffectCalculator;
 
   final DeveloperRepository _developerRepository;
   final GameSessionRepository _gameSessionRepository;
+  final DeveloperTraitEffectCalculator _developerTraitEffectCalculator;
 
   Future<HireDeveloperResult> execute(String developerId) async {
     final developer = await _developerRepository.getDeveloperById(developerId);
@@ -37,7 +41,7 @@ class HireDeveloperUseCase {
     return executeDeveloper(developer);
   }
 
-  HireDeveloperResult executeDeveloper(Developer developer) {
+  Future<HireDeveloperResult> executeDeveloper(Developer developer) async {
     final state = _gameSessionRepository.currentState;
     if (state.isDeveloperHired(developer.id)) {
       return HireDeveloperResult(
@@ -51,7 +55,10 @@ class HireDeveloperUseCase {
         developer: developer,
       );
     }
-    if (state.welfareScore < developer.stress) {
+    final requiredWelfare = await _developerTraitEffectCalculator.stressFor(
+      developer,
+    );
+    if (state.welfareScore < requiredWelfare) {
       return HireDeveloperResult(
         HireDeveloperStatus.insufficientWelfare,
         developer: developer,

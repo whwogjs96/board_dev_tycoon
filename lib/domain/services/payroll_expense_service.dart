@@ -8,6 +8,7 @@ import '../models/payroll_priority.dart';
 import '../models/welfare_effect.dart';
 import '../repositories/developer_repository.dart';
 import '../repositories/game_session_repository.dart';
+import 'developer_trait_effect_calculator.dart';
 import 'welfare_effect_calculator.dart';
 
 class PayrollExpenseService {
@@ -16,10 +17,13 @@ class PayrollExpenseService {
     this._developerRepository, {
     WelfareEffectCalculator welfareEffectCalculator =
         const NoWelfareEffectCalculator(),
+    DeveloperTraitEffectCalculator developerTraitEffectCalculator =
+        const NoDeveloperTraitEffectCalculator(),
     this.tickInterval = const Duration(seconds: 1),
     this.payPeriod = const Duration(seconds: 60),
     this.resignationCountdownDuration = const Duration(seconds: 60),
-  }) : _welfareEffectCalculator = welfareEffectCalculator {
+  }) : _welfareEffectCalculator = welfareEffectCalculator,
+       _developerTraitEffectCalculator = developerTraitEffectCalculator {
     if (payPeriod.inSeconds <= 0) {
       throw ArgumentError.value(
         payPeriod,
@@ -39,6 +43,7 @@ class PayrollExpenseService {
   final GameSessionRepository _gameSessionRepository;
   final DeveloperRepository _developerRepository;
   final WelfareEffectCalculator _welfareEffectCalculator;
+  final DeveloperTraitEffectCalculator _developerTraitEffectCalculator;
   final Duration tickInterval;
   final Duration payPeriod;
   final Duration resignationCountdownDuration;
@@ -73,7 +78,7 @@ class PayrollExpenseService {
       final payrollDues = await _payrollDues();
       final totalSalary = payrollDues.fold<int>(
         0,
-        (sum, due) => sum + due.developer.salary,
+        (sum, due) => sum + due.salary,
       );
       final expense = payrollDues.fold<int>(0, (sum, due) => sum + due.amount);
       if (expense <= 0) {
@@ -148,12 +153,14 @@ class PayrollExpenseService {
       if (developer == null) {
         continue;
       }
-      final amount =
-          developer.salary * tickInterval.inSeconds ~/ payPeriod.inSeconds;
+      final salary = await _developerTraitEffectCalculator.salaryFor(developer);
+      final amount = salary * tickInterval.inSeconds ~/ payPeriod.inSeconds;
       if (amount <= 0) {
         continue;
       }
-      result.add(_PayrollDue(developer: developer, amount: amount));
+      result.add(
+        _PayrollDue(developer: developer, salary: salary, amount: amount),
+      );
     }
     return result;
   }
@@ -287,7 +294,7 @@ class PayrollExpenseService {
 
       final ratioPercent = _payrollDebtRatioPercent(
         debt.unpaidAmount,
-        developer.salary,
+        due.salary,
       );
       if (ratioPercent >= 300) {
         _resignDeveloper(
@@ -413,9 +420,14 @@ final _debtPriorityOrder = <PayrollPriority>[
 ];
 
 final class _PayrollDue {
-  const _PayrollDue({required this.developer, required this.amount});
+  const _PayrollDue({
+    required this.developer,
+    required this.salary,
+    required this.amount,
+  });
 
   final Developer developer;
+  final int salary;
   final int amount;
 }
 
@@ -459,7 +471,7 @@ int _comparePayrollDueTie(_PayrollDue a, _PayrollDue b) {
   if (grade != 0) {
     return grade;
   }
-  final salary = a.developer.salary.compareTo(b.developer.salary);
+  final salary = a.salary.compareTo(b.salary);
   if (salary != 0) {
     return salary;
   }

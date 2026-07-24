@@ -1,4 +1,5 @@
 import '../data/repositories/developer_repository.dart';
+import '../data/repositories/developer_trait_repository.dart';
 import '../data/repositories/equipment_repository.dart';
 import '../data/repositories/in_memory_game_session_repository.dart';
 import '../data/repositories/persistent_game_session_repository.dart';
@@ -9,11 +10,13 @@ import '../data/services/json_asset_service.dart';
 import '../data/services/local_save_service.dart';
 import '../data/services/string_key_value_store.dart';
 import '../domain/repositories/developer_repository.dart';
+import '../domain/repositories/developer_trait_repository.dart';
 import '../domain/repositories/equipment_repository.dart';
 import '../domain/repositories/game_session_repository.dart';
 import '../domain/repositories/project_repository.dart';
 import '../domain/repositories/welfare_repository.dart';
 import '../domain/services/auto_code_production_service.dart';
+import '../domain/services/developer_trait_effect_calculator.dart';
 import '../domain/services/payroll_expense_service.dart';
 import '../domain/services/welfare_effect_calculator.dart';
 import '../domain/services/welfare_expense_service.dart';
@@ -38,6 +41,7 @@ class AppDependencies {
   AppDependencies._({
     required this.jsonAssetService,
     required this.developerRepository,
+    required this.developerTraitRepository,
     required this.projectRepository,
     required this.welfareRepository,
     required this.equipmentRepository,
@@ -57,6 +61,9 @@ class AppDependencies {
       welfareRepository,
       equipmentRepository,
     );
+    developerTraitEffectCalculator = ActiveDeveloperTraitEffectCalculator(
+      developerTraitRepository,
+    );
     terminateOperatingProjectUseCase = TerminateOperatingProjectUseCase(
       projectRepository,
       gameSessionRepository,
@@ -67,11 +74,13 @@ class AppDependencies {
       projectRepository,
       writeCodeUseCase,
       welfareEffectCalculator: welfareEffectCalculator,
+      developerTraitEffectCalculator: developerTraitEffectCalculator,
     );
     payrollExpenseService = PayrollExpenseService(
       gameSessionRepository,
       developerRepository,
       welfareEffectCalculator: welfareEffectCalculator,
+      developerTraitEffectCalculator: developerTraitEffectCalculator,
     );
     welfareExpenseService = WelfareExpenseService(
       gameSessionRepository,
@@ -80,6 +89,7 @@ class AppDependencies {
     hireDeveloperUseCase = HireDeveloperUseCase(
       developerRepository,
       gameSessionRepository,
+      developerTraitEffectCalculator: developerTraitEffectCalculator,
     );
     fireDeveloperUseCase = FireDeveloperUseCase(gameSessionRepository);
     refreshDeveloperCandidatesUseCase = RefreshDeveloperCandidatesUseCase(
@@ -129,6 +139,7 @@ class AppDependencies {
       projectRepository,
       welfareRepository,
       welfareEffectCalculator,
+      developerTraitEffectCalculator,
     );
     developersViewModel = DevelopersViewModel(
       generateDeveloperCandidatesUseCase,
@@ -151,6 +162,7 @@ class AppDependencies {
       gameSessionRepository,
       writeCodeUseCase,
       welfareEffectCalculator: welfareEffectCalculator,
+      developerTraitEffectCalculator: developerTraitEffectCalculator,
     );
     companyViewModel = CompanyViewModel(
       welfareRepository,
@@ -171,6 +183,9 @@ class AppDependencies {
   static AppDependencies create() {
     final jsonAssetService = JsonAssetService();
     final developerRepository = AssetDeveloperRepository(jsonAssetService);
+    final developerTraitRepository = AssetDeveloperTraitRepository(
+      jsonAssetService,
+    );
     final projectRepository = AssetProjectRepository(jsonAssetService);
     final welfareRepository = AssetWelfareRepository(jsonAssetService);
     final equipmentRepository = AssetEquipmentRepository(jsonAssetService);
@@ -182,6 +197,7 @@ class AppDependencies {
     return AppDependencies._(
       jsonAssetService: jsonAssetService,
       developerRepository: developerRepository,
+      developerTraitRepository: developerTraitRepository,
       projectRepository: projectRepository,
       welfareRepository: welfareRepository,
       equipmentRepository: equipmentRepository,
@@ -209,6 +225,7 @@ class AppDependencies {
     return AppDependencies._(
       jsonAssetService: jsonAssetService,
       developerRepository: AssetDeveloperRepository(jsonAssetService),
+      developerTraitRepository: AssetDeveloperTraitRepository(jsonAssetService),
       projectRepository: AssetProjectRepository(jsonAssetService),
       welfareRepository: AssetWelfareRepository(jsonAssetService),
       equipmentRepository: AssetEquipmentRepository(jsonAssetService),
@@ -218,6 +235,7 @@ class AppDependencies {
 
   final JsonAssetService jsonAssetService;
   final DeveloperRepository developerRepository;
+  final DeveloperTraitRepository developerTraitRepository;
   final ProjectRepository projectRepository;
   final WelfareRepository welfareRepository;
   final EquipmentRepository equipmentRepository;
@@ -226,6 +244,8 @@ class AppDependencies {
   late final WriteCodeUseCase writeCodeUseCase;
   late final TerminateOperatingProjectUseCase terminateOperatingProjectUseCase;
   late final ActiveWelfareEffectCalculator welfareEffectCalculator;
+  late final ActiveDeveloperTraitEffectCalculator
+  developerTraitEffectCalculator;
   late final AutoCodeProductionService autoCodeProductionService;
   late final PayrollExpenseService payrollExpenseService;
   late final WelfareExpenseService welfareExpenseService;

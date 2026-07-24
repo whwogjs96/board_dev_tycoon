@@ -10,6 +10,7 @@ import 'package:board_dev_tycoon/domain/models/welfare_effect.dart';
 import 'package:board_dev_tycoon/domain/repositories/developer_repository.dart';
 import 'package:board_dev_tycoon/domain/repositories/project_repository.dart';
 import 'package:board_dev_tycoon/domain/services/auto_code_production_service.dart';
+import 'package:board_dev_tycoon/domain/services/developer_trait_effect_calculator.dart';
 import 'package:board_dev_tycoon/domain/services/welfare_effect_calculator.dart';
 import 'package:board_dev_tycoon/domain/use_cases/write_code_use_case.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -127,6 +128,32 @@ void main() {
       context.dispose();
     });
 
+    test('개발자 특성의 생산량, 유지 코드, 운영 수익 효과를 반영한다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          money: 100,
+          activeProjectId: 'landing_page',
+          runningProductCounts: const {'todo_saas': 1},
+          hiredDeveloperIds: const {'web_dev', 'server_dev'},
+        ),
+        developerTraitEffectCalculator: const _FixedDeveloperTraitCalculator(
+          codeBonusPercent: 100,
+          maintenanceReductionPercent: 20,
+          operatingIncomePercent: 20,
+        ),
+      );
+
+      final result = await context.service.tick();
+
+      expect(result.producedCode, 24);
+      expect(result.maintenanceRequiredCode, 4);
+      expect(result.operatingIncome, 30);
+      expect(result.appliedCode, 20);
+      expect(context.session.currentState.money, 130);
+
+      context.dispose();
+    });
+
     test('자동 코드로 프로젝트를 완료할 수 있다', () async {
       final context = _TestContext(
         initialState: GameSessionState(
@@ -170,6 +197,8 @@ final class _TestContext {
     required GameSessionState initialState,
     WelfareEffectCalculator welfareEffectCalculator =
         const NoWelfareEffectCalculator(),
+    DeveloperTraitEffectCalculator developerTraitEffectCalculator =
+        const NoDeveloperTraitEffectCalculator(),
   }) {
     session = InMemoryGameSessionRepository(initialState: initialState);
     service = AutoCodeProductionService(
@@ -178,6 +207,7 @@ final class _TestContext {
       _FakeProjectRepository(_projects),
       WriteCodeUseCase(_FakeProjectRepository(_projects), session),
       welfareEffectCalculator: welfareEffectCalculator,
+      developerTraitEffectCalculator: developerTraitEffectCalculator,
     );
   }
 
@@ -187,6 +217,53 @@ final class _TestContext {
   void dispose() {
     service.dispose();
     session.dispose();
+  }
+}
+
+final class _FixedDeveloperTraitCalculator
+    implements DeveloperTraitEffectCalculator {
+  const _FixedDeveloperTraitCalculator({
+    this.codeBonusPercent = 0,
+    this.maintenanceReductionPercent = 0,
+    this.operatingIncomePercent = 0,
+  });
+
+  final int codeBonusPercent;
+  final int maintenanceReductionPercent;
+  final int operatingIncomePercent;
+
+  @override
+  Future<int> codePerSecondFor(Developer developer) async {
+    return developer.codePerSecond * (100 + codeBonusPercent) ~/ 100;
+  }
+
+  @override
+  Future<int> salaryFor(Developer developer) async {
+    return developer.salary;
+  }
+
+  @override
+  Future<int> stressFor(Developer developer) async {
+    return developer.stress;
+  }
+
+  @override
+  Future<int> totalClickCodePercent(Iterable<Developer> developers) async {
+    return 0;
+  }
+
+  @override
+  Future<int> totalMaintenanceCodeReductionPercent(
+    Iterable<Developer> developers,
+  ) async {
+    return maintenanceReductionPercent;
+  }
+
+  @override
+  Future<int> totalOperatingIncomePercent(
+    Iterable<Developer> developers,
+  ) async {
+    return operatingIncomePercent;
   }
 }
 

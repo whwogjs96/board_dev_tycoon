@@ -2,12 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../domain/models/developer.dart';
 import '../../domain/models/game_session_state.dart';
 import '../../domain/models/welfare_effect.dart';
 import '../../domain/repositories/developer_repository.dart';
 import '../../domain/repositories/game_session_repository.dart';
 import '../../domain/repositories/project_repository.dart';
 import '../../domain/repositories/welfare_repository.dart';
+import '../../domain/services/developer_trait_effect_calculator.dart';
 import '../../domain/services/welfare_effect_calculator.dart';
 
 class MainShellViewModel extends ChangeNotifier {
@@ -17,6 +19,7 @@ class MainShellViewModel extends ChangeNotifier {
     this._projectRepository,
     this._welfareRepository,
     this._welfareEffectCalculator,
+    this._developerTraitEffectCalculator,
   ) {
     final session = _gameSessionRepository.currentState;
     _money = session.money;
@@ -34,6 +37,7 @@ class MainShellViewModel extends ChangeNotifier {
   final ProjectRepository _projectRepository;
   final WelfareRepository _welfareRepository;
   final WelfareEffectCalculator _welfareEffectCalculator;
+  final DeveloperTraitEffectCalculator _developerTraitEffectCalculator;
 
   late final StreamSubscription<GameSessionState> _sessionSubscription;
   int _selectedIndex = 0;
@@ -106,7 +110,9 @@ class MainShellViewModel extends ChangeNotifier {
       if (developer == null) {
         continue;
       }
-      total += developer.codePerSecond;
+      total += await _developerTraitEffectCalculator.codePerSecondFor(
+        developer,
+      );
     }
     final bonusPercent = await _welfareEffectCalculator.totalPercent(
       WelfareEffectType.developerCodePercent,
@@ -119,6 +125,7 @@ class MainShellViewModel extends ChangeNotifier {
       return 0;
     }
     final products = await _projectRepository.getProductProjects();
+    final hiredDevelopers = await _hiredDevelopers(session);
     var total = 0;
     for (final product in products) {
       final count = session.runningProductCount(product.id);
@@ -127,7 +134,9 @@ class MainShellViewModel extends ChangeNotifier {
       }
       total += product.maintenanceCodePerSecond * count;
     }
-    return total;
+    final reductionPercent = await _developerTraitEffectCalculator
+        .totalMaintenanceCodeReductionPercent(hiredDevelopers);
+    return applyPercentReduction(total, reductionPercent);
   }
 
   Future<int> _operatingIncome(
@@ -139,6 +148,7 @@ class MainShellViewModel extends ChangeNotifier {
       return 0;
     }
     final products = await _projectRepository.getProductProjects();
+    final hiredDevelopers = await _hiredDevelopers(session);
     var potentialIncome = 0;
     for (final product in products) {
       final count = session.runningProductCount(product.id);
@@ -147,6 +157,9 @@ class MainShellViewModel extends ChangeNotifier {
       }
       potentialIncome += product.incomePerSecond * count;
     }
+    final incomeBonusPercent = await _developerTraitEffectCalculator
+        .totalOperatingIncomePercent(hiredDevelopers);
+    potentialIncome = applyPercentBonus(potentialIncome, incomeBonusPercent);
     if (maintenance <= 0 || maintainedCode >= maintenance) {
       return potentialIncome;
     }
@@ -162,9 +175,22 @@ class MainShellViewModel extends ChangeNotifier {
       if (developer == null) {
         continue;
       }
-      totalSalary += developer.salary;
+      totalSalary += await _developerTraitEffectCalculator.salaryFor(developer);
     }
     return totalSalary ~/ 60;
+  }
+
+  Future<List<Developer>> _hiredDevelopers(GameSessionState session) async {
+    final result = <Developer>[];
+    for (final developerId in session.hiredDeveloperIds) {
+      final developer =
+          session.hiredDevelopers[developerId] ??
+          await _developerRepository.getDeveloperById(developerId);
+      if (developer != null) {
+        result.add(developer);
+      }
+    }
+    return result;
   }
 
   Future<int> _welfareExpensePerSecond(GameSessionState session) async {

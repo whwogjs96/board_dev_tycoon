@@ -324,11 +324,7 @@ void main() {
         0,
       );
       expect(
-        viewModel
-            .state
-            .hiredDevelopers
-            .single
-            .payrollResignationCountdownLabel,
+        viewModel.state.hiredDevelopers.single.payrollResignationCountdownLabel,
         isEmpty,
       );
 

@@ -1,0 +1,128 @@
+{
+  "schemaVersion": 1,
+  "traits": [
+    {
+      "id": "low_salary",
+      "name": "검소함",
+      "description": "같은 등급 대비 낮은 급여를 요구합니다.",
+      "effects": {
+        "salaryPercent": -15
+      }
+    },
+    {
+      "id": "click_support",
+      "name": "페어 코딩",
+      "description": "플레이어의 직접 코드 입력을 보조합니다.",
+      "effects": {
+        "clickCodePercent": 10
+      }
+    },
+    {
+      "id": "app_progress",
+      "name": "앱 집중력",
+      "description": "앱 작업 경험으로 코드 생산량이 조금 높습니다.",
+      "effects": {
+        "codeProductionPercent": 8
+      }
+    },
+    {
+      "id": "web_progress",
+      "name": "웹 생산성",
+      "description": "웹 프로젝트 경험으로 코드 생산량이 높습니다.",
+      "effects": {
+        "codeProductionPercent": 8
+      }
+    },
+    {
+      "id": "equipment_enthusiast",
+      "name": "장비 매니아",
+      "description": "새 장비 활용에 능해 코드 생산량이 조금 오릅니다.",
+      "effects": {
+        "codeProductionPercent": 5
+      }
+    },
+    {
+      "id": "server_progress",
+      "name": "서버 숙련",
+      "description": "서버 작업 경험으로 코드 생산량이 높습니다.",
+      "effects": {
+        "codeProductionPercent": 8
+      }
+    },
+    {
+      "id": "app_maintenance",
+      "name": "앱 운영 감각",
+      "description": "운영 중인 프로젝트의 유지 코드 부담을 줄입니다.",
+      "effects": {
+        "maintenanceCodeReductionPercent": 8
+      }
+    },
+    {
+      "id": "ios_reward",
+      "name": "출시 감각",
+      "description": "운영 프로젝트의 수익화를 조금 개선합니다.",
+      "effects": {
+        "operatingIncomePercent": 5
+      }
+    },
+    {
+      "id": "product_income",
+      "name": "수익화 설계",
+      "description": "운영 프로젝트의 초당 수익을 높입니다.",
+      "effects": {
+        "operatingIncomePercent": 10
+      }
+    },
+    {
+      "id": "documentation_expert",
+      "name": "문서화 장인",
+      "description": "운영 유지에 필요한 반복 작업을 줄입니다.",
+      "effects": {
+        "maintenanceCodeReductionPercent": 5
+      }
+    },
+    {
+      "id": "maintenance_efficiency",
+      "name": "운영 최적화",
+      "description": "운영 유지 코드 부담을 크게 줄입니다.",
+      "effects": {
+        "maintenanceCodeReductionPercent": 15
+      }
+    },
+    {
+      "id": "all_project_progress",
+      "name": "풀스택 가속",
+      "description": "대부분의 작업에서 높은 생산성을 냅니다.",
+      "effects": {
+        "codeProductionPercent": 15,
+        "stressBonus": 5
+      }
+    },
+    {
+      "id": "cross_platform",
+      "name": "크로스 플랫폼",
+      "description": "여러 플랫폼을 오가며 작업 속도를 높입니다.",
+      "effects": {
+        "codeProductionPercent": 12
+      }
+    },
+    {
+      "id": "operation_income",
+      "name": "운영 수익 전문가",
+      "description": "운영 프로젝트의 수익 구조를 크게 개선합니다.",
+      "effects": {
+        "operatingIncomePercent": 15
+      }
+    },
+    {
+      "id": "cross_platform_master",
+      "name": "플랫폼 마스터",
+      "description": "앱과 플랫폼 작업 전반에서 압도적인 생산성을 냅니다.",
+      "effects": {
+        "codeProductionPercent": 20,
+        "clickCodePercent": 5,
+        "stressBonus": 8
+      }
+    }
+  ]
+}

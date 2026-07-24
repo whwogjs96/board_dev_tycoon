@@ -63,6 +63,7 @@ flutter:
     - assets/data/projects.json
     - assets/data/welfare_items.json
     - assets/data/equipment_items.json
+    - assets/data/traits.json
 
   # To add assets to your application, add an assets section, like this:
   # assets:

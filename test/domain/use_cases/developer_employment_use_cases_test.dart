@@ -6,6 +6,7 @@ import 'package:board_dev_tycoon/domain/models/game_session_state.dart';
 import 'package:board_dev_tycoon/domain/models/payroll_debt_state.dart';
 import 'package:board_dev_tycoon/domain/models/payroll_priority.dart';
 import 'package:board_dev_tycoon/domain/repositories/developer_repository.dart';
+import 'package:board_dev_tycoon/domain/services/developer_trait_effect_calculator.dart';
 import 'package:board_dev_tycoon/domain/use_cases/developer_employment_use_cases.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -29,7 +30,7 @@ void main() {
       context.dispose();
     });
 
-    test('생성형 개발자 스냅샷을 직접 고용한다', () {
+    test('생성형 개발자 스냅샷을 직접 고용한다', () async {
       final generatedDeveloper = Developer(
         id: 'candidate_0_0_d_web',
         name: '최유진',
@@ -48,7 +49,9 @@ void main() {
         ),
       );
 
-      final result = context.hireDeveloper.executeDeveloper(generatedDeveloper);
+      final result = await context.hireDeveloper.executeDeveloper(
+        generatedDeveloper,
+      );
 
       expect(result.status, HireDeveloperStatus.hired);
       expect(context.session.currentState.money, 700);
@@ -117,6 +120,22 @@ void main() {
 
       expect(result.status, HireDeveloperStatus.insufficientWelfare);
       expect(context.session.currentState.money, 500);
+      expect(context.session.currentState.hiredDeveloperIds, isEmpty);
+
+      context.dispose();
+    });
+
+    test('개발자 특성의 스트레스 보정을 고용 조건에 반영한다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(money: 500, welfareScore: 4),
+        developerTraitEffectCalculator: const _FixedDeveloperTraitCalculator(
+          stressBonus: 3,
+        ),
+      );
+
+      final result = await context.hireDeveloper.execute('kim_minjun');
+
+      expect(result.status, HireDeveloperStatus.insufficientWelfare);
       expect(context.session.currentState.hiredDeveloperIds, isEmpty);
 
       context.dispose();
@@ -219,10 +238,18 @@ void main() {
 }
 
 final class _TestContext {
-  _TestContext({GameSessionState? initialState}) {
+  _TestContext({
+    GameSessionState? initialState,
+    DeveloperTraitEffectCalculator developerTraitEffectCalculator =
+        const NoDeveloperTraitEffectCalculator(),
+  }) {
     developerRepository = _FakeDeveloperRepository(_developers);
     session = InMemoryGameSessionRepository(initialState: initialState);
-    hireDeveloper = HireDeveloperUseCase(developerRepository, session);
+    hireDeveloper = HireDeveloperUseCase(
+      developerRepository,
+      session,
+      developerTraitEffectCalculator: developerTraitEffectCalculator,
+    );
     fireDeveloper = FireDeveloperUseCase(session);
   }
 
@@ -232,6 +259,38 @@ final class _TestContext {
   late final FireDeveloperUseCase fireDeveloper;
 
   void dispose() => session.dispose();
+}
+
+final class _FixedDeveloperTraitCalculator
+    implements DeveloperTraitEffectCalculator {
+  const _FixedDeveloperTraitCalculator({this.stressBonus = 0});
+
+  final int stressBonus;
+
+  @override
+  Future<int> codePerSecondFor(Developer developer) async =>
+      developer.codePerSecond;
+
+  @override
+  Future<int> salaryFor(Developer developer) async => developer.salary;
+
+  @override
+  Future<int> stressFor(Developer developer) async {
+    return developer.stress + stressBonus;
+  }
+
+  @override
+  Future<int> totalClickCodePercent(Iterable<Developer> developers) async => 0;
+
+  @override
+  Future<int> totalMaintenanceCodeReductionPercent(
+    Iterable<Developer> developers,
+  ) async => 0;
+
+  @override
+  Future<int> totalOperatingIncomePercent(
+    Iterable<Developer> developers,
+  ) async => 0;
 }
 
 final _developers = <Developer>[

@@ -8,6 +8,7 @@ import 'package:board_dev_tycoon/domain/models/payroll_priority.dart';
 import 'package:board_dev_tycoon/domain/models/welfare_effect.dart';
 import 'package:board_dev_tycoon/domain/repositories/developer_repository.dart';
 import 'package:board_dev_tycoon/domain/services/payroll_expense_service.dart';
+import 'package:board_dev_tycoon/domain/services/developer_trait_effect_calculator.dart';
 import 'package:board_dev_tycoon/domain/services/welfare_effect_calculator.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -146,6 +147,26 @@ void main() {
 
       expect(result.expense, 2);
       expect(context.session.currentState.money, 18);
+
+      context.dispose();
+    });
+
+    test('개발자 특성의 월급 보정을 인건비에 반영한다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          money: 100,
+          hiredDeveloperIds: const {'web_dev'},
+        ),
+        developerTraitEffectCalculator: const _FixedDeveloperTraitCalculator(
+          salaryPercent: -50,
+        ),
+      );
+
+      final result = await context.service.tick();
+
+      expect(result.totalSalary, 60);
+      expect(result.expense, 1);
+      expect(context.session.currentState.money, 99);
 
       context.dispose();
     });
@@ -316,12 +337,15 @@ final class _TestContext {
     List<Developer>? developers,
     WelfareEffectCalculator welfareEffectCalculator =
         const NoWelfareEffectCalculator(),
+    DeveloperTraitEffectCalculator developerTraitEffectCalculator =
+        const NoDeveloperTraitEffectCalculator(),
   }) {
     session = InMemoryGameSessionRepository(initialState: initialState);
     service = PayrollExpenseService(
       session,
       _FakeDeveloperRepository(developers ?? _developers),
       welfareEffectCalculator: welfareEffectCalculator,
+      developerTraitEffectCalculator: developerTraitEffectCalculator,
     );
   }
 
@@ -332,6 +356,41 @@ final class _TestContext {
     service.dispose();
     session.dispose();
   }
+}
+
+final class _FixedDeveloperTraitCalculator
+    implements DeveloperTraitEffectCalculator {
+  const _FixedDeveloperTraitCalculator({this.salaryPercent = 0});
+
+  final int salaryPercent;
+
+  @override
+  Future<int> codePerSecondFor(Developer developer) async =>
+      developer.codePerSecond;
+
+  @override
+  Future<int> salaryFor(Developer developer) async {
+    if (salaryPercent >= 0) {
+      return developer.salary * (100 + salaryPercent) ~/ 100;
+    }
+    return developer.salary * (100 + salaryPercent) ~/ 100;
+  }
+
+  @override
+  Future<int> stressFor(Developer developer) async => developer.stress;
+
+  @override
+  Future<int> totalClickCodePercent(Iterable<Developer> developers) async => 0;
+
+  @override
+  Future<int> totalMaintenanceCodeReductionPercent(
+    Iterable<Developer> developers,
+  ) async => 0;
+
+  @override
+  Future<int> totalOperatingIncomePercent(
+    Iterable<Developer> developers,
+  ) async => 0;
 }
 
 final class _FixedWelfareEffectCalculator implements WelfareEffectCalculator {

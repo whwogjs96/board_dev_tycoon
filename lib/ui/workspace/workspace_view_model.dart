@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../domain/models/developer.dart';
 import '../../domain/models/game_session_state.dart';
 import '../../domain/models/project.dart';
 import '../../domain/models/welfare_effect.dart';
@@ -9,6 +10,7 @@ import '../../domain/repositories/developer_repository.dart';
 import '../../domain/repositories/game_session_repository.dart';
 import '../../domain/repositories/project_repository.dart';
 import '../../domain/repositories/welfare_repository.dart';
+import '../../domain/services/developer_trait_effect_calculator.dart';
 import '../../domain/services/welfare_effect_calculator.dart';
 import '../../domain/use_cases/write_code_use_case.dart';
 import 'workspace_ui_state.dart';
@@ -22,7 +24,10 @@ class WorkspaceViewModel extends ChangeNotifier {
     this._writeCodeUseCase, {
     WelfareEffectCalculator welfareEffectCalculator =
         const NoWelfareEffectCalculator(),
-  }) : _welfareEffectCalculator = welfareEffectCalculator {
+    DeveloperTraitEffectCalculator developerTraitEffectCalculator =
+        const NoDeveloperTraitEffectCalculator(),
+  }) : _welfareEffectCalculator = welfareEffectCalculator,
+       _developerTraitEffectCalculator = developerTraitEffectCalculator {
     _sessionSubscription = _gameSessionRepository.stateChanges.listen(
       _onSessionChanged,
     );
@@ -35,6 +40,7 @@ class WorkspaceViewModel extends ChangeNotifier {
   final GameSessionRepository _gameSessionRepository;
   final WriteCodeUseCase _writeCodeUseCase;
   final WelfareEffectCalculator _welfareEffectCalculator;
+  final DeveloperTraitEffectCalculator _developerTraitEffectCalculator;
 
   late final StreamSubscription<GameSessionState> _sessionSubscription;
   WorkspaceUiState _state = const WorkspaceUiState.loading();
@@ -95,12 +101,15 @@ class WorkspaceViewModel extends ChangeNotifier {
     final bonusPercent = await _welfareEffectCalculator.totalPercent(
       WelfareEffectType.clickCodePercent,
     );
-    if (bonusPercent <= 0) {
+    final traitBonusPercent = await _developerTraitEffectCalculator
+        .totalClickCodePercent(await _hiredDevelopers(session: null));
+    final totalPercent = bonusPercent + traitBonusPercent;
+    if (totalPercent <= 0) {
       return clicks;
     }
 
     final totalBonusPercent =
-        _clickBonusRemainderPercent + bonusPercent * clicks;
+        _clickBonusRemainderPercent + totalPercent * clicks;
     final bonusCode = totalBonusPercent ~/ 100;
     _clickBonusRemainderPercent = totalBonusPercent % 100;
     return clicks + bonusCode;
@@ -213,7 +222,9 @@ class WorkspaceViewModel extends ChangeNotifier {
       if (developer == null) {
         continue;
       }
-      total += developer.codePerSecond;
+      total += await _developerTraitEffectCalculator.codePerSecondFor(
+        developer,
+      );
     }
     final bonusPercent = await _welfareEffectCalculator.totalPercent(
       WelfareEffectType.developerCodePercent,
@@ -226,6 +237,7 @@ class WorkspaceViewModel extends ChangeNotifier {
       return 0;
     }
     final products = await _projectRepository.getProductProjects();
+    final hiredDevelopers = await _hiredDevelopers(session: session);
     var total = 0;
     for (final product in products) {
       final count = session.runningProductCount(product.id);
@@ -234,7 +246,9 @@ class WorkspaceViewModel extends ChangeNotifier {
       }
       total += product.maintenanceCodePerSecond * count;
     }
-    return total;
+    final reductionPercent = await _developerTraitEffectCalculator
+        .totalMaintenanceCodeReductionPercent(hiredDevelopers);
+    return applyPercentReduction(total, reductionPercent);
   }
 
   Future<int> _operatingIncome(
@@ -246,6 +260,7 @@ class WorkspaceViewModel extends ChangeNotifier {
       return 0;
     }
     final products = await _projectRepository.getProductProjects();
+    final hiredDevelopers = await _hiredDevelopers(session: session);
     var potentialIncome = 0;
     for (final product in products) {
       final count = session.runningProductCount(product.id);
@@ -254,6 +269,9 @@ class WorkspaceViewModel extends ChangeNotifier {
       }
       potentialIncome += product.incomePerSecond * count;
     }
+    final incomeBonusPercent = await _developerTraitEffectCalculator
+        .totalOperatingIncomePercent(hiredDevelopers);
+    potentialIncome = applyPercentBonus(potentialIncome, incomeBonusPercent);
     if (maintenance <= 0 || maintainedCode >= maintenance) {
       return potentialIncome;
     }
@@ -269,9 +287,25 @@ class WorkspaceViewModel extends ChangeNotifier {
       if (developer == null) {
         continue;
       }
-      totalSalary += developer.salary;
+      totalSalary += await _developerTraitEffectCalculator.salaryFor(developer);
     }
     return totalSalary ~/ 60;
+  }
+
+  Future<List<Developer>> _hiredDevelopers({
+    required GameSessionState? session,
+  }) async {
+    final state = session ?? _gameSessionRepository.currentState;
+    final result = <Developer>[];
+    for (final developerId in state.hiredDeveloperIds) {
+      final developer =
+          state.hiredDevelopers[developerId] ??
+          await _developerRepository.getDeveloperById(developerId);
+      if (developer != null) {
+        result.add(developer);
+      }
+    }
+    return result;
   }
 
   Future<int> _welfareExpensePerSecond(GameSessionState session) async {

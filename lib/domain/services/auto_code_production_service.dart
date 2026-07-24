@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import '../models/developer.dart';
 import '../models/game_session_state.dart';
 import '../models/welfare_effect.dart';
 import '../repositories/developer_repository.dart';
 import '../repositories/game_session_repository.dart';
 import '../repositories/project_repository.dart';
+import 'developer_trait_effect_calculator.dart';
 import 'welfare_effect_calculator.dart';
 import '../use_cases/write_code_use_case.dart';
 
@@ -16,14 +18,18 @@ class AutoCodeProductionService {
     this._writeCodeUseCase, {
     WelfareEffectCalculator welfareEffectCalculator =
         const NoWelfareEffectCalculator(),
+    DeveloperTraitEffectCalculator developerTraitEffectCalculator =
+        const NoDeveloperTraitEffectCalculator(),
     this.tickInterval = const Duration(seconds: 1),
-  }) : _welfareEffectCalculator = welfareEffectCalculator;
+  }) : _welfareEffectCalculator = welfareEffectCalculator,
+       _developerTraitEffectCalculator = developerTraitEffectCalculator;
 
   final GameSessionRepository _gameSessionRepository;
   final DeveloperRepository _developerRepository;
   final ProjectRepository _projectRepository;
   final WriteCodeUseCase _writeCodeUseCase;
   final WelfareEffectCalculator _welfareEffectCalculator;
+  final DeveloperTraitEffectCalculator _developerTraitEffectCalculator;
   final Duration tickInterval;
 
   Timer? _timer;
@@ -102,7 +108,9 @@ class AutoCodeProductionService {
       if (developer == null) {
         continue;
       }
-      total += developer.codePerSecond;
+      total += await _developerTraitEffectCalculator.codePerSecondFor(
+        developer,
+      );
     }
     final bonusPercent = await _welfareEffectCalculator.totalPercent(
       WelfareEffectType.developerCodePercent,
@@ -118,6 +126,7 @@ class AutoCodeProductionService {
     }
 
     final products = await _projectRepository.getProductProjects();
+    final hiredDevelopers = await _hiredDevelopers(state);
     var requiredCode = 0;
     var potentialIncome = 0;
 
@@ -129,11 +138,33 @@ class AutoCodeProductionService {
       requiredCode += project.maintenanceCodePerSecond * count;
       potentialIncome += project.incomePerSecond * count;
     }
+    final maintenanceReductionPercent = await _developerTraitEffectCalculator
+        .totalMaintenanceCodeReductionPercent(hiredDevelopers);
+    final incomeBonusPercent = await _developerTraitEffectCalculator
+        .totalOperatingIncomePercent(hiredDevelopers);
+    requiredCode = applyPercentReduction(
+      requiredCode,
+      maintenanceReductionPercent,
+    );
+    potentialIncome = applyPercentBonus(potentialIncome, incomeBonusPercent);
 
     return _MaintenanceSummary(
       requiredCode: requiredCode,
       potentialIncome: potentialIncome,
     );
+  }
+
+  Future<List<Developer>> _hiredDevelopers(GameSessionState state) async {
+    final result = <Developer>[];
+    for (final developerId in state.hiredDeveloperIds) {
+      final developer =
+          state.hiredDevelopers[developerId] ??
+          await _developerRepository.getDeveloperById(developerId);
+      if (developer != null) {
+        result.add(developer);
+      }
+    }
+    return result;
   }
 
   void dispose() {

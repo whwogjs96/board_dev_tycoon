@@ -144,7 +144,7 @@ class DevelopersViewModel extends ChangeNotifier {
       return const HireDeveloperResult(HireDeveloperStatus.notFound);
     }
 
-    final result = _hireDeveloperUseCase.executeDeveloper(developer);
+    final result = await _hireDeveloperUseCase.executeDeveloper(developer);
     if (result.isHired) {
       _candidates = _candidates
           .where((candidate) => candidate.id != developer.id)
