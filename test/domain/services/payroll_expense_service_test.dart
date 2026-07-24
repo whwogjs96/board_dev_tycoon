@@ -174,6 +174,32 @@ void main() {
       context.dispose();
     });
 
+    test('활성 복지의 퇴사 카운트다운 보너스를 시작 시간에 반영한다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          money: 20,
+          hiredDeveloperIds: const {'web_dev'},
+          payrollDebts: const {'web_dev': PayrollDebtState(unpaidAmount: 240)},
+        ),
+        welfareEffectCalculator: const _FixedWelfareEffectCalculator({
+          WelfareEffectType.resignationCountdownPercent: 50,
+        }),
+      );
+
+      await context.service.tick();
+
+      expect(
+        context
+            .session
+            .currentState
+            .payrollDebts['web_dev']
+            ?.resignationCountdownSeconds,
+        90,
+      );
+
+      context.dispose();
+    });
+
     test('체불률 200% 이상 상태가 유지되면 퇴사 카운트다운을 감소시킨다', () async {
       final context = _TestContext(
         initialState: GameSessionState(

@@ -105,7 +105,7 @@ class PayrollExpenseService {
               currentDebt?.resignationCountdownSeconds ?? 0,
         );
       }
-      final payrollRiskResult = _applyPayrollDebtRisk(
+      final payrollRiskResult = await _applyPayrollDebtRisk(
         payrollDues,
         payrollDebts,
       );
@@ -262,10 +262,10 @@ class PayrollExpenseService {
     return Map.unmodifiable(reduced);
   }
 
-  _PayrollDebtRiskResult _applyPayrollDebtRisk(
+  Future<_PayrollDebtRiskResult> _applyPayrollDebtRisk(
     List<_PayrollDue> dues,
     Map<String, PayrollDebtState> currentDebts,
-  ) {
+  ) async {
     final state = _gameSessionRepository.currentState;
     final debts = Map<String, PayrollDebtState>.of(currentDebts);
     final hiredDeveloperIds = Set<String>.of(state.hiredDeveloperIds);
@@ -274,6 +274,8 @@ class PayrollExpenseService {
       state.payrollPriorities,
     );
     final resignedDeveloperIds = <String>[];
+    final resignationCountdownSeconds =
+        await _resignationCountdownSecondsWithBonus();
     var didChangeState = false;
 
     for (final due in dues) {
@@ -302,7 +304,7 @@ class PayrollExpenseService {
 
       if (ratioPercent >= 200) {
         final nextCountdown = debt.resignationCountdownSeconds <= 0
-            ? resignationCountdownDuration.inSeconds
+            ? resignationCountdownSeconds
             : debt.resignationCountdownSeconds - tickInterval.inSeconds;
         if (nextCountdown <= 0) {
           _resignDeveloper(
@@ -335,6 +337,16 @@ class PayrollExpenseService {
       payrollPriorities: Map.unmodifiable(payrollPriorities),
       resignedDeveloperIds: List.unmodifiable(resignedDeveloperIds),
       didChangeState: didChangeState,
+    );
+  }
+
+  Future<int> _resignationCountdownSecondsWithBonus() async {
+    final bonusPercent = await _welfareEffectCalculator.totalPercent(
+      WelfareEffectType.resignationCountdownPercent,
+    );
+    return applyPercentBonus(
+      resignationCountdownDuration.inSeconds,
+      bonusPercent,
     );
   }
 
