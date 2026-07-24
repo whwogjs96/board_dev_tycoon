@@ -28,6 +28,9 @@ void main() {
           'monitor_upgrade': WelfareShutdownPriority.early,
         },
         welfareAutoDisableNotificationsEnabled: false,
+        ownedEquipmentItemIds: const {'developer_pc'},
+        activeEquipmentItemIds: const {'developer_pc'},
+        equipmentLevels: const {'developer_pc': 3},
       );
       final savedAt = DateTime.utc(2026, 6, 23, 12, 30);
 
@@ -56,6 +59,9 @@ void main() {
         'monitor_upgrade': WelfareShutdownPriority.early,
       });
       expect(restoredState.welfareAutoDisableNotificationsEnabled, false);
+      expect(restoredState.ownedEquipmentItemIds, {'developer_pc'});
+      expect(restoredState.activeEquipmentItemIds, {'developer_pc'});
+      expect(restoredState.equipmentLevels, {'developer_pc': 3});
     });
 
     test('생성형 고용 개발자 스냅샷을 저장하고 복원한다', () {
@@ -169,6 +175,9 @@ void main() {
         ..remove('activeWelfareItemIds')
         ..remove('welfareShutdownPriorities')
         ..remove('welfareAutoDisableNotificationsEnabled')
+        ..remove('ownedEquipmentItemIds')
+        ..remove('activeEquipmentItemIds')
+        ..remove('equipmentLevels')
         ..remove('payrollPriorities')
         ..remove('payrollDebts');
 
@@ -182,6 +191,9 @@ void main() {
       expect(restored.activeWelfareItemIds, isEmpty);
       expect(restored.welfareShutdownPriorities, isEmpty);
       expect(restored.welfareAutoDisableNotificationsEnabled, true);
+      expect(restored.ownedEquipmentItemIds, isEmpty);
+      expect(restored.activeEquipmentItemIds, isEmpty);
+      expect(restored.equipmentLevels, isEmpty);
       expect(restored.payrollPriorities, isEmpty);
       expect(restored.payrollDebts, isEmpty);
     });
@@ -287,6 +299,9 @@ Map<String, Object?> _validJson() {
     'activeWelfareItemIds': <Object?>[],
     'welfareShutdownPriorities': <String, Object?>{},
     'welfareAutoDisableNotificationsEnabled': true,
+    'ownedEquipmentItemIds': <Object?>[],
+    'activeEquipmentItemIds': <Object?>[],
+    'equipmentLevels': <String, Object?>{},
     'payrollPriorities': <String, Object?>{},
     'payrollDebts': <String, Object?>{},
     'lastSavedAt': '2026-06-23T12:00:00.000Z',

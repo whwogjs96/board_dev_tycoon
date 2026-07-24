@@ -77,10 +77,11 @@ class _CompanyScreenState extends State<CompanyScreen> {
             onActiveChanged: _setWelfareActive,
             onPriorityChanged: widget.viewModel.setShutdownPriority,
           ),
-          const EmptySection(
-            icon: Icons.devices_other_rounded,
-            title: '장비 관리는 준비 중입니다.',
-            message: '현재는 복지 구매와 활성화부터 관리할 수 있습니다.',
+          _EquipmentList(
+            state: state,
+            onPurchase: _purchaseEquipment,
+            onActiveChanged: _setEquipmentActive,
+            onUpgrade: _upgradeEquipment,
           ),
           const EmptySection(
             icon: Icons.bolt_rounded,
@@ -118,6 +119,52 @@ class _CompanyScreenState extends State<CompanyScreen> {
     messenger.showSnackBar(
       SnackBar(
         content: Text(widget.viewModel.state.noticeMessage ?? '복지 상태를 변경했습니다.'),
+      ),
+    );
+  }
+
+  Future<void> _purchaseEquipment(EquipmentItemUiModel item) async {
+    final messenger = ScaffoldMessenger.of(context);
+    await widget.viewModel.purchaseEquipment(item.id);
+    if (!mounted) {
+      return;
+    }
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(widget.viewModel.state.noticeMessage ?? '장비를 구매했습니다.'),
+      ),
+    );
+  }
+
+  Future<void> _setEquipmentActive(
+    EquipmentItemUiModel item,
+    bool active,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (active) {
+      await widget.viewModel.activateEquipment(item.id);
+    } else {
+      await widget.viewModel.deactivateEquipment(item.id);
+    }
+    if (!mounted) {
+      return;
+    }
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(widget.viewModel.state.noticeMessage ?? '장비 상태를 변경했습니다.'),
+      ),
+    );
+  }
+
+  Future<void> _upgradeEquipment(EquipmentItemUiModel item) async {
+    final messenger = ScaffoldMessenger.of(context);
+    await widget.viewModel.upgradeEquipment(item.id);
+    if (!mounted) {
+      return;
+    }
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(widget.viewModel.state.noticeMessage ?? '장비를 업그레이드했습니다.'),
       ),
     );
   }
@@ -229,6 +276,193 @@ class _WelfareSummary extends StatelessWidget {
             label: '유지비',
             value: '${state.totalUpkeepCostLabel}/s',
             color: AppColors.warning,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EquipmentList extends StatelessWidget {
+  const _EquipmentList({
+    required this.state,
+    required this.onPurchase,
+    required this.onActiveChanged,
+    required this.onUpgrade,
+  });
+
+  final CompanyUiState state;
+  final ValueChanged<EquipmentItemUiModel> onPurchase;
+  final void Function(EquipmentItemUiModel item, bool active) onActiveChanged;
+  final ValueChanged<EquipmentItemUiModel> onUpgrade;
+
+  @override
+  Widget build(BuildContext context) {
+    if (state.equipmentItems.isEmpty) {
+      return const EmptySection(
+        icon: Icons.devices_other_rounded,
+        title: '등록된 장비가 없습니다.',
+        message: '장비 데이터를 불러오면 이곳에서 관리합니다.',
+      );
+    }
+
+    return ListView.separated(
+      key: const PageStorageKey('equipment-items'),
+      padding: const EdgeInsets.only(bottom: 28),
+      itemCount: state.equipmentItems.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
+      itemBuilder: (context, index) {
+        final item = state.equipmentItems[index];
+        return _EquipmentCard(
+          item: item,
+          onPurchase: () => onPurchase(item),
+          onActiveChanged: (active) => onActiveChanged(item, active),
+          onUpgrade: () => onUpgrade(item),
+        );
+      },
+    );
+  }
+}
+
+class _EquipmentCard extends StatelessWidget {
+  const _EquipmentCard({
+    required this.item,
+    required this.onPurchase,
+    required this.onActiveChanged,
+    required this.onUpgrade,
+  });
+
+  final EquipmentItemUiModel item;
+  final VoidCallback onPurchase;
+  final ValueChanged<bool> onActiveChanged;
+  final VoidCallback onUpgrade;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.name,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 6),
+                      Text(item.description),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Pill(
+                  label: item.isOwned ? (item.isActive ? '활성' : '보유') : '미구매',
+                  color: item.isActive
+                      ? AppColors.code
+                      : (item.isOwned ? AppColors.progress : AppColors.warning),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _InfoPill(
+                  icon: Icons.stacked_bar_chart_rounded,
+                  label: item.levelLabel,
+                ),
+                _InfoPill(
+                  icon: Icons.shopping_bag_outlined,
+                  label: '구매 ${item.purchaseCostLabel}',
+                ),
+                _InfoPill(
+                  icon: Icons.upgrade_rounded,
+                  label: item.isMaxLevel
+                      ? '최대 레벨'
+                      : '강화 ${item.upgradeCostLabel}',
+                ),
+                for (final effectLabel in item.effectLabels)
+                  _InfoPill(
+                    icon: Icons.auto_awesome_rounded,
+                    label: effectLabel,
+                  ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            if (item.isOwned)
+              _OwnedEquipmentControls(
+                item: item,
+                onActiveChanged: onActiveChanged,
+                onUpgrade: onUpgrade,
+              )
+            else
+              Align(
+                alignment: Alignment.centerRight,
+                child: FilledButton.icon(
+                  onPressed: item.canPurchase ? onPurchase : null,
+                  icon: const Icon(Icons.add_shopping_cart_rounded),
+                  label: const Text('구매'),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _OwnedEquipmentControls extends StatelessWidget {
+  const _OwnedEquipmentControls({
+    required this.item,
+    required this.onActiveChanged,
+    required this.onUpgrade,
+  });
+
+  final EquipmentItemUiModel item;
+  final ValueChanged<bool> onActiveChanged;
+  final VoidCallback onUpgrade;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF7F8FA),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        children: [
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            value: item.isActive,
+            onChanged: onActiveChanged,
+            title: const Text(
+              '장비 활성화',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+            ),
+            subtitle: Text(
+              item.isActive ? '현재 효과에 반영 중' : '비활성 상태라 효과가 적용되지 않음',
+            ),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: item.canUpgrade ? onUpgrade : null,
+              icon: const Icon(Icons.upgrade_rounded),
+              label: Text(item.isMaxLevel ? '최대 레벨' : '업그레이드'),
+            ),
           ),
         ],
       ),

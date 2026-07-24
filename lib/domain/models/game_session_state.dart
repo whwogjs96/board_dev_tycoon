@@ -19,6 +19,9 @@ class GameSessionState {
     Set<String> activeWelfareItemIds = const {},
     Map<String, WelfareShutdownPriority> welfareShutdownPriorities = const {},
     this.welfareAutoDisableNotificationsEnabled = true,
+    Set<String> ownedEquipmentItemIds = const {},
+    Set<String> activeEquipmentItemIds = const {},
+    Map<String, int> equipmentLevels = const {},
     Map<String, PayrollPriority> payrollPriorities = const {},
     Map<String, PayrollDebtState> payrollDebts = const {},
   }) : projectProgress = Map.unmodifiable(projectProgress),
@@ -33,6 +36,9 @@ class GameSessionState {
        ownedWelfareItemIds = Set.unmodifiable(ownedWelfareItemIds),
        activeWelfareItemIds = Set.unmodifiable(activeWelfareItemIds),
        welfareShutdownPriorities = Map.unmodifiable(welfareShutdownPriorities),
+       ownedEquipmentItemIds = Set.unmodifiable(ownedEquipmentItemIds),
+       activeEquipmentItemIds = Set.unmodifiable(activeEquipmentItemIds),
+       equipmentLevels = Map.unmodifiable(equipmentLevels),
        payrollPriorities = Map.unmodifiable(payrollPriorities),
        payrollDebts = Map.unmodifiable(payrollDebts) {
     if (money < 0) {
@@ -78,6 +84,19 @@ class GameSessionState {
       this.ownedWelfareItemIds,
       this.welfareShutdownPriorities,
     );
+    _validateEquipmentItemIds(
+      this.ownedEquipmentItemIds,
+      'ownedEquipmentItemIds',
+    );
+    _validateEquipmentItemIds(
+      this.activeEquipmentItemIds,
+      'activeEquipmentItemIds',
+    );
+    _validateActiveEquipmentItems(
+      this.ownedEquipmentItemIds,
+      this.activeEquipmentItemIds,
+    );
+    _validateEquipmentLevels(this.ownedEquipmentItemIds, this.equipmentLevels);
     _validatePayrollPriorities(this.payrollPriorities);
     _validatePayrollDebts(this.payrollDebts);
   }
@@ -96,6 +115,9 @@ class GameSessionState {
   final Set<String> activeWelfareItemIds;
   final Map<String, WelfareShutdownPriority> welfareShutdownPriorities;
   final bool welfareAutoDisableNotificationsEnabled;
+  final Set<String> ownedEquipmentItemIds;
+  final Set<String> activeEquipmentItemIds;
+  final Map<String, int> equipmentLevels;
   final Map<String, PayrollPriority> payrollPriorities;
   final Map<String, PayrollDebtState> payrollDebts;
 
@@ -122,6 +144,9 @@ class GameSessionState {
     Set<String>? activeWelfareItemIds,
     Map<String, WelfareShutdownPriority>? welfareShutdownPriorities,
     bool? welfareAutoDisableNotificationsEnabled,
+    Set<String>? ownedEquipmentItemIds,
+    Set<String>? activeEquipmentItemIds,
+    Map<String, int>? equipmentLevels,
     Map<String, PayrollPriority>? payrollPriorities,
     Map<String, PayrollDebtState>? payrollDebts,
   }) {
@@ -147,6 +172,11 @@ class GameSessionState {
       welfareAutoDisableNotificationsEnabled:
           welfareAutoDisableNotificationsEnabled ??
           this.welfareAutoDisableNotificationsEnabled,
+      ownedEquipmentItemIds:
+          ownedEquipmentItemIds ?? this.ownedEquipmentItemIds,
+      activeEquipmentItemIds:
+          activeEquipmentItemIds ?? this.activeEquipmentItemIds,
+      equipmentLevels: equipmentLevels ?? this.equipmentLevels,
       payrollPriorities: payrollPriorities ?? this.payrollPriorities,
       payrollDebts: payrollDebts ?? this.payrollDebts,
     );
@@ -228,6 +258,51 @@ class GameSessionState {
           priorities,
           'welfareShutdownPriorities',
           '구매하지 않은 복지에는 비활성화 우선순위를 설정할 수 없습니다: $itemId',
+        );
+      }
+    }
+  }
+
+  static void _validateEquipmentItemIds(Set<String> itemIds, String name) {
+    for (final itemId in itemIds) {
+      if (itemId.trim().isEmpty) {
+        throw ArgumentError.value(itemIds, name, '장비 ID는 비어 있을 수 없습니다.');
+      }
+    }
+  }
+
+  static void _validateActiveEquipmentItems(
+    Set<String> ownedItemIds,
+    Set<String> activeItemIds,
+  ) {
+    for (final itemId in activeItemIds) {
+      if (!ownedItemIds.contains(itemId)) {
+        throw ArgumentError.value(
+          activeItemIds,
+          'activeEquipmentItemIds',
+          '구매하지 않은 장비는 활성화할 수 없습니다: $itemId',
+        );
+      }
+    }
+  }
+
+  static void _validateEquipmentLevels(
+    Set<String> ownedItemIds,
+    Map<String, int> levels,
+  ) {
+    for (final entry in levels.entries) {
+      if (entry.key.trim().isEmpty || entry.value <= 0) {
+        throw ArgumentError.value(
+          levels,
+          'equipmentLevels',
+          '장비 ID는 비어 있을 수 없고 레벨은 0보다 커야 합니다.',
+        );
+      }
+      if (!ownedItemIds.contains(entry.key)) {
+        throw ArgumentError.value(
+          levels,
+          'equipmentLevels',
+          '구매하지 않은 장비에는 레벨을 저장할 수 없습니다: ${entry.key}',
         );
       }
     }

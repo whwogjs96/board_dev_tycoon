@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "items": [
+    {
+      "id": "developer_pc",
+      "name": "개발용 PC",
+      "description": "빌드와 로컬 테스트 시간을 줄이는 기본 개발 장비입니다.",
+      "purchaseCost": 900,
+      "baseUpgradeCost": 650,
+      "maxLevel": 5,
+      "unlockConditionIds": [],
+      "effects": [
+        {
+          "type": "developerCodePercent",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "id": "dual_monitor",
+      "name": "듀얼 모니터",
+      "description": "문서와 IDE를 동시에 띄워 클릭 작업 효율을 높입니다.",
+      "purchaseCost": 1400,
+      "baseUpgradeCost": 900,
+      "maxLevel": 5,
+      "unlockConditionIds": [],
+      "effects": [
+        {
+          "type": "clickCodePercent",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "id": "test_device_set",
+      "name": "테스트 기기 세트",
+      "description": "앱 프로젝트 검수 속도를 높이는 Android, iOS 테스트 장비입니다.",
+      "purchaseCost": 3600,
+      "baseUpgradeCost": 2200,
+      "maxLevel": 4,
+      "unlockConditionIds": ["complete_d_projects_3"],
+      "effects": [
+        {
+          "type": "developerCodePercent",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "id": "build_server",
+      "name": "빌드 서버",
+      "description": "CI와 자동 빌드를 돌려 팀 전체 생산량을 끌어올립니다.",
+      "purchaseCost": 9000,
+      "baseUpgradeCost": 5200,
+      "maxLevel": 4,
+      "unlockConditionIds": ["unlock_b_grade"],
+      "effects": [
+        {
+          "type": "developerCodePercent",
+          "value": 5
+        },
+        {
+          "type": "payrollDebtSpeedPercent",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "id": "recruiting_tool",
+      "name": "채용 관리 툴",
+      "description": "지원자 검토 품질을 올려 더 좋은 후보가 보일 확률을 높입니다.",
+      "purchaseCost": 13000,
+      "baseUpgradeCost": 8000,
+      "maxLevel": 3,
+      "unlockConditionIds": ["unlock_a_grade"],
+      "effects": [
+        {
+          "type": "candidateHighGradeChancePercent",
+          "value": 4
+        }
+      ]
+    }
+  ]
+}

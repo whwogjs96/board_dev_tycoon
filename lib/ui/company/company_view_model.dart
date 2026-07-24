@@ -2,12 +2,15 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../domain/models/equipment_item.dart';
 import '../../domain/models/game_session_state.dart';
 import '../../domain/models/welfare_effect.dart';
 import '../../domain/models/welfare_item.dart';
 import '../../domain/models/welfare_shutdown_priority.dart';
+import '../../domain/repositories/equipment_repository.dart';
 import '../../domain/repositories/game_session_repository.dart';
 import '../../domain/repositories/welfare_repository.dart';
+import '../../domain/use_cases/equipment_use_cases.dart';
 import '../../domain/use_cases/welfare_activation_use_case.dart';
 import '../../domain/use_cases/welfare_purchase_use_case.dart';
 import '../../domain/use_cases/welfare_shutdown_priority_use_case.dart';
@@ -16,11 +19,16 @@ import 'company_ui_state.dart';
 class CompanyViewModel extends ChangeNotifier {
   CompanyViewModel(
     this._welfareRepository,
+    this._equipmentRepository,
     this._gameSessionRepository,
     this._purchaseWelfareUseCase,
     this._activateWelfareUseCase,
     this._deactivateWelfareUseCase,
     this._setWelfareShutdownPriorityUseCase,
+    this._purchaseEquipmentUseCase,
+    this._activateEquipmentUseCase,
+    this._deactivateEquipmentUseCase,
+    this._upgradeEquipmentUseCase,
   ) : _session = _gameSessionRepository.currentState {
     _sessionSubscription = _gameSessionRepository.stateChanges.listen(
       _onSessionChanged,
@@ -28,16 +36,22 @@ class CompanyViewModel extends ChangeNotifier {
   }
 
   final WelfareRepository _welfareRepository;
+  final EquipmentRepository _equipmentRepository;
   final GameSessionRepository _gameSessionRepository;
   final PurchaseWelfareUseCase _purchaseWelfareUseCase;
   final ActivateWelfareUseCase _activateWelfareUseCase;
   final DeactivateWelfareUseCase _deactivateWelfareUseCase;
   final SetWelfareShutdownPriorityUseCase _setWelfareShutdownPriorityUseCase;
+  final PurchaseEquipmentUseCase _purchaseEquipmentUseCase;
+  final ActivateEquipmentUseCase _activateEquipmentUseCase;
+  final DeactivateEquipmentUseCase _deactivateEquipmentUseCase;
+  final UpgradeEquipmentUseCase _upgradeEquipmentUseCase;
 
   late GameSessionState _session;
   late final StreamSubscription<GameSessionState> _sessionSubscription;
   CompanyUiState _state = const CompanyUiState.initial();
   List<WelfareItem> _welfareItems = const [];
+  List<EquipmentItem> _equipmentItems = const [];
   bool _isLoading = false;
   bool _isDisposed = false;
 
@@ -57,6 +71,9 @@ class CompanyViewModel extends ChangeNotifier {
 
     try {
       _welfareItems = await _welfareRepository.getWelfareItems(
+        forceRefresh: forceRefresh,
+      );
+      _equipmentItems = await _equipmentRepository.getEquipmentItems(
         forceRefresh: forceRefresh,
       );
       _rebuildSuccessState();
@@ -105,6 +122,38 @@ class CompanyViewModel extends ChangeNotifier {
     return result;
   }
 
+  Future<PurchaseEquipmentResult> purchaseEquipment(
+    String equipmentItemId,
+  ) async {
+    final result = await _purchaseEquipmentUseCase.execute(equipmentItemId);
+    _setNotice(_purchaseEquipmentMessage(result));
+    return result;
+  }
+
+  Future<ActivateEquipmentResult> activateEquipment(
+    String equipmentItemId,
+  ) async {
+    final result = await _activateEquipmentUseCase.execute(equipmentItemId);
+    _setNotice(_activateEquipmentMessage(result));
+    return result;
+  }
+
+  Future<DeactivateEquipmentResult> deactivateEquipment(
+    String equipmentItemId,
+  ) async {
+    final result = await _deactivateEquipmentUseCase.execute(equipmentItemId);
+    _setNotice(_deactivateEquipmentMessage(result));
+    return result;
+  }
+
+  Future<UpgradeEquipmentResult> upgradeEquipment(
+    String equipmentItemId,
+  ) async {
+    final result = await _upgradeEquipmentUseCase.execute(equipmentItemId);
+    _setNotice(_upgradeEquipmentMessage(result));
+    return result;
+  }
+
   void _onSessionChanged(GameSessionState session) {
     _session = session;
     if (_state.status == CompanyStatus.success) {
@@ -117,9 +166,36 @@ class CompanyViewModel extends ChangeNotifier {
     _state = CompanyUiState(
       status: CompanyStatus.success,
       welfareItems: List.unmodifiable(_welfareItems.map(_mapWelfareItem)),
+      equipmentItems: List.unmodifiable(_equipmentItems.map(_mapEquipmentItem)),
       totalWelfareScoreLabel: _formatNumber(_session.welfareScore),
       totalUpkeepCostLabel: _formatNumber(_activeUpkeepCostPerSecond()),
       noticeMessage: _state.noticeMessage,
+    );
+  }
+
+  EquipmentItemUiModel _mapEquipmentItem(EquipmentItem item) {
+    final isOwned = _session.ownedEquipmentItemIds.contains(item.id);
+    final isActive = _session.activeEquipmentItemIds.contains(item.id);
+    final level = isOwned ? (_session.equipmentLevels[item.id] ?? 1) : 0;
+    final isMaxLevel = isOwned && level >= item.maxLevel;
+    final upgradeCost = isOwned ? item.upgradeCostForLevel(level) : 0;
+    return EquipmentItemUiModel(
+      id: item.id,
+      name: item.name,
+      description: item.description,
+      purchaseCostLabel: _formatNumber(item.purchaseCost),
+      upgradeCostLabel: isMaxLevel ? '최대' : _formatNumber(upgradeCost),
+      levelLabel: isOwned
+          ? 'Lv.$level / ${item.maxLevel}'
+          : 'Lv.0 / ${item.maxLevel}',
+      effectLabels: List.unmodifiable(
+        item.effects.map((effect) => _effectLabel(effect, level: level)),
+      ),
+      isOwned: isOwned,
+      isActive: isActive,
+      canPurchase: !isOwned && _session.money >= item.purchaseCost,
+      canUpgrade: isOwned && !isMaxLevel && _session.money >= upgradeCost,
+      isMaxLevel: isMaxLevel,
     );
   }
 
@@ -182,6 +258,45 @@ class CompanyViewModel extends ChangeNotifier {
     };
   }
 
+  String _purchaseEquipmentMessage(PurchaseEquipmentResult result) {
+    return switch (result.status) {
+      PurchaseEquipmentStatus.purchased => '${result.item?.name ?? '장비'} 구매 완료',
+      PurchaseEquipmentStatus.notFound => '장비를 찾지 못했습니다.',
+      PurchaseEquipmentStatus.alreadyOwned => '이미 구매한 장비입니다.',
+      PurchaseEquipmentStatus.notEnoughMoney => '구매 비용이 부족합니다.',
+    };
+  }
+
+  String _activateEquipmentMessage(ActivateEquipmentResult result) {
+    return switch (result.status) {
+      ActivateEquipmentStatus.activated =>
+        '${result.item?.name ?? '장비'} 활성화 완료',
+      ActivateEquipmentStatus.notFound => '장비를 찾지 못했습니다.',
+      ActivateEquipmentStatus.notOwned => '구매한 장비만 활성화할 수 있습니다.',
+      ActivateEquipmentStatus.alreadyActive => '이미 활성화된 장비입니다.',
+    };
+  }
+
+  String _deactivateEquipmentMessage(DeactivateEquipmentResult result) {
+    return switch (result.status) {
+      DeactivateEquipmentStatus.deactivated =>
+        '${result.item?.name ?? '장비'} 비활성화 완료',
+      DeactivateEquipmentStatus.notFound => '장비를 찾지 못했습니다.',
+      DeactivateEquipmentStatus.notActive => '활성화된 장비가 아닙니다.',
+    };
+  }
+
+  String _upgradeEquipmentMessage(UpgradeEquipmentResult result) {
+    return switch (result.status) {
+      UpgradeEquipmentStatus.upgraded =>
+        '${result.item?.name ?? '장비'} 업그레이드 완료',
+      UpgradeEquipmentStatus.notFound => '장비를 찾지 못했습니다.',
+      UpgradeEquipmentStatus.notOwned => '구매한 장비만 업그레이드할 수 있습니다.',
+      UpgradeEquipmentStatus.maxLevel => '이미 최대 레벨입니다.',
+      UpgradeEquipmentStatus.notEnoughMoney => '업그레이드 비용이 부족합니다.',
+    };
+  }
+
   String _priorityLabel(WelfareShutdownPriority priority) {
     return switch (priority) {
       WelfareShutdownPriority.early => '먼저 끔',
@@ -190,15 +305,14 @@ class CompanyViewModel extends ChangeNotifier {
     };
   }
 
-  String _effectLabel(WelfareEffect effect) {
+  String _effectLabel(WelfareEffect effect, {int level = 1}) {
+    final value = effect.value * level;
     return switch (effect.type) {
-      WelfareEffectType.developerCodePercent => '개발자 코드 +${effect.value}%',
-      WelfareEffectType.payrollDebtSpeedPercent => '체불 누적 -${effect.value}%',
-      WelfareEffectType.candidateHighGradeChancePercent =>
-        '고급 후보 확률 +${effect.value}%',
-      WelfareEffectType.clickCodePercent => '클릭 코드 +${effect.value}%',
-      WelfareEffectType.resignationCountdownPercent =>
-        '퇴사 카운트다운 +${effect.value}%',
+      WelfareEffectType.developerCodePercent => '개발자 코드 +$value%',
+      WelfareEffectType.payrollDebtSpeedPercent => '체불 누적 -$value%',
+      WelfareEffectType.candidateHighGradeChancePercent => '고급 후보 확률 +$value%',
+      WelfareEffectType.clickCodePercent => '클릭 코드 +$value%',
+      WelfareEffectType.resignationCountdownPercent => '퇴사 카운트다운 +$value%',
     };
   }
 
@@ -206,6 +320,7 @@ class CompanyViewModel extends ChangeNotifier {
     _state = CompanyUiState(
       status: _state.status,
       welfareItems: _state.welfareItems,
+      equipmentItems: _state.equipmentItems,
       totalWelfareScoreLabel: _state.totalWelfareScoreLabel,
       totalUpkeepCostLabel: _state.totalUpkeepCostLabel,
       errorMessage: _state.errorMessage,

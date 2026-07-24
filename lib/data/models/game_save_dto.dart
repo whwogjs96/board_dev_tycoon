@@ -21,6 +21,9 @@ class GameSaveDto {
     Set<String> activeWelfareItemIds = const {},
     Map<String, WelfareShutdownPriority> welfareShutdownPriorities = const {},
     this.welfareAutoDisableNotificationsEnabled = true,
+    Set<String> ownedEquipmentItemIds = const {},
+    Set<String> activeEquipmentItemIds = const {},
+    Map<String, int> equipmentLevels = const {},
     Map<String, PayrollPriority> payrollPriorities = const {},
     Map<String, PayrollDebtState> payrollDebts = const {},
     required this.lastSavedAt,
@@ -33,6 +36,9 @@ class GameSaveDto {
        ownedWelfareItemIds = Set.unmodifiable(ownedWelfareItemIds),
        activeWelfareItemIds = Set.unmodifiable(activeWelfareItemIds),
        welfareShutdownPriorities = Map.unmodifiable(welfareShutdownPriorities),
+       ownedEquipmentItemIds = Set.unmodifiable(ownedEquipmentItemIds),
+       activeEquipmentItemIds = Set.unmodifiable(activeEquipmentItemIds),
+       equipmentLevels = Map.unmodifiable(equipmentLevels),
        payrollPriorities = Map.unmodifiable(payrollPriorities),
        payrollDebts = Map.unmodifiable(payrollDebts) {
     if (schemaVersion != currentSchemaVersion) {
@@ -58,6 +64,9 @@ class GameSaveDto {
       welfareShutdownPriorities: this.welfareShutdownPriorities,
       welfareAutoDisableNotificationsEnabled:
           welfareAutoDisableNotificationsEnabled,
+      ownedEquipmentItemIds: this.ownedEquipmentItemIds,
+      activeEquipmentItemIds: this.activeEquipmentItemIds,
+      equipmentLevels: this.equipmentLevels,
       payrollPriorities: this.payrollPriorities,
       payrollDebts: this.payrollDebts,
     );
@@ -88,6 +97,9 @@ class GameSaveDto {
       welfareShutdownPriorities: state.welfareShutdownPriorities,
       welfareAutoDisableNotificationsEnabled:
           state.welfareAutoDisableNotificationsEnabled,
+      ownedEquipmentItemIds: state.ownedEquipmentItemIds,
+      activeEquipmentItemIds: state.activeEquipmentItemIds,
+      equipmentLevels: state.equipmentLevels,
       payrollPriorities: state.payrollPriorities,
       payrollDebts: state.payrollDebts,
       lastSavedAt: savedAt.toUtc(),
@@ -129,6 +141,15 @@ class GameSaveDto {
         'welfareAutoDisableNotificationsEnabled',
         defaultValue: true,
       ),
+      ownedEquipmentItemIds: _readOptionalStringSet(
+        json,
+        'ownedEquipmentItemIds',
+      ),
+      activeEquipmentItemIds: _readOptionalStringSet(
+        json,
+        'activeEquipmentItemIds',
+      ),
+      equipmentLevels: _readOptionalIntMap(json, 'equipmentLevels'),
       payrollPriorities: _readOptionalPayrollPriorities(
         json,
         'payrollPriorities',
@@ -155,6 +176,9 @@ class GameSaveDto {
   final Set<String> activeWelfareItemIds;
   final Map<String, WelfareShutdownPriority> welfareShutdownPriorities;
   final bool welfareAutoDisableNotificationsEnabled;
+  final Set<String> ownedEquipmentItemIds;
+  final Set<String> activeEquipmentItemIds;
+  final Map<String, int> equipmentLevels;
   final Map<String, PayrollPriority> payrollPriorities;
   final Map<String, PayrollDebtState> payrollDebts;
   final DateTime lastSavedAt;
@@ -183,6 +207,9 @@ class GameSaveDto {
       ),
       'welfareAutoDisableNotificationsEnabled':
           welfareAutoDisableNotificationsEnabled,
+      'ownedEquipmentItemIds': ownedEquipmentItemIds.toList(growable: false),
+      'activeEquipmentItemIds': activeEquipmentItemIds.toList(growable: false),
+      'equipmentLevels': equipmentLevels,
       'payrollPriorities': payrollPriorities.map(
         (id, priority) => MapEntry(id, priority.name),
       ),
@@ -217,6 +244,9 @@ class GameSaveDto {
       welfareShutdownPriorities: welfareShutdownPriorities,
       welfareAutoDisableNotificationsEnabled:
           welfareAutoDisableNotificationsEnabled,
+      ownedEquipmentItemIds: ownedEquipmentItemIds,
+      activeEquipmentItemIds: activeEquipmentItemIds,
+      equipmentLevels: equipmentLevels,
       payrollPriorities: payrollPriorities,
       payrollDebts: payrollDebts,
     );
@@ -283,6 +313,13 @@ Map<String, int> _readIntMap(Map<String, Object?> json, String key) {
     result[entry.key] = count;
   }
   return Map.unmodifiable(result);
+}
+
+Map<String, int> _readOptionalIntMap(Map<String, Object?> json, String key) {
+  if (!json.containsKey(key)) {
+    return const {};
+  }
+  return _readIntMap(json, key);
 }
 
 Set<String> _readOptionalStringSet(Map<String, Object?> json, String key) {

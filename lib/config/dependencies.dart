@@ -1,4 +1,5 @@
 import '../data/repositories/developer_repository.dart';
+import '../data/repositories/equipment_repository.dart';
 import '../data/repositories/in_memory_game_session_repository.dart';
 import '../data/repositories/persistent_game_session_repository.dart';
 import '../data/repositories/project_repository.dart';
@@ -8,6 +9,7 @@ import '../data/services/json_asset_service.dart';
 import '../data/services/local_save_service.dart';
 import '../data/services/string_key_value_store.dart';
 import '../domain/repositories/developer_repository.dart';
+import '../domain/repositories/equipment_repository.dart';
 import '../domain/repositories/game_session_repository.dart';
 import '../domain/repositories/project_repository.dart';
 import '../domain/repositories/welfare_repository.dart';
@@ -16,6 +18,7 @@ import '../domain/services/payroll_expense_service.dart';
 import '../domain/services/welfare_effect_calculator.dart';
 import '../domain/services/welfare_expense_service.dart';
 import '../domain/use_cases/developer_employment_use_cases.dart';
+import '../domain/use_cases/equipment_use_cases.dart';
 import '../domain/use_cases/generate_developer_candidates_use_case.dart';
 import '../domain/use_cases/repay_payroll_debt_use_case.dart';
 import '../domain/use_cases/start_project_use_case.dart';
@@ -37,6 +40,7 @@ class AppDependencies {
     required this.developerRepository,
     required this.projectRepository,
     required this.welfareRepository,
+    required this.equipmentRepository,
     required this.gameSessionRepository,
   }) {
     startProjectUseCase = StartProjectUseCase(
@@ -51,6 +55,7 @@ class AppDependencies {
     welfareEffectCalculator = ActiveWelfareEffectCalculator(
       gameSessionRepository,
       welfareRepository,
+      equipmentRepository,
     );
     terminateOperatingProjectUseCase = TerminateOperatingProjectUseCase(
       projectRepository,
@@ -96,6 +101,22 @@ class AppDependencies {
     setWelfareShutdownPriorityUseCase = SetWelfareShutdownPriorityUseCase(
       gameSessionRepository,
     );
+    purchaseEquipmentUseCase = PurchaseEquipmentUseCase(
+      equipmentRepository,
+      gameSessionRepository,
+    );
+    activateEquipmentUseCase = ActivateEquipmentUseCase(
+      equipmentRepository,
+      gameSessionRepository,
+    );
+    deactivateEquipmentUseCase = DeactivateEquipmentUseCase(
+      equipmentRepository,
+      gameSessionRepository,
+    );
+    upgradeEquipmentUseCase = UpgradeEquipmentUseCase(
+      equipmentRepository,
+      gameSessionRepository,
+    );
     generateDeveloperCandidatesUseCase = GenerateDeveloperCandidatesUseCase(
       developerRepository,
       projectRepository,
@@ -133,11 +154,16 @@ class AppDependencies {
     );
     companyViewModel = CompanyViewModel(
       welfareRepository,
+      equipmentRepository,
       gameSessionRepository,
       purchaseWelfareUseCase,
       activateWelfareUseCase,
       deactivateWelfareUseCase,
       setWelfareShutdownPriorityUseCase,
+      purchaseEquipmentUseCase,
+      activateEquipmentUseCase,
+      deactivateEquipmentUseCase,
+      upgradeEquipmentUseCase,
     );
     settingsViewModel = SettingsViewModel(gameSessionRepository);
   }
@@ -147,6 +173,7 @@ class AppDependencies {
     final developerRepository = AssetDeveloperRepository(jsonAssetService);
     final projectRepository = AssetProjectRepository(jsonAssetService);
     final welfareRepository = AssetWelfareRepository(jsonAssetService);
+    final equipmentRepository = AssetEquipmentRepository(jsonAssetService);
     final keyValueStore = SharedPreferencesAsyncStore();
     final localSaveService = LocalSaveService(keyValueStore);
     final gameSessionRepository = PersistentGameSessionRepository(
@@ -157,6 +184,7 @@ class AppDependencies {
       developerRepository: developerRepository,
       projectRepository: projectRepository,
       welfareRepository: welfareRepository,
+      equipmentRepository: equipmentRepository,
       gameSessionRepository: gameSessionRepository,
     );
   }
@@ -183,6 +211,7 @@ class AppDependencies {
       developerRepository: AssetDeveloperRepository(jsonAssetService),
       projectRepository: AssetProjectRepository(jsonAssetService),
       welfareRepository: AssetWelfareRepository(jsonAssetService),
+      equipmentRepository: AssetEquipmentRepository(jsonAssetService),
       gameSessionRepository: InMemoryGameSessionRepository(),
     );
   }
@@ -191,6 +220,7 @@ class AppDependencies {
   final DeveloperRepository developerRepository;
   final ProjectRepository projectRepository;
   final WelfareRepository welfareRepository;
+  final EquipmentRepository equipmentRepository;
   final GameSessionRepository gameSessionRepository;
   late final StartProjectUseCase startProjectUseCase;
   late final WriteCodeUseCase writeCodeUseCase;
@@ -209,6 +239,10 @@ class AppDependencies {
   late final DeactivateWelfareUseCase deactivateWelfareUseCase;
   late final SetWelfareShutdownPriorityUseCase
   setWelfareShutdownPriorityUseCase;
+  late final PurchaseEquipmentUseCase purchaseEquipmentUseCase;
+  late final ActivateEquipmentUseCase activateEquipmentUseCase;
+  late final DeactivateEquipmentUseCase deactivateEquipmentUseCase;
+  late final UpgradeEquipmentUseCase upgradeEquipmentUseCase;
   late final GenerateDeveloperCandidatesUseCase
   generateDeveloperCandidatesUseCase;
   late final MainShellViewModel mainShellViewModel;

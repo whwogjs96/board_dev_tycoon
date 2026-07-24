@@ -1,5 +1,6 @@
 import '../models/game_session_state.dart';
 import '../models/welfare_effect.dart';
+import '../repositories/equipment_repository.dart';
 import '../repositories/game_session_repository.dart';
 import '../repositories/welfare_repository.dart';
 
@@ -11,10 +12,12 @@ final class ActiveWelfareEffectCalculator implements WelfareEffectCalculator {
   const ActiveWelfareEffectCalculator(
     this._gameSessionRepository,
     this._welfareRepository,
+    this._equipmentRepository,
   );
 
   final GameSessionRepository _gameSessionRepository;
   final WelfareRepository _welfareRepository;
+  final EquipmentRepository _equipmentRepository;
 
   @override
   Future<int> totalPercent(WelfareEffectType type) async {
@@ -26,10 +29,24 @@ final class ActiveWelfareEffectCalculator implements WelfareEffectCalculator {
     WelfareEffectType type,
     GameSessionState state,
   ) async {
-    if (state.activeWelfareItemIds.isEmpty) {
+    if (state.activeWelfareItemIds.isEmpty &&
+        state.activeEquipmentItemIds.isEmpty) {
       return 0;
     }
 
+    var total = 0;
+    total += await _activeWelfareEffectTotal(type, state);
+    total += await _activeEquipmentEffectTotal(type, state);
+    return total;
+  }
+
+  Future<int> _activeWelfareEffectTotal(
+    WelfareEffectType type,
+    GameSessionState state,
+  ) async {
+    if (state.activeWelfareItemIds.isEmpty) {
+      return 0;
+    }
     final items = await _welfareRepository.getWelfareItems();
     var total = 0;
     for (final item in items) {
@@ -39,6 +56,29 @@ final class ActiveWelfareEffectCalculator implements WelfareEffectCalculator {
       for (final effect in item.effects) {
         if (effect.type == type) {
           total += effect.value;
+        }
+      }
+    }
+    return total;
+  }
+
+  Future<int> _activeEquipmentEffectTotal(
+    WelfareEffectType type,
+    GameSessionState state,
+  ) async {
+    if (state.activeEquipmentItemIds.isEmpty) {
+      return 0;
+    }
+    final items = await _equipmentRepository.getEquipmentItems();
+    var total = 0;
+    for (final item in items) {
+      if (!state.activeEquipmentItemIds.contains(item.id)) {
+        continue;
+      }
+      final level = state.equipmentLevels[item.id] ?? 1;
+      for (final effect in item.effects) {
+        if (effect.type == type) {
+          total += effect.value * level;
         }
       }
     }
