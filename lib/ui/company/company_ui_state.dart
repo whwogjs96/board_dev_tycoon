@@ -7,8 +7,11 @@ class CompanyUiState {
     required this.status,
     this.welfareItems = const [],
     this.equipmentItems = const [],
+    this.equipmentSummaryEffectLabels = const [],
     this.totalWelfareScoreLabel = '0',
     this.totalUpkeepCostLabel = '0',
+    this.activeEquipmentCountLabel = '0',
+    this.totalEquipmentLevelLabel = '0',
     this.errorMessage,
     this.noticeMessage,
   });
@@ -18,8 +21,11 @@ class CompanyUiState {
   final CompanyStatus status;
   final List<WelfareItemUiModel> welfareItems;
   final List<EquipmentItemUiModel> equipmentItems;
+  final List<String> equipmentSummaryEffectLabels;
   final String totalWelfareScoreLabel;
   final String totalUpkeepCostLabel;
+  final String activeEquipmentCountLabel;
+  final String totalEquipmentLevelLabel;
   final String? errorMessage;
   final String? noticeMessage;
 }
@@ -32,6 +38,9 @@ class EquipmentItemUiModel {
     required this.purchaseCostLabel,
     required this.upgradeCostLabel,
     required this.levelLabel,
+    required this.purchaseCost,
+    required this.upgradeCost,
+    required this.currentLevel,
     required this.effectLabels,
     required this.isOwned,
     required this.isActive,
@@ -46,6 +55,9 @@ class EquipmentItemUiModel {
   final String purchaseCostLabel;
   final String upgradeCostLabel;
   final String levelLabel;
+  final int purchaseCost;
+  final int upgradeCost;
+  final int currentLevel;
   final List<String> effectLabels;
   final bool isOwned;
   final bool isActive;

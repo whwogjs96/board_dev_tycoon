@@ -157,6 +157,10 @@ class _CompanyScreenState extends State<CompanyScreen> {
   }
 
   Future<void> _upgradeEquipment(EquipmentItemUiModel item) async {
+    final confirmed = await _confirmEquipmentUpgrade(item);
+    if (!confirmed || !mounted) {
+      return;
+    }
     final messenger = ScaffoldMessenger.of(context);
     await widget.viewModel.upgradeEquipment(item.id);
     if (!mounted) {
@@ -167,6 +171,53 @@ class _CompanyScreenState extends State<CompanyScreen> {
         content: Text(widget.viewModel.state.noticeMessage ?? '장비를 업그레이드했습니다.'),
       ),
     );
+  }
+
+  Future<bool> _confirmEquipmentUpgrade(EquipmentItemUiModel item) async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('장비 업그레이드'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              item.name,
+              style: const TextStyle(fontWeight: FontWeight.w900),
+            ),
+            const SizedBox(height: 8),
+            Text('현재 레벨: ${item.levelLabel}'),
+            Text('비용: ${item.upgradeCostLabel}'),
+            if (item.effectLabels.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final effectLabel in item.effectLabels)
+                    _InfoPill(
+                      icon: Icons.auto_awesome_rounded,
+                      label: effectLabel,
+                    ),
+                ],
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('취소'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('업그레이드'),
+          ),
+        ],
+      ),
+    );
+    return result ?? false;
   }
 }
 
@@ -283,7 +334,11 @@ class _WelfareSummary extends StatelessWidget {
   }
 }
 
-class _EquipmentList extends StatelessWidget {
+enum _EquipmentFilter { all, owned, active, upgradable }
+
+enum _EquipmentSort { defaultOrder, levelDesc, purchaseCostAsc, upgradeCostAsc }
+
+class _EquipmentList extends StatefulWidget {
   const _EquipmentList({
     required this.state,
     required this.onPurchase,
@@ -297,8 +352,16 @@ class _EquipmentList extends StatelessWidget {
   final ValueChanged<EquipmentItemUiModel> onUpgrade;
 
   @override
+  State<_EquipmentList> createState() => _EquipmentListState();
+}
+
+class _EquipmentListState extends State<_EquipmentList> {
+  _EquipmentFilter _filter = _EquipmentFilter.all;
+  _EquipmentSort _sort = _EquipmentSort.defaultOrder;
+
+  @override
   Widget build(BuildContext context) {
-    if (state.equipmentItems.isEmpty) {
+    if (widget.state.equipmentItems.isEmpty) {
       return const EmptySection(
         icon: Icons.devices_other_rounded,
         title: '등록된 장비가 없습니다.',
@@ -306,20 +369,213 @@ class _EquipmentList extends StatelessWidget {
       );
     }
 
+    final filteredItems = _filteredAndSortedItems();
     return ListView.separated(
       key: const PageStorageKey('equipment-items'),
       padding: const EdgeInsets.only(bottom: 28),
-      itemCount: state.equipmentItems.length,
+      itemCount: filteredItems.isEmpty ? 3 : filteredItems.length + 2,
       separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
-        final item = state.equipmentItems[index];
+        if (index == 0) {
+          return _EquipmentListControls(
+            filter: _filter,
+            sort: _sort,
+            onFilterChanged: (value) => setState(() => _filter = value),
+            onSortChanged: (value) => setState(() => _sort = value),
+          );
+        }
+        if (index == 1) {
+          return _EquipmentSummary(state: widget.state);
+        }
+        if (filteredItems.isEmpty) {
+          return const EmptySection(
+            icon: Icons.search_off_rounded,
+            title: '조건에 맞는 장비가 없습니다.',
+            message: '필터를 변경하면 다른 장비를 확인할 수 있습니다.',
+          );
+        }
+        final item = filteredItems[index - 2];
         return _EquipmentCard(
           item: item,
-          onPurchase: () => onPurchase(item),
-          onActiveChanged: (active) => onActiveChanged(item, active),
-          onUpgrade: () => onUpgrade(item),
+          onPurchase: () => widget.onPurchase(item),
+          onActiveChanged: (active) => widget.onActiveChanged(item, active),
+          onUpgrade: () => widget.onUpgrade(item),
         );
       },
+    );
+  }
+
+  List<EquipmentItemUiModel> _filteredAndSortedItems() {
+    final items = widget.state.equipmentItems
+        .where((item) {
+          return switch (_filter) {
+            _EquipmentFilter.all => true,
+            _EquipmentFilter.owned => item.isOwned,
+            _EquipmentFilter.active => item.isActive,
+            _EquipmentFilter.upgradable => item.canUpgrade,
+          };
+        })
+        .toList(growable: false);
+
+    return switch (_sort) {
+      _EquipmentSort.defaultOrder => items,
+      _EquipmentSort.levelDesc =>
+        items.toList()
+          ..sort((a, b) => b.currentLevel.compareTo(a.currentLevel)),
+      _EquipmentSort.purchaseCostAsc =>
+        items.toList()
+          ..sort((a, b) => a.purchaseCost.compareTo(b.purchaseCost)),
+      _EquipmentSort.upgradeCostAsc =>
+        items.toList()..sort((a, b) => a.upgradeCost.compareTo(b.upgradeCost)),
+    };
+  }
+}
+
+class _EquipmentListControls extends StatelessWidget {
+  const _EquipmentListControls({
+    required this.filter,
+    required this.sort,
+    required this.onFilterChanged,
+    required this.onSortChanged,
+  });
+
+  final _EquipmentFilter filter;
+  final _EquipmentSort sort;
+  final ValueChanged<_EquipmentFilter> onFilterChanged;
+  final ValueChanged<_EquipmentSort> onSortChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: DropdownButtonFormField<_EquipmentFilter>(
+            key: const Key('equipment-filter'),
+            value: filter,
+            decoration: const InputDecoration(
+              labelText: '필터',
+              border: OutlineInputBorder(),
+              isDense: true,
+            ),
+            items: const [
+              DropdownMenuItem(value: _EquipmentFilter.all, child: Text('전체')),
+              DropdownMenuItem(
+                value: _EquipmentFilter.owned,
+                child: Text('보유'),
+              ),
+              DropdownMenuItem(
+                value: _EquipmentFilter.active,
+                child: Text('활성'),
+              ),
+              DropdownMenuItem(
+                value: _EquipmentFilter.upgradable,
+                child: Text('강화 가능'),
+              ),
+            ],
+            onChanged: (value) {
+              if (value != null) {
+                onFilterChanged(value);
+              }
+            },
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: DropdownButtonFormField<_EquipmentSort>(
+            key: const Key('equipment-sort'),
+            value: sort,
+            decoration: const InputDecoration(
+              labelText: '정렬',
+              border: OutlineInputBorder(),
+              isDense: true,
+            ),
+            items: const [
+              DropdownMenuItem(
+                value: _EquipmentSort.defaultOrder,
+                child: Text('기본'),
+              ),
+              DropdownMenuItem(
+                value: _EquipmentSort.levelDesc,
+                child: Text('레벨 높은순'),
+              ),
+              DropdownMenuItem(
+                value: _EquipmentSort.purchaseCostAsc,
+                child: Text('구매가 낮은순'),
+              ),
+              DropdownMenuItem(
+                value: _EquipmentSort.upgradeCostAsc,
+                child: Text('강화비 낮은순'),
+              ),
+            ],
+            onChanged: (value) {
+              if (value != null) {
+                onSortChanged(value);
+              }
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _EquipmentSummary extends StatelessWidget {
+  const _EquipmentSummary({required this.state});
+
+  final CompanyUiState state;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEEF8FF),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: const Color(0xFFC9E6F7)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              _SummaryMetric(
+                icon: Icons.devices_other_rounded,
+                label: '활성 장비',
+                value: state.activeEquipmentCountLabel,
+                color: AppColors.code,
+              ),
+              const SizedBox(width: 14),
+              _SummaryMetric(
+                icon: Icons.stacked_bar_chart_rounded,
+                label: '총 장비 레벨',
+                value: state.totalEquipmentLevelLabel,
+                color: AppColors.progress,
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: state.equipmentSummaryEffectLabels.isEmpty
+                ? const [
+                    _InfoPill(
+                      icon: Icons.auto_awesome_outlined,
+                      label: '활성 효과 없음',
+                    ),
+                  ]
+                : [
+                    for (final effectLabel
+                        in state.equipmentSummaryEffectLabels)
+                      _InfoPill(
+                        icon: Icons.auto_awesome_rounded,
+                        label: effectLabel,
+                      ),
+                  ],
+          ),
+        ],
+      ),
     );
   }
 }

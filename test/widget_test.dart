@@ -44,6 +44,16 @@ void main() {
     expect(find.text('커피 머신'), findsOneWidget);
     expect(find.text('구매'), findsWidgets);
 
+    await tester.tap(find.widgetWithText(Tab, '장비'));
+    await _pumpUntilFound(tester, find.text('개발용 PC'));
+
+    expect(find.byKey(const Key('equipment-filter')), findsOneWidget);
+    expect(find.byKey(const Key('equipment-sort')), findsOneWidget);
+    expect(find.text('활성 장비'), findsOneWidget);
+    expect(find.text('총 장비 레벨'), findsOneWidget);
+    expect(find.text('활성 효과 없음'), findsOneWidget);
+    expect(find.text('개발용 PC'), findsOneWidget);
+
     await tester.tap(_navigationLabel('설정'));
     await _pumpUntilFound(tester, find.text('앱 알림 설정'));
 

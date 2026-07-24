@@ -167,8 +167,13 @@ class CompanyViewModel extends ChangeNotifier {
       status: CompanyStatus.success,
       welfareItems: List.unmodifiable(_welfareItems.map(_mapWelfareItem)),
       equipmentItems: List.unmodifiable(_equipmentItems.map(_mapEquipmentItem)),
+      equipmentSummaryEffectLabels: _activeEquipmentSummaryEffectLabels(),
       totalWelfareScoreLabel: _formatNumber(_session.welfareScore),
       totalUpkeepCostLabel: _formatNumber(_activeUpkeepCostPerSecond()),
+      activeEquipmentCountLabel: _formatNumber(
+        _session.activeEquipmentItemIds.length,
+      ),
+      totalEquipmentLevelLabel: _formatNumber(_totalOwnedEquipmentLevel()),
       noticeMessage: _state.noticeMessage,
     );
   }
@@ -188,6 +193,9 @@ class CompanyViewModel extends ChangeNotifier {
       levelLabel: isOwned
           ? 'Lv.$level / ${item.maxLevel}'
           : 'Lv.0 / ${item.maxLevel}',
+      purchaseCost: item.purchaseCost,
+      upgradeCost: upgradeCost,
+      currentLevel: level,
       effectLabels: List.unmodifiable(
         item.effects.map((effect) => _effectLabel(effect, level: level)),
       ),
@@ -229,6 +237,37 @@ class CompanyViewModel extends ChangeNotifier {
       }
     }
     return total;
+  }
+
+  int _totalOwnedEquipmentLevel() {
+    var total = 0;
+    for (final equipmentId in _session.ownedEquipmentItemIds) {
+      total += _session.equipmentLevels[equipmentId] ?? 1;
+    }
+    return total;
+  }
+
+  List<String> _activeEquipmentSummaryEffectLabels() {
+    final totals = <WelfareEffectType, int>{};
+    for (final item in _equipmentItems) {
+      if (!_session.activeEquipmentItemIds.contains(item.id)) {
+        continue;
+      }
+      final level = _session.equipmentLevels[item.id] ?? 1;
+      for (final effect in item.effects) {
+        totals.update(
+          effect.type,
+          (value) => value + effect.value * level,
+          ifAbsent: () => effect.value * level,
+        );
+      }
+    }
+    return List.unmodifiable(
+      totals.entries.map(
+        (entry) =>
+            _effectLabel(WelfareEffect(type: entry.key, value: entry.value)),
+      ),
+    );
   }
 
   String _purchaseMessage(PurchaseWelfareResult result) {
@@ -321,8 +360,11 @@ class CompanyViewModel extends ChangeNotifier {
       status: _state.status,
       welfareItems: _state.welfareItems,
       equipmentItems: _state.equipmentItems,
+      equipmentSummaryEffectLabels: _state.equipmentSummaryEffectLabels,
       totalWelfareScoreLabel: _state.totalWelfareScoreLabel,
       totalUpkeepCostLabel: _state.totalUpkeepCostLabel,
+      activeEquipmentCountLabel: _state.activeEquipmentCountLabel,
+      totalEquipmentLevelLabel: _state.totalEquipmentLevelLabel,
       errorMessage: _state.errorMessage,
       noticeMessage: message,
     );
