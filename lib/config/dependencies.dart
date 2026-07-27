@@ -18,6 +18,7 @@ import '../domain/repositories/welfare_repository.dart';
 import '../domain/services/auto_code_production_service.dart';
 import '../domain/services/developer_trait_effect_calculator.dart';
 import '../domain/services/payroll_expense_service.dart';
+import '../domain/services/unlock_condition_evaluator.dart';
 import '../domain/services/welfare_effect_calculator.dart';
 import '../domain/services/welfare_expense_service.dart';
 import '../domain/use_cases/developer_employment_use_cases.dart';
@@ -61,6 +62,7 @@ class AppDependencies {
       welfareRepository,
       equipmentRepository,
     );
+    unlockConditionEvaluator = UnlockConditionEvaluator(projectRepository);
     developerTraitEffectCalculator = ActiveDeveloperTraitEffectCalculator(
       developerTraitRepository,
     );
@@ -99,6 +101,7 @@ class AppDependencies {
     purchaseWelfareUseCase = PurchaseWelfareUseCase(
       welfareRepository,
       gameSessionRepository,
+      unlockConditionEvaluator,
     );
     activateWelfareUseCase = ActivateWelfareUseCase(
       welfareRepository,
@@ -167,6 +170,7 @@ class AppDependencies {
     companyViewModel = CompanyViewModel(
       welfareRepository,
       equipmentRepository,
+      unlockConditionEvaluator,
       gameSessionRepository,
       purchaseWelfareUseCase,
       activateWelfareUseCase,
@@ -246,6 +250,7 @@ class AppDependencies {
   late final ActiveWelfareEffectCalculator welfareEffectCalculator;
   late final ActiveDeveloperTraitEffectCalculator
   developerTraitEffectCalculator;
+  late final UnlockConditionEvaluator unlockConditionEvaluator;
   late final AutoCodeProductionService autoCodeProductionService;
   late final PayrollExpenseService payrollExpenseService;
   late final WelfareExpenseService welfareExpenseService;

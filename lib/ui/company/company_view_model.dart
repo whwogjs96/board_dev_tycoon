@@ -10,6 +10,7 @@ import '../../domain/models/welfare_shutdown_priority.dart';
 import '../../domain/repositories/equipment_repository.dart';
 import '../../domain/repositories/game_session_repository.dart';
 import '../../domain/repositories/welfare_repository.dart';
+import '../../domain/services/unlock_condition_evaluator.dart';
 import '../../domain/use_cases/equipment_use_cases.dart';
 import '../../domain/use_cases/welfare_activation_use_case.dart';
 import '../../domain/use_cases/welfare_purchase_use_case.dart';
@@ -20,6 +21,7 @@ class CompanyViewModel extends ChangeNotifier {
   CompanyViewModel(
     this._welfareRepository,
     this._equipmentRepository,
+    this._unlockConditionEvaluator,
     this._gameSessionRepository,
     this._purchaseWelfareUseCase,
     this._activateWelfareUseCase,
@@ -37,6 +39,7 @@ class CompanyViewModel extends ChangeNotifier {
 
   final WelfareRepository _welfareRepository;
   final EquipmentRepository _equipmentRepository;
+  final UnlockConditionEvaluator _unlockConditionEvaluator;
   final GameSessionRepository _gameSessionRepository;
   final PurchaseWelfareUseCase _purchaseWelfareUseCase;
   final ActivateWelfareUseCase _activateWelfareUseCase;
@@ -76,7 +79,7 @@ class CompanyViewModel extends ChangeNotifier {
       _equipmentItems = await _equipmentRepository.getEquipmentItems(
         forceRefresh: forceRefresh,
       );
-      _rebuildSuccessState();
+      await _rebuildSuccessState();
     } on Object {
       _state = const CompanyUiState(
         status: CompanyStatus.error,
@@ -157,15 +160,21 @@ class CompanyViewModel extends ChangeNotifier {
   void _onSessionChanged(GameSessionState session) {
     _session = session;
     if (_state.status == CompanyStatus.success) {
-      _rebuildSuccessState();
-      _notifyListeners();
+      unawaited(_refreshSuccessState());
     }
   }
 
-  void _rebuildSuccessState() {
+  Future<void> _refreshSuccessState() async {
+    await _rebuildSuccessState();
+    _notifyListeners();
+  }
+
+  Future<void> _rebuildSuccessState() async {
     _state = CompanyUiState(
       status: CompanyStatus.success,
-      welfareItems: List.unmodifiable(_welfareItems.map(_mapWelfareItem)),
+      welfareItems: List.unmodifiable(
+        await Future.wait(_welfareItems.map(_mapWelfareItem)),
+      ),
       equipmentItems: List.unmodifiable(_equipmentItems.map(_mapEquipmentItem)),
       equipmentSummaryEffectLabels: _activeEquipmentSummaryEffectLabels(),
       totalWelfareScoreLabel: _formatNumber(_session.welfareScore),
@@ -207,9 +216,13 @@ class CompanyViewModel extends ChangeNotifier {
     );
   }
 
-  WelfareItemUiModel _mapWelfareItem(WelfareItem item) {
+  Future<WelfareItemUiModel> _mapWelfareItem(WelfareItem item) async {
     final isOwned = _session.ownedWelfareItemIds.contains(item.id);
     final isActive = _session.activeWelfareItemIds.contains(item.id);
+    final unlockResult = await _unlockConditionEvaluator.evaluate(
+      item.unlockConditionIds,
+      _session,
+    );
     final priority =
         _session.welfareShutdownPriorities[item.id] ??
         WelfareShutdownPriority.normal;
@@ -223,7 +236,12 @@ class CompanyViewModel extends ChangeNotifier {
       effectLabels: List.unmodifiable(item.effects.map(_effectLabel)),
       isOwned: isOwned,
       isActive: isActive,
-      canPurchase: !isOwned && _session.money >= item.purchaseCost,
+      isUnlocked: unlockResult.isUnlocked,
+      canPurchase:
+          !isOwned &&
+          unlockResult.isUnlocked &&
+          _session.money >= item.purchaseCost,
+      unlockConditionLabels: unlockResult.unmetConditionLabels,
       shutdownPriority: priority,
       shutdownPriorityLabel: _priorityLabel(priority),
     );
@@ -275,6 +293,8 @@ class CompanyViewModel extends ChangeNotifier {
       PurchaseWelfareStatus.purchased => '${result.item?.name ?? '복지'} 구매 완료',
       PurchaseWelfareStatus.notFound => '복지를 찾지 못했습니다.',
       PurchaseWelfareStatus.alreadyOwned => '이미 구매한 복지입니다.',
+      PurchaseWelfareStatus.locked =>
+        '아직 해금되지 않았습니다: ${result.unmetConditionLabels.join(', ')}',
       PurchaseWelfareStatus.notEnoughMoney => '구매 비용이 부족합니다.',
     };
   }

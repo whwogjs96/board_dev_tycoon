@@ -1,0 +1,200 @@
+import 'package:board_dev_tycoon/data/repositories/in_memory_game_session_repository.dart';
+import 'package:board_dev_tycoon/domain/models/equipment_item.dart';
+import 'package:board_dev_tycoon/domain/models/game_session_state.dart';
+import 'package:board_dev_tycoon/domain/models/project.dart';
+import 'package:board_dev_tycoon/domain/models/project_difficulty.dart';
+import 'package:board_dev_tycoon/domain/models/project_grade.dart';
+import 'package:board_dev_tycoon/domain/models/welfare_item.dart';
+import 'package:board_dev_tycoon/domain/repositories/equipment_repository.dart';
+import 'package:board_dev_tycoon/domain/repositories/project_repository.dart';
+import 'package:board_dev_tycoon/domain/repositories/welfare_repository.dart';
+import 'package:board_dev_tycoon/domain/services/unlock_condition_evaluator.dart';
+import 'package:board_dev_tycoon/domain/use_cases/equipment_use_cases.dart';
+import 'package:board_dev_tycoon/domain/use_cases/welfare_activation_use_case.dart';
+import 'package:board_dev_tycoon/domain/use_cases/welfare_purchase_use_case.dart';
+import 'package:board_dev_tycoon/domain/use_cases/welfare_shutdown_priority_use_case.dart';
+import 'package:board_dev_tycoon/ui/company/company_view_model.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  group('CompanyViewModel', () {
+    test('해금 조건을 만족하지 못한 복지는 잠긴 상태로 표시한다', () async {
+      final context = _TestContext(initialState: GameSessionState(money: 5000));
+
+      await context.viewModel.loadCompany();
+
+      final item = context.viewModel.state.welfareItems.firstWhere(
+        (item) => item.id == 'office_chair',
+      );
+      expect(item.isUnlocked, isFalse);
+      expect(item.canPurchase, isFalse);
+      expect(item.unlockConditionLabels, ['D등급 프로젝트 3회 완료']);
+
+      context.dispose();
+    });
+
+    test('해금 조건을 만족한 복지는 구매 가능 상태로 표시한다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          money: 5000,
+          outsourceCompletionCounts: const {'landing_page': 3},
+        ),
+      );
+
+      await context.viewModel.loadCompany();
+
+      final item = context.viewModel.state.welfareItems.firstWhere(
+        (item) => item.id == 'office_chair',
+      );
+      expect(item.isUnlocked, isTrue);
+      expect(item.canPurchase, isTrue);
+      expect(item.unlockConditionLabels, isEmpty);
+
+      context.dispose();
+    });
+  });
+}
+
+final class _TestContext {
+  _TestContext({required GameSessionState initialState}) {
+    session = InMemoryGameSessionRepository(initialState: initialState);
+    final welfareRepository = _FakeWelfareRepository(_welfareItems);
+    final equipmentRepository = _FakeEquipmentRepository(const []);
+    final unlockConditionEvaluator = UnlockConditionEvaluator(
+      _FakeProjectRepository(_projects),
+    );
+    viewModel = CompanyViewModel(
+      welfareRepository,
+      equipmentRepository,
+      unlockConditionEvaluator,
+      session,
+      PurchaseWelfareUseCase(
+        welfareRepository,
+        session,
+        unlockConditionEvaluator,
+      ),
+      ActivateWelfareUseCase(welfareRepository, session),
+      DeactivateWelfareUseCase(welfareRepository, session),
+      SetWelfareShutdownPriorityUseCase(session),
+      PurchaseEquipmentUseCase(equipmentRepository, session),
+      ActivateEquipmentUseCase(equipmentRepository, session),
+      DeactivateEquipmentUseCase(equipmentRepository, session),
+      UpgradeEquipmentUseCase(equipmentRepository, session),
+    );
+  }
+
+  late final InMemoryGameSessionRepository session;
+  late final CompanyViewModel viewModel;
+
+  void dispose() {
+    viewModel.dispose();
+    session.dispose();
+  }
+}
+
+final _welfareItems = <WelfareItem>[
+  WelfareItem(
+    id: 'coffee_machine',
+    name: '커피 머신',
+    description: '',
+    purchaseCost: 500,
+    welfareScore: 5,
+    upkeepCostPerSecond: 1,
+  ),
+  WelfareItem(
+    id: 'office_chair',
+    name: '고급 사무용 의자',
+    description: '',
+    purchaseCost: 1800,
+    welfareScore: 12,
+    upkeepCostPerSecond: 3,
+    unlockConditionIds: const ['complete_d_projects_3'],
+  ),
+];
+
+final _projects = <Project>[
+  OutsourceProject(
+    id: 'landing_page',
+    name: '랜딩 페이지 제작',
+    description: '',
+    grade: ProjectGrade.d,
+    requiredCode: 100,
+    difficulty: ProjectDifficulty.beginner,
+    rewardMoney: 300,
+  ),
+];
+
+final class _FakeWelfareRepository implements WelfareRepository {
+  const _FakeWelfareRepository(this.items);
+
+  final List<WelfareItem> items;
+
+  @override
+  Future<List<WelfareItem>> getWelfareItems({bool forceRefresh = false}) async {
+    return items;
+  }
+
+  @override
+  Future<WelfareItem?> getWelfareItemById(String id) async {
+    for (final item in items) {
+      if (item.id == id) {
+        return item;
+      }
+    }
+    return null;
+  }
+}
+
+final class _FakeEquipmentRepository implements EquipmentRepository {
+  const _FakeEquipmentRepository(this.items);
+
+  final List<EquipmentItem> items;
+
+  @override
+  Future<List<EquipmentItem>> getEquipmentItems({
+    bool forceRefresh = false,
+  }) async {
+    return items;
+  }
+
+  @override
+  Future<EquipmentItem?> getEquipmentItemById(String id) async {
+    for (final item in items) {
+      if (item.id == id) {
+        return item;
+      }
+    }
+    return null;
+  }
+}
+
+final class _FakeProjectRepository implements ProjectRepository {
+  const _FakeProjectRepository(this.projects);
+
+  final List<Project> projects;
+
+  @override
+  Future<List<Project>> getProjects({bool forceRefresh = false}) async {
+    return projects;
+  }
+
+  @override
+  Future<Project?> getProjectById(String id) async {
+    for (final project in projects) {
+      if (project.id == id) {
+        return project;
+      }
+    }
+    return null;
+  }
+
+  @override
+  Future<List<OutsourceProject>> getOutsourceProjects() async {
+    return projects.whereType<OutsourceProject>().toList(growable: false);
+  }
+
+  @override
+  Future<List<ProductProject>> getProductProjects() async {
+    return projects.whereType<ProductProject>().toList(growable: false);
+  }
+}

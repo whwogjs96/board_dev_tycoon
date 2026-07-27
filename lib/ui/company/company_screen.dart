@@ -814,10 +814,16 @@ class _WelfareCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 Pill(
-                  label: item.isOwned ? (item.isActive ? '활성' : '보유') : '미구매',
+                  label: item.isOwned
+                      ? (item.isActive ? '활성' : '보유')
+                      : (item.isUnlocked ? '미구매' : '잠김'),
                   color: item.isActive
                       ? AppColors.code
-                      : (item.isOwned ? AppColors.progress : AppColors.warning),
+                      : (item.isOwned
+                            ? AppColors.progress
+                            : (item.isUnlocked
+                                  ? AppColors.warning
+                                  : AppColors.textSecondary)),
                 ),
               ],
             ),
@@ -838,6 +844,12 @@ class _WelfareCard extends StatelessWidget {
                   icon: Icons.payments_outlined,
                   label: '유지 ${item.upkeepCostLabel}/s',
                 ),
+                if (!item.isUnlocked)
+                  for (final conditionLabel in item.unlockConditionLabels)
+                    _InfoPill(
+                      icon: Icons.lock_outline_rounded,
+                      label: conditionLabel,
+                    ),
                 for (final effectLabel in item.effectLabels)
                   _InfoPill(
                     icon: Icons.auto_awesome_rounded,
@@ -857,8 +869,12 @@ class _WelfareCard extends StatelessWidget {
                 alignment: Alignment.centerRight,
                 child: FilledButton.icon(
                   onPressed: item.canPurchase ? onPurchase : null,
-                  icon: const Icon(Icons.add_shopping_cart_rounded),
-                  label: const Text('구매'),
+                  icon: Icon(
+                    item.isUnlocked
+                        ? Icons.add_shopping_cart_rounded
+                        : Icons.lock_outline_rounded,
+                  ),
+                  label: Text(item.isUnlocked ? '구매' : '잠김'),
                 ),
               ),
           ],

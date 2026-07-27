@@ -77,7 +77,9 @@ class WelfareItemUiModel {
     required this.effectLabels,
     required this.isOwned,
     required this.isActive,
+    required this.isUnlocked,
     required this.canPurchase,
+    required this.unlockConditionLabels,
     required this.shutdownPriority,
     required this.shutdownPriorityLabel,
   });
@@ -91,7 +93,9 @@ class WelfareItemUiModel {
   final List<String> effectLabels;
   final bool isOwned;
   final bool isActive;
+  final bool isUnlocked;
   final bool canPurchase;
+  final List<String> unlockConditionLabels;
   final WelfareShutdownPriority shutdownPriority;
   final String shutdownPriorityLabel;
 }
