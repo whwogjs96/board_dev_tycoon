@@ -81,6 +81,10 @@ class _DevelopersScreenState extends State<DevelopersScreen> {
         children: [
           _HiredDeveloperList(
             developers: state.hiredDevelopers,
+            showPayrollRiskOnly: state.showPayrollRiskOnly,
+            payrollRiskDeveloperCount: state.payrollRiskDeveloperCount,
+            onShowPayrollRiskOnlyChanged:
+                widget.viewModel.setShowPayrollRiskOnly,
             onFire: _fireDeveloper,
             onPayrollPriorityChanged: widget.viewModel.setPayrollPriority,
             onRepayPayrollDebt: _repayPayrollDebt,
@@ -251,12 +255,18 @@ class _CandidateActions extends StatelessWidget {
 class _HiredDeveloperList extends StatelessWidget {
   const _HiredDeveloperList({
     required this.developers,
+    required this.showPayrollRiskOnly,
+    required this.payrollRiskDeveloperCount,
+    required this.onShowPayrollRiskOnlyChanged,
     required this.onFire,
     required this.onPayrollPriorityChanged,
     required this.onRepayPayrollDebt,
   });
 
   final List<DeveloperListItemUiModel> developers;
+  final bool showPayrollRiskOnly;
+  final int payrollRiskDeveloperCount;
+  final ValueChanged<bool> onShowPayrollRiskOnlyChanged;
   final ValueChanged<DeveloperListItemUiModel> onFire;
   final void Function(String developerId, PayrollPriority priority)
   onPayrollPriorityChanged;
@@ -265,6 +275,11 @@ class _HiredDeveloperList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (developers.isEmpty) {
+      if (showPayrollRiskOnly) {
+        return _NoPayrollRiskDevelopers(
+          onShowAll: () => onShowPayrollRiskOnlyChanged(false),
+        );
+      }
       return const EmptySection(
         icon: Icons.groups_2_outlined,
         title: '재직 중인 개발자가 없습니다.',
@@ -281,7 +296,12 @@ class _HiredDeveloperList extends StatelessWidget {
       separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
         if (hasRiskBanner && index == 0) {
-          return _PayrollRiskBanner(summary: riskSummary);
+          return _PayrollRiskBanner(
+            summary: riskSummary,
+            showPayrollRiskOnly: showPayrollRiskOnly,
+            payrollRiskDeveloperCount: payrollRiskDeveloperCount,
+            onShowPayrollRiskOnlyChanged: onShowPayrollRiskOnlyChanged,
+          );
         }
         final developer = developers[index - (hasRiskBanner ? 1 : 0)];
         return _DeveloperListItem(
@@ -304,9 +324,17 @@ class _HiredDeveloperList extends StatelessWidget {
 }
 
 class _PayrollRiskBanner extends StatelessWidget {
-  const _PayrollRiskBanner({required this.summary});
+  const _PayrollRiskBanner({
+    required this.summary,
+    required this.showPayrollRiskOnly,
+    required this.payrollRiskDeveloperCount,
+    required this.onShowPayrollRiskOnlyChanged,
+  });
 
   final _PayrollRiskSummary summary;
+  final bool showPayrollRiskOnly;
+  final int payrollRiskDeveloperCount;
+  final ValueChanged<bool> onShowPayrollRiskOnlyChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -360,8 +388,65 @@ class _PayrollRiskBanner extends StatelessWidget {
               ],
             ),
           ),
-          // 추후 "위험 직원 보기" 버튼을 추가해 위험 직원 필터/스크롤로 연결할 수 있습니다.
+          const SizedBox(width: 10),
+          FilledButton.tonalIcon(
+            onPressed: payrollRiskDeveloperCount > 0
+                ? () => onShowPayrollRiskOnlyChanged(!showPayrollRiskOnly)
+                : null,
+            icon: Icon(
+              showPayrollRiskOnly
+                  ? Icons.groups_2_outlined
+                  : Icons.warning_amber_rounded,
+            ),
+            label: Text(showPayrollRiskOnly ? '전체 보기' : '위험 직원 보기'),
+          ),
         ],
+      ),
+    );
+  }
+}
+
+class _NoPayrollRiskDevelopers extends StatelessWidget {
+  const _NoPayrollRiskDevelopers({required this.onShowAll});
+
+  final VoidCallback onShowAll;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 44),
+        child: Column(
+          children: [
+            Container(
+              width: 58,
+              height: 58,
+              decoration: const BoxDecoration(
+                color: Color(0xFFEAF7F3),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.verified_user_outlined,
+                color: AppColors.code,
+                size: 28,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              '위험 직원이 없습니다.',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 6),
+            const Text('체불 중이거나 퇴사 카운트다운이 진행 중인 직원이 없습니다.'),
+            const SizedBox(height: 16),
+            FilledButton.tonalIcon(
+              onPressed: onShowAll,
+              icon: const Icon(Icons.groups_2_outlined),
+              label: const Text('전체 보기'),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -16,6 +16,8 @@ class DevelopersUiState {
     this.refreshCostLabel = '100',
     this.canRefreshCandidates = false,
     this.isRefreshing = false,
+    this.showPayrollRiskOnly = false,
+    this.payrollRiskDeveloperCount = 0,
   });
 
   const DevelopersUiState.initial() : this(status: DevelopersStatus.initial);
@@ -30,6 +32,8 @@ class DevelopersUiState {
   final String refreshCostLabel;
   final bool canRefreshCandidates;
   final bool isRefreshing;
+  final bool showPayrollRiskOnly;
+  final int payrollRiskDeveloperCount;
 }
 
 class DeveloperListItemUiModel {

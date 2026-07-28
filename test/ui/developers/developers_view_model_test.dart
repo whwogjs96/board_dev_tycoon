@@ -330,6 +330,45 @@ void main() {
 
       context.dispose();
     });
+
+    test('위험 직원 보기 필터는 체불 또는 퇴사 위험 직원만 표시한다', () async {
+      final safeDeveloper = _developers.first;
+      final debtDeveloper = _developers.last;
+      final context = _TestContext(
+        initialState: GameSessionState(
+          money: 1000,
+          welfareScore: 60,
+          hiredDevelopers: {
+            safeDeveloper.id: safeDeveloper,
+            debtDeveloper.id: debtDeveloper,
+          },
+          payrollDebts: {
+            debtDeveloper.id: const PayrollDebtState(unpaidAmount: 40),
+          },
+        ),
+        developerRepository: _FakeDeveloperRepository(
+          onGetDevelopers: (_) async => _developers,
+        ),
+      );
+      final viewModel = context.viewModel;
+
+      await viewModel.loadDevelopers();
+
+      expect(viewModel.state.hiredDevelopers, hasLength(2));
+      expect(viewModel.state.payrollRiskDeveloperCount, 1);
+
+      viewModel.setShowPayrollRiskOnly(true);
+
+      expect(viewModel.state.showPayrollRiskOnly, isTrue);
+      expect(viewModel.state.hiredDevelopers, hasLength(1));
+      expect(viewModel.state.hiredDevelopers.single.id, debtDeveloper.id);
+
+      viewModel.setShowPayrollRiskOnly(false);
+
+      expect(viewModel.state.hiredDevelopers, hasLength(2));
+
+      context.dispose();
+    });
   });
 }
 

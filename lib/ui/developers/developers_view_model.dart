@@ -65,6 +65,8 @@ class DevelopersViewModel extends ChangeNotifier {
           ),
           canRefreshCandidates: _canRefreshCandidates,
           isRefreshing: true,
+          showPayrollRiskOnly: _state.showPayrollRiskOnly,
+          payrollRiskDeveloperCount: _state.payrollRiskDeveloperCount,
         );
       } else {
         _state = DevelopersUiState(
@@ -76,6 +78,8 @@ class DevelopersViewModel extends ChangeNotifier {
             _refreshDeveloperCandidatesUseCase.cost,
           ),
           canRefreshCandidates: _canRefreshCandidates,
+          showPayrollRiskOnly: _state.showPayrollRiskOnly,
+          payrollRiskDeveloperCount: _state.payrollRiskDeveloperCount,
         );
       }
       _notifyListeners();
@@ -99,6 +103,8 @@ class DevelopersViewModel extends ChangeNotifier {
             _refreshDeveloperCandidatesUseCase.cost,
           ),
           canRefreshCandidates: _canRefreshCandidates,
+          showPayrollRiskOnly: _state.showPayrollRiskOnly,
+          payrollRiskDeveloperCount: _state.payrollRiskDeveloperCount,
         );
         return;
       }
@@ -112,6 +118,8 @@ class DevelopersViewModel extends ChangeNotifier {
           _refreshDeveloperCandidatesUseCase.cost,
         ),
         canRefreshCandidates: _canRefreshCandidates,
+        showPayrollRiskOnly: _state.showPayrollRiskOnly,
+        payrollRiskDeveloperCount: _state.payrollRiskDeveloperCount,
       );
     } finally {
       _notifyListeners();
@@ -225,6 +233,8 @@ class DevelopersViewModel extends ChangeNotifier {
       refreshCostLabel: _state.refreshCostLabel,
       canRefreshCandidates: _state.canRefreshCandidates,
       isRefreshing: _state.isRefreshing,
+      showPayrollRiskOnly: _state.showPayrollRiskOnly,
+      payrollRiskDeveloperCount: _state.payrollRiskDeveloperCount,
     );
     if (_state.status == DevelopersStatus.success) {
       _rebuildSuccessState();
@@ -247,6 +257,32 @@ class DevelopersViewModel extends ChangeNotifier {
       refreshCostLabel: _state.refreshCostLabel,
       canRefreshCandidates: _state.canRefreshCandidates,
       isRefreshing: _state.isRefreshing,
+      showPayrollRiskOnly: _state.showPayrollRiskOnly,
+      payrollRiskDeveloperCount: _state.payrollRiskDeveloperCount,
+    );
+    if (_state.status == DevelopersStatus.success) {
+      _rebuildSuccessState();
+    }
+    _notifyListeners();
+  }
+
+  void setShowPayrollRiskOnly(bool value) {
+    if (_state.showPayrollRiskOnly == value) {
+      return;
+    }
+    _state = DevelopersUiState(
+      status: _state.status,
+      candidates: _state.candidates,
+      hiredDevelopers: _state.hiredDevelopers,
+      selectedGrade: _state.selectedGrade,
+      selectedPart: _state.selectedPart,
+      errorMessage: _state.errorMessage,
+      noticeMessage: _state.noticeMessage,
+      refreshCostLabel: _state.refreshCostLabel,
+      canRefreshCandidates: _state.canRefreshCandidates,
+      isRefreshing: _state.isRefreshing,
+      showPayrollRiskOnly: value,
+      payrollRiskDeveloperCount: _state.payrollRiskDeveloperCount,
     );
     if (_state.status == DevelopersStatus.success) {
       _rebuildSuccessState();
@@ -263,15 +299,27 @@ class DevelopersViewModel extends ChangeNotifier {
         .map(_mapDeveloper)
         .toList(growable: false);
 
+    final allHiredDevelopers = _mapHiredDevelopers();
+    final payrollRiskDeveloperCount = allHiredDevelopers
+        .where(_isPayrollRiskDeveloper)
+        .length;
+    final hiredDevelopers = _state.showPayrollRiskOnly
+        ? allHiredDevelopers
+              .where(_isPayrollRiskDeveloper)
+              .toList(growable: false)
+        : allHiredDevelopers;
+
     _state = DevelopersUiState(
       status: DevelopersStatus.success,
       candidates: List.unmodifiable(candidates),
-      hiredDevelopers: _mapHiredDevelopers(),
+      hiredDevelopers: List.unmodifiable(hiredDevelopers),
       selectedGrade: grade,
       selectedPart: part,
       noticeMessage: _state.noticeMessage,
       refreshCostLabel: _formatNumber(_refreshDeveloperCandidatesUseCase.cost),
       canRefreshCandidates: _canRefreshCandidates,
+      showPayrollRiskOnly: _state.showPayrollRiskOnly,
+      payrollRiskDeveloperCount: payrollRiskDeveloperCount,
     );
   }
 
@@ -328,6 +376,11 @@ class DevelopersViewModel extends ChangeNotifier {
         .toList(growable: false);
     developers.sort(_compareHiredDeveloperRisk);
     return List.unmodifiable(developers);
+  }
+
+  bool _isPayrollRiskDeveloper(DeveloperListItemUiModel developer) {
+    return developer.payrollDebtAmount > 0 ||
+        developer.isPayrollResignationRisk;
   }
 
   bool get _canRefreshCandidates {
@@ -390,6 +443,8 @@ class DevelopersViewModel extends ChangeNotifier {
       refreshCostLabel: _state.refreshCostLabel,
       canRefreshCandidates: _canRefreshCandidates,
       isRefreshing: _state.isRefreshing,
+      showPayrollRiskOnly: _state.showPayrollRiskOnly,
+      payrollRiskDeveloperCount: _state.payrollRiskDeveloperCount,
     );
     _notifyListeners();
   }
@@ -411,6 +466,8 @@ class DevelopersViewModel extends ChangeNotifier {
           _refreshDeveloperCandidatesUseCase.cost,
         ),
         canRefreshCandidates: _canRefreshCandidates,
+        showPayrollRiskOnly: _state.showPayrollRiskOnly,
+        payrollRiskDeveloperCount: _state.payrollRiskDeveloperCount,
       );
     }
     _notifyListeners();
