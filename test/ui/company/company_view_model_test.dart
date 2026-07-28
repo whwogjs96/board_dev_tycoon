@@ -52,6 +52,41 @@ void main() {
 
       context.dispose();
     });
+
+    test('해금 조건을 만족하지 못한 장비는 잠긴 상태로 표시한다', () async {
+      final context = _TestContext(initialState: GameSessionState(money: 5000));
+
+      await context.viewModel.loadCompany();
+
+      final item = context.viewModel.state.equipmentItems.firstWhere(
+        (item) => item.id == 'test_device_set',
+      );
+      expect(item.isUnlocked, isFalse);
+      expect(item.canPurchase, isFalse);
+      expect(item.unlockConditionLabels, ['D등급 프로젝트 3회 완료']);
+
+      context.dispose();
+    });
+
+    test('해금 조건을 만족한 장비는 구매 가능 상태로 표시한다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          money: 5000,
+          outsourceCompletionCounts: const {'landing_page': 3},
+        ),
+      );
+
+      await context.viewModel.loadCompany();
+
+      final item = context.viewModel.state.equipmentItems.firstWhere(
+        (item) => item.id == 'test_device_set',
+      );
+      expect(item.isUnlocked, isTrue);
+      expect(item.canPurchase, isTrue);
+      expect(item.unlockConditionLabels, isEmpty);
+
+      context.dispose();
+    });
   });
 }
 
@@ -59,7 +94,7 @@ final class _TestContext {
   _TestContext({required GameSessionState initialState}) {
     session = InMemoryGameSessionRepository(initialState: initialState);
     final welfareRepository = _FakeWelfareRepository(_welfareItems);
-    final equipmentRepository = _FakeEquipmentRepository(const []);
+    final equipmentRepository = _FakeEquipmentRepository(_equipmentItems);
     final unlockConditionEvaluator = UnlockConditionEvaluator(
       _FakeProjectRepository(_projects),
     );
@@ -76,7 +111,11 @@ final class _TestContext {
       ActivateWelfareUseCase(welfareRepository, session),
       DeactivateWelfareUseCase(welfareRepository, session),
       SetWelfareShutdownPriorityUseCase(session),
-      PurchaseEquipmentUseCase(equipmentRepository, session),
+      PurchaseEquipmentUseCase(
+        equipmentRepository,
+        session,
+        unlockConditionEvaluator,
+      ),
       ActivateEquipmentUseCase(equipmentRepository, session),
       DeactivateEquipmentUseCase(equipmentRepository, session),
       UpgradeEquipmentUseCase(equipmentRepository, session),
@@ -108,6 +147,26 @@ final _welfareItems = <WelfareItem>[
     purchaseCost: 1800,
     welfareScore: 12,
     upkeepCostPerSecond: 3,
+    unlockConditionIds: const ['complete_d_projects_3'],
+  ),
+];
+
+final _equipmentItems = <EquipmentItem>[
+  EquipmentItem(
+    id: 'developer_pc',
+    name: '개발용 PC',
+    description: '',
+    purchaseCost: 500,
+    baseUpgradeCost: 200,
+    maxLevel: 3,
+  ),
+  EquipmentItem(
+    id: 'test_device_set',
+    name: '테스트 기기 세트',
+    description: '',
+    purchaseCost: 2000,
+    baseUpgradeCost: 900,
+    maxLevel: 3,
     unlockConditionIds: const ['complete_d_projects_3'],
   ),
 ];

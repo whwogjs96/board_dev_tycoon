@@ -1,19 +1,26 @@
 import '../models/equipment_item.dart';
 import '../repositories/equipment_repository.dart';
 import '../repositories/game_session_repository.dart';
+import '../services/unlock_condition_evaluator.dart';
 
 enum PurchaseEquipmentStatus {
   purchased,
   notFound,
   alreadyOwned,
+  locked,
   notEnoughMoney,
 }
 
 class PurchaseEquipmentResult {
-  const PurchaseEquipmentResult(this.status, {this.item});
+  const PurchaseEquipmentResult(
+    this.status, {
+    this.item,
+    this.unmetConditionLabels = const [],
+  });
 
   final PurchaseEquipmentStatus status;
   final EquipmentItem? item;
+  final List<String> unmetConditionLabels;
 
   bool get isPurchased => status == PurchaseEquipmentStatus.purchased;
 }
@@ -22,10 +29,12 @@ class PurchaseEquipmentUseCase {
   const PurchaseEquipmentUseCase(
     this._equipmentRepository,
     this._gameSessionRepository,
+    this._unlockConditionEvaluator,
   );
 
   final EquipmentRepository _equipmentRepository;
   final GameSessionRepository _gameSessionRepository;
+  final UnlockConditionEvaluator _unlockConditionEvaluator;
 
   Future<PurchaseEquipmentResult> execute(String equipmentItemId) async {
     final item = await _equipmentRepository.getEquipmentItemById(
@@ -40,6 +49,17 @@ class PurchaseEquipmentUseCase {
       return PurchaseEquipmentResult(
         PurchaseEquipmentStatus.alreadyOwned,
         item: item,
+      );
+    }
+    final unlockResult = await _unlockConditionEvaluator.evaluate(
+      item.unlockConditionIds,
+      state,
+    );
+    if (!unlockResult.isUnlocked) {
+      return PurchaseEquipmentResult(
+        PurchaseEquipmentStatus.locked,
+        item: item,
+        unmetConditionLabels: unlockResult.unmetConditionLabels,
       );
     }
     if (state.money < item.purchaseCost) {

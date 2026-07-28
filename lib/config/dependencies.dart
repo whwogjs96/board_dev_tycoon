@@ -117,6 +117,7 @@ class AppDependencies {
     purchaseEquipmentUseCase = PurchaseEquipmentUseCase(
       equipmentRepository,
       gameSessionRepository,
+      unlockConditionEvaluator,
     );
     activateEquipmentUseCase = ActivateEquipmentUseCase(
       equipmentRepository,

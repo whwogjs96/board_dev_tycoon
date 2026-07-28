@@ -44,7 +44,9 @@ class EquipmentItemUiModel {
     required this.effectLabels,
     required this.isOwned,
     required this.isActive,
+    required this.isUnlocked,
     required this.canPurchase,
+    required this.unlockConditionLabels,
     required this.canUpgrade,
     required this.isMaxLevel,
   });
@@ -61,7 +63,9 @@ class EquipmentItemUiModel {
   final List<String> effectLabels;
   final bool isOwned;
   final bool isActive;
+  final bool isUnlocked;
   final bool canPurchase;
+  final List<String> unlockConditionLabels;
   final bool canUpgrade;
   final bool isMaxLevel;
 }

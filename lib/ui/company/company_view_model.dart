@@ -175,7 +175,9 @@ class CompanyViewModel extends ChangeNotifier {
       welfareItems: List.unmodifiable(
         await Future.wait(_welfareItems.map(_mapWelfareItem)),
       ),
-      equipmentItems: List.unmodifiable(_equipmentItems.map(_mapEquipmentItem)),
+      equipmentItems: List.unmodifiable(
+        await Future.wait(_equipmentItems.map(_mapEquipmentItem)),
+      ),
       equipmentSummaryEffectLabels: _activeEquipmentSummaryEffectLabels(),
       totalWelfareScoreLabel: _formatNumber(_session.welfareScore),
       totalUpkeepCostLabel: _formatNumber(_activeUpkeepCostPerSecond()),
@@ -187,9 +189,13 @@ class CompanyViewModel extends ChangeNotifier {
     );
   }
 
-  EquipmentItemUiModel _mapEquipmentItem(EquipmentItem item) {
+  Future<EquipmentItemUiModel> _mapEquipmentItem(EquipmentItem item) async {
     final isOwned = _session.ownedEquipmentItemIds.contains(item.id);
     final isActive = _session.activeEquipmentItemIds.contains(item.id);
+    final unlockResult = await _unlockConditionEvaluator.evaluate(
+      item.unlockConditionIds,
+      _session,
+    );
     final level = isOwned ? (_session.equipmentLevels[item.id] ?? 1) : 0;
     final isMaxLevel = isOwned && level >= item.maxLevel;
     final upgradeCost = isOwned ? item.upgradeCostForLevel(level) : 0;
@@ -210,7 +216,12 @@ class CompanyViewModel extends ChangeNotifier {
       ),
       isOwned: isOwned,
       isActive: isActive,
-      canPurchase: !isOwned && _session.money >= item.purchaseCost,
+      isUnlocked: unlockResult.isUnlocked,
+      canPurchase:
+          !isOwned &&
+          unlockResult.isUnlocked &&
+          _session.money >= item.purchaseCost,
+      unlockConditionLabels: unlockResult.unmetConditionLabels,
       canUpgrade: isOwned && !isMaxLevel && _session.money >= upgradeCost,
       isMaxLevel: isMaxLevel,
     );
@@ -322,6 +333,8 @@ class CompanyViewModel extends ChangeNotifier {
       PurchaseEquipmentStatus.purchased => '${result.item?.name ?? '장비'} 구매 완료',
       PurchaseEquipmentStatus.notFound => '장비를 찾지 못했습니다.',
       PurchaseEquipmentStatus.alreadyOwned => '이미 구매한 장비입니다.',
+      PurchaseEquipmentStatus.locked =>
+        '아직 해금되지 않았습니다: ${result.unmetConditionLabels.join(', ')}',
       PurchaseEquipmentStatus.notEnoughMoney => '구매 비용이 부족합니다.',
     };
   }

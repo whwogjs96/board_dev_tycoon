@@ -1,7 +1,12 @@
 import 'package:board_dev_tycoon/data/repositories/in_memory_game_session_repository.dart';
 import 'package:board_dev_tycoon/domain/models/equipment_item.dart';
 import 'package:board_dev_tycoon/domain/models/game_session_state.dart';
+import 'package:board_dev_tycoon/domain/models/project.dart';
+import 'package:board_dev_tycoon/domain/models/project_difficulty.dart';
+import 'package:board_dev_tycoon/domain/models/project_grade.dart';
 import 'package:board_dev_tycoon/domain/repositories/equipment_repository.dart';
+import 'package:board_dev_tycoon/domain/repositories/project_repository.dart';
+import 'package:board_dev_tycoon/domain/services/unlock_condition_evaluator.dart';
 import 'package:board_dev_tycoon/domain/use_cases/equipment_use_cases.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -48,16 +53,53 @@ void main() {
 
       context.dispose();
     });
+
+    test('해금 조건을 만족하지 못한 장비는 구매하지 않는다', () async {
+      final context = _TestContext(money: 5000);
+
+      final result = await context.purchase.execute('test_device_set');
+
+      expect(result.status, PurchaseEquipmentStatus.locked);
+      expect(result.unmetConditionLabels, ['D등급 프로젝트 3회 완료']);
+      expect(context.session.currentState.money, 5000);
+      expect(context.session.currentState.ownedEquipmentItemIds, isEmpty);
+
+      context.dispose();
+    });
+
+    test('해금 조건을 만족한 장비는 구매할 수 있다', () async {
+      final context = _TestContext(
+        money: 5000,
+        initialState: GameSessionState(
+          money: 5000,
+          outsourceCompletionCounts: const {'landing_page': 3},
+        ),
+      );
+
+      final result = await context.purchase.execute('test_device_set');
+
+      expect(result.status, PurchaseEquipmentStatus.purchased);
+      expect(context.session.currentState.money, 3000);
+      expect(context.session.currentState.ownedEquipmentItemIds, {
+        'test_device_set',
+      });
+
+      context.dispose();
+    });
   });
 }
 
 final class _TestContext {
-  _TestContext({required int money}) {
+  _TestContext({required int money, GameSessionState? initialState}) {
     session = InMemoryGameSessionRepository(
-      initialState: GameSessionState(money: money),
+      initialState: initialState ?? GameSessionState(money: money),
     );
     repository = _FakeEquipmentRepository(_items);
-    purchase = PurchaseEquipmentUseCase(repository, session);
+    purchase = PurchaseEquipmentUseCase(
+      repository,
+      session,
+      UnlockConditionEvaluator(_FakeProjectRepository(_projects)),
+    );
     activate = ActivateEquipmentUseCase(repository, session);
     deactivate = DeactivateEquipmentUseCase(repository, session);
     upgrade = UpgradeEquipmentUseCase(repository, session);
@@ -84,6 +126,27 @@ final _items = <EquipmentItem>[
     baseUpgradeCost: 200,
     maxLevel: 3,
   ),
+  EquipmentItem(
+    id: 'test_device_set',
+    name: '테스트 기기 세트',
+    description: '',
+    purchaseCost: 2000,
+    baseUpgradeCost: 900,
+    maxLevel: 3,
+    unlockConditionIds: const ['complete_d_projects_3'],
+  ),
+];
+
+final _projects = <Project>[
+  OutsourceProject(
+    id: 'landing_page',
+    name: '랜딩 페이지 제작',
+    description: '',
+    grade: ProjectGrade.d,
+    requiredCode: 100,
+    difficulty: ProjectDifficulty.beginner,
+    rewardMoney: 300,
+  ),
 ];
 
 final class _FakeEquipmentRepository implements EquipmentRepository {
@@ -106,5 +169,36 @@ final class _FakeEquipmentRepository implements EquipmentRepository {
       }
     }
     return null;
+  }
+}
+
+final class _FakeProjectRepository implements ProjectRepository {
+  const _FakeProjectRepository(this.projects);
+
+  final List<Project> projects;
+
+  @override
+  Future<List<Project>> getProjects({bool forceRefresh = false}) async {
+    return projects;
+  }
+
+  @override
+  Future<Project?> getProjectById(String id) async {
+    for (final project in projects) {
+      if (project.id == id) {
+        return project;
+      }
+    }
+    return null;
+  }
+
+  @override
+  Future<List<OutsourceProject>> getOutsourceProjects() async {
+    return projects.whereType<OutsourceProject>().toList(growable: false);
+  }
+
+  @override
+  Future<List<ProductProject>> getProductProjects() async {
+    return projects.whereType<ProductProject>().toList(growable: false);
   }
 }
