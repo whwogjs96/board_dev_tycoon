@@ -48,38 +48,66 @@ class WelfareExpenseService {
         return const WelfareExpenseResult.skipped();
       }
 
-      final items = await _activeWelfareItems();
-      final upkeepCost = _totalUpkeepCost(items);
-      if (upkeepCost <= 0) {
-        return const WelfareExpenseResult.skipped();
-      }
-
-      final latestState = _gameSessionRepository.currentState;
-      if (latestState.money >= upkeepCost) {
-        _gameSessionRepository.save(
-          latestState.copyWith(money: latestState.money - upkeepCost),
-        );
-        return WelfareExpenseResult(upkeepCost: upkeepCost, paid: upkeepCost);
-      }
-
-      final shutdown = _shutdownUntilAffordable(items, latestState.money);
-      final paid = min(latestState.money, shutdown.remainingUpkeepCost);
-      _gameSessionRepository.save(
-        latestState.copyWith(
-          money: latestState.money - paid,
-          activeWelfareItemIds: shutdown.activeWelfareItemIds,
-          welfareScore: shutdown.welfareScore,
-        ),
-      );
-      _notifyDisabledWelfare(shutdown.disabledWelfareItemIds, items);
-      return WelfareExpenseResult(
-        upkeepCost: upkeepCost,
-        paid: paid,
-        disabledWelfareItemIds: shutdown.disabledWelfareItemIds,
-      );
+      return _apply(elapsedSeconds: tickInterval.inSeconds);
     } finally {
       _isTicking = false;
     }
+  }
+
+  Future<WelfareExpenseResult> settle(Duration elapsed) async {
+    final elapsedSeconds = elapsed.inSeconds;
+    if (_isDisposed || _isTicking || elapsedSeconds <= 0) {
+      return const WelfareExpenseResult.skipped();
+    }
+
+    _isTicking = true;
+    try {
+      final state = _gameSessionRepository.currentState;
+      if (state.activeWelfareItemIds.isEmpty) {
+        return const WelfareExpenseResult.skipped();
+      }
+
+      return _apply(elapsedSeconds: elapsedSeconds);
+    } finally {
+      _isTicking = false;
+    }
+  }
+
+  Future<WelfareExpenseResult> _apply({required int elapsedSeconds}) async {
+    final items = await _activeWelfareItems();
+    final upkeepCostPerSecond = _totalUpkeepCost(items);
+    final upkeepCost = upkeepCostPerSecond * elapsedSeconds;
+    if (upkeepCost <= 0) {
+      return const WelfareExpenseResult.skipped();
+    }
+
+    final latestState = _gameSessionRepository.currentState;
+    if (latestState.money >= upkeepCost) {
+      _gameSessionRepository.save(
+        latestState.copyWith(money: latestState.money - upkeepCost),
+      );
+      return WelfareExpenseResult(upkeepCost: upkeepCost, paid: upkeepCost);
+    }
+
+    final shutdown = _shutdownUntilAffordable(
+      items,
+      latestState.money,
+      elapsedSeconds: elapsedSeconds,
+    );
+    final paid = min(latestState.money, shutdown.remainingUpkeepCost);
+    _gameSessionRepository.save(
+      latestState.copyWith(
+        money: latestState.money - paid,
+        activeWelfareItemIds: shutdown.activeWelfareItemIds,
+        welfareScore: shutdown.welfareScore,
+      ),
+    );
+    _notifyDisabledWelfare(shutdown.disabledWelfareItemIds, items);
+    return WelfareExpenseResult(
+      upkeepCost: upkeepCost,
+      paid: paid,
+      disabledWelfareItemIds: shutdown.disabledWelfareItemIds,
+    );
   }
 
   Future<List<WelfareItem>> _activeWelfareItems() async {
@@ -92,8 +120,9 @@ class WelfareExpenseService {
 
   _WelfareShutdownResult _shutdownUntilAffordable(
     List<WelfareItem> activeItems,
-    int availableMoney,
-  ) {
+    int availableMoney, {
+    required int elapsedSeconds,
+  }) {
     final state = _gameSessionRepository.currentState;
     final activeWelfareItemIds = Set<String>.of(state.activeWelfareItemIds);
     final sortedItems = activeItems.toList(growable: false)
@@ -101,7 +130,7 @@ class WelfareExpenseService {
         (a, b) => _compareShutdownOrder(a, b, state.welfareShutdownPriorities),
       );
     final disabledWelfareItemIds = <String>[];
-    var remainingUpkeepCost = _totalUpkeepCost(activeItems);
+    var remainingUpkeepCost = _totalUpkeepCost(activeItems) * elapsedSeconds;
 
     for (final item in sortedItems) {
       if (remainingUpkeepCost <= availableMoney) {
@@ -111,7 +140,7 @@ class WelfareExpenseService {
         continue;
       }
       disabledWelfareItemIds.add(item.id);
-      remainingUpkeepCost -= item.upkeepCostPerSecond;
+      remainingUpkeepCost -= item.upkeepCostPerSecond * elapsedSeconds;
     }
 
     final welfareScore = activeItems.fold<int>(0, (total, item) {

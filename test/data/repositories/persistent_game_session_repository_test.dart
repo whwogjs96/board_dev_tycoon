@@ -50,6 +50,7 @@ void main() {
       expect(restored.outsourceCompletionCount('landing_page'), 2);
       expect(restored.runningProductCount('todo_saas'), 3);
       expect(restored.hiredDeveloperIds, {'kim_minjun'});
+      expect(context.repository.lastRestoredSavedAt, DateTime.utc(2026, 6, 23));
 
       context.dispose();
     });

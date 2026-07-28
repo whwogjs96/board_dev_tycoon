@@ -24,6 +24,7 @@ final class PersistentGameSessionRepository implements GameSessionRepository {
   Timer? _saveTimer;
   Object? _lastSaveError;
   StackTrace? _lastSaveStackTrace;
+  DateTime? _lastRestoredSavedAt;
   int _stateRevision = 0;
   bool _isDisposed = false;
 
@@ -36,6 +37,7 @@ final class PersistentGameSessionRepository implements GameSessionRepository {
         revisionBeforeLoad == _stateRevision) {
       final restoredState = saveData.toDomain();
       _currentState = restoredState;
+      _lastRestoredSavedAt = saveData.lastSavedAt;
       _stateController.add(restoredState);
     }
   }
@@ -45,6 +47,8 @@ final class PersistentGameSessionRepository implements GameSessionRepository {
 
   @override
   Stream<GameSessionState> get stateChanges => _stateController.stream;
+
+  DateTime? get lastRestoredSavedAt => _lastRestoredSavedAt;
 
   @override
   void save(GameSessionState state) {

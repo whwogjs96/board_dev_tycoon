@@ -17,6 +17,7 @@ import '../domain/repositories/project_repository.dart';
 import '../domain/repositories/welfare_repository.dart';
 import '../domain/services/auto_code_production_service.dart';
 import '../domain/services/developer_trait_effect_calculator.dart';
+import '../domain/services/offline_settlement_service.dart';
 import '../domain/services/payroll_expense_service.dart';
 import '../domain/services/unlock_condition_evaluator.dart';
 import '../domain/services/welfare_effect_calculator.dart';
@@ -87,6 +88,11 @@ class AppDependencies {
     welfareExpenseService = WelfareExpenseService(
       gameSessionRepository,
       welfareRepository,
+    );
+    offlineSettlementService = OfflineSettlementService(
+      autoCodeProductionService,
+      payrollExpenseService,
+      welfareExpenseService,
     );
     hireDeveloperUseCase = HireDeveloperUseCase(
       developerRepository,
@@ -214,6 +220,8 @@ class AppDependencies {
     final repository = gameSessionRepository;
     if (repository is PersistentGameSessionRepository) {
       await repository.initialize();
+      await offlineSettlementService.settleFrom(repository.lastRestoredSavedAt);
+      await repository.flush();
     }
   }
 
@@ -255,6 +263,7 @@ class AppDependencies {
   late final AutoCodeProductionService autoCodeProductionService;
   late final PayrollExpenseService payrollExpenseService;
   late final WelfareExpenseService welfareExpenseService;
+  late final OfflineSettlementService offlineSettlementService;
   late final HireDeveloperUseCase hireDeveloperUseCase;
   late final FireDeveloperUseCase fireDeveloperUseCase;
   late final RefreshDeveloperCandidatesUseCase
