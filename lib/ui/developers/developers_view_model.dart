@@ -8,8 +8,10 @@ import '../../domain/models/developer_part.dart';
 import '../../domain/models/game_log_entry.dart';
 import '../../domain/models/game_session_state.dart';
 import '../../domain/models/payroll_priority.dart';
+import '../../domain/models/welfare_effect.dart';
 import '../../domain/repositories/game_session_repository.dart';
 import '../../domain/services/game_log_service.dart';
+import '../../domain/services/welfare_effect_calculator.dart';
 import '../../domain/use_cases/developer_employment_use_cases.dart';
 import '../../domain/use_cases/generate_developer_candidates_use_case.dart';
 import '../../domain/use_cases/repay_payroll_debt_use_case.dart';
@@ -24,7 +26,10 @@ class DevelopersViewModel extends ChangeNotifier {
     this._repayPayrollDebtUseCase,
     this._gameSessionRepository, {
     GameLogService? gameLogService,
+    WelfareEffectCalculator welfareEffectCalculator =
+        const NoWelfareEffectCalculator(),
   }) : _gameLogService = gameLogService,
+       _welfareEffectCalculator = welfareEffectCalculator,
        _session = _gameSessionRepository.currentState {
     _sessionSubscription = _gameSessionRepository.stateChanges.listen(
       _onSessionChanged,
@@ -38,11 +43,14 @@ class DevelopersViewModel extends ChangeNotifier {
   final RepayPayrollDebtUseCase _repayPayrollDebtUseCase;
   final GameSessionRepository _gameSessionRepository;
   final GameLogService? _gameLogService;
+  final WelfareEffectCalculator _welfareEffectCalculator;
 
   DevelopersUiState _state = const DevelopersUiState.initial();
   List<Developer> _candidates = const [];
   late GameSessionState _session;
   late final StreamSubscription<GameSessionState> _sessionSubscription;
+  int _maxHireCount = 2;
+  int _hireCapacityRefreshVersion = 0;
   bool _isLoading = false;
   bool _isDisposed = false;
 
@@ -72,6 +80,8 @@ class DevelopersViewModel extends ChangeNotifier {
           isRefreshing: true,
           showPayrollRiskOnly: _state.showPayrollRiskOnly,
           payrollRiskDeveloperCount: _state.payrollRiskDeveloperCount,
+          hireCapacityLabel: _hireCapacityLabel,
+          isHireCapacityFull: _isHireCapacityFull,
         );
       } else {
         _state = DevelopersUiState(
@@ -85,6 +95,8 @@ class DevelopersViewModel extends ChangeNotifier {
           canRefreshCandidates: _canRefreshCandidates,
           showPayrollRiskOnly: _state.showPayrollRiskOnly,
           payrollRiskDeveloperCount: _state.payrollRiskDeveloperCount,
+          hireCapacityLabel: _hireCapacityLabel,
+          isHireCapacityFull: _isHireCapacityFull,
         );
       }
       _notifyListeners();
@@ -92,6 +104,7 @@ class DevelopersViewModel extends ChangeNotifier {
       _candidates = await _generateDeveloperCandidatesUseCase.execute(
         forceRefresh: forceRefresh,
       );
+      await _refreshHireCapacity();
       _isLoading = false;
       _rebuildSuccessState();
     } on Object {
@@ -110,6 +123,8 @@ class DevelopersViewModel extends ChangeNotifier {
           canRefreshCandidates: _canRefreshCandidates,
           showPayrollRiskOnly: _state.showPayrollRiskOnly,
           payrollRiskDeveloperCount: _state.payrollRiskDeveloperCount,
+          hireCapacityLabel: _hireCapacityLabel,
+          isHireCapacityFull: _isHireCapacityFull,
         );
         return;
       }
@@ -125,6 +140,8 @@ class DevelopersViewModel extends ChangeNotifier {
         canRefreshCandidates: _canRefreshCandidates,
         showPayrollRiskOnly: _state.showPayrollRiskOnly,
         payrollRiskDeveloperCount: _state.payrollRiskDeveloperCount,
+        hireCapacityLabel: _hireCapacityLabel,
+        isHireCapacityFull: _isHireCapacityFull,
       );
     } finally {
       _notifyListeners();
@@ -261,6 +278,8 @@ class DevelopersViewModel extends ChangeNotifier {
       isRefreshing: _state.isRefreshing,
       showPayrollRiskOnly: _state.showPayrollRiskOnly,
       payrollRiskDeveloperCount: _state.payrollRiskDeveloperCount,
+      hireCapacityLabel: _hireCapacityLabel,
+      isHireCapacityFull: _isHireCapacityFull,
     );
     if (_state.status == DevelopersStatus.success) {
       _rebuildSuccessState();
@@ -285,6 +304,8 @@ class DevelopersViewModel extends ChangeNotifier {
       isRefreshing: _state.isRefreshing,
       showPayrollRiskOnly: _state.showPayrollRiskOnly,
       payrollRiskDeveloperCount: _state.payrollRiskDeveloperCount,
+      hireCapacityLabel: _hireCapacityLabel,
+      isHireCapacityFull: _isHireCapacityFull,
     );
     if (_state.status == DevelopersStatus.success) {
       _rebuildSuccessState();
@@ -309,6 +330,8 @@ class DevelopersViewModel extends ChangeNotifier {
       isRefreshing: _state.isRefreshing,
       showPayrollRiskOnly: value,
       payrollRiskDeveloperCount: _state.payrollRiskDeveloperCount,
+      hireCapacityLabel: _hireCapacityLabel,
+      isHireCapacityFull: _isHireCapacityFull,
     );
     if (_state.status == DevelopersStatus.success) {
       _rebuildSuccessState();
@@ -346,6 +369,8 @@ class DevelopersViewModel extends ChangeNotifier {
       canRefreshCandidates: _canRefreshCandidates,
       showPayrollRiskOnly: _state.showPayrollRiskOnly,
       payrollRiskDeveloperCount: payrollRiskDeveloperCount,
+      hireCapacityLabel: _hireCapacityLabel,
+      isHireCapacityFull: _isHireCapacityFull,
     );
   }
 
@@ -418,6 +443,9 @@ class DevelopersViewModel extends ChangeNotifier {
     if (_session.isDeveloperHired(developer.id)) {
       return '이미 고용한 개발자입니다.';
     }
+    if (_isHireCapacityFull) {
+      return '사무실 수용 인원이 부족합니다.';
+    }
     if (_session.money < developer.hireCost) {
       return '고용 비용이 부족합니다.';
     }
@@ -445,6 +473,7 @@ class DevelopersViewModel extends ChangeNotifier {
       HireDeveloperStatus.alreadyHired => '이미 고용한 개발자입니다.',
       HireDeveloperStatus.notEnoughMoney => '고용 비용이 부족합니다.',
       HireDeveloperStatus.insufficientWelfare => '복지 점수가 부족합니다.',
+      HireDeveloperStatus.officeFull => '사무실 수용 인원이 부족합니다.',
     };
   }
 
@@ -471,6 +500,8 @@ class DevelopersViewModel extends ChangeNotifier {
       isRefreshing: _state.isRefreshing,
       showPayrollRiskOnly: _state.showPayrollRiskOnly,
       payrollRiskDeveloperCount: _state.payrollRiskDeveloperCount,
+      hireCapacityLabel: _hireCapacityLabel,
+      isHireCapacityFull: _isHireCapacityFull,
     );
     _notifyListeners();
   }
@@ -494,10 +525,59 @@ class DevelopersViewModel extends ChangeNotifier {
         canRefreshCandidates: _canRefreshCandidates,
         showPayrollRiskOnly: _state.showPayrollRiskOnly,
         payrollRiskDeveloperCount: _state.payrollRiskDeveloperCount,
+        hireCapacityLabel: _hireCapacityLabel,
+        isHireCapacityFull: _isHireCapacityFull,
+      );
+    }
+    _notifyListeners();
+    unawaited(_refreshHireCapacityAndRebuild());
+  }
+
+  Future<void> _refreshHireCapacityAndRebuild() async {
+    await _refreshHireCapacity();
+    if (_isDisposed) {
+      return;
+    }
+    if (_state.status == DevelopersStatus.success) {
+      _rebuildSuccessState();
+    } else {
+      _state = DevelopersUiState(
+        status: _state.status,
+        candidates: _state.candidates,
+        hiredDevelopers: _mapHiredDevelopers(),
+        selectedGrade: _state.selectedGrade,
+        selectedPart: _state.selectedPart,
+        errorMessage: _state.errorMessage,
+        noticeMessage: _state.noticeMessage,
+        refreshCostLabel: _formatNumber(
+          _refreshDeveloperCandidatesUseCase.cost,
+        ),
+        canRefreshCandidates: _canRefreshCandidates,
+        showPayrollRiskOnly: _state.showPayrollRiskOnly,
+        payrollRiskDeveloperCount: _state.payrollRiskDeveloperCount,
+        hireCapacityLabel: _hireCapacityLabel,
+        isHireCapacityFull: _isHireCapacityFull,
       );
     }
     _notifyListeners();
   }
+
+  Future<void> _refreshHireCapacity() async {
+    final refreshVersion = ++_hireCapacityRefreshVersion;
+    final expansion = await _welfareEffectCalculator.totalPercent(
+      WelfareEffectType.hireCapacity,
+    );
+    if (_isDisposed || refreshVersion != _hireCapacityRefreshVersion) {
+      return;
+    }
+    _maxHireCount = 2 + expansion;
+  }
+
+  String get _hireCapacityLabel =>
+      '${_formatNumber(_session.hiredDeveloperIds.length)}/${_formatNumber(_maxHireCount)}';
+
+  bool get _isHireCapacityFull =>
+      _session.hiredDeveloperIds.length >= _maxHireCount;
 
   String _partLabel(DeveloperPart part) {
     return switch (part) {

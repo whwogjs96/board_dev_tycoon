@@ -18,6 +18,8 @@ class DevelopersUiState {
     this.isRefreshing = false,
     this.showPayrollRiskOnly = false,
     this.payrollRiskDeveloperCount = 0,
+    this.hireCapacityLabel = '0/0',
+    this.isHireCapacityFull = false,
   });
 
   const DevelopersUiState.initial() : this(status: DevelopersStatus.initial);
@@ -34,6 +36,8 @@ class DevelopersUiState {
   final bool isRefreshing;
   final bool showPayrollRiskOnly;
   final int payrollRiskDeveloperCount;
+  final String hireCapacityLabel;
+  final bool isHireCapacityFull;
 }
 
 class DeveloperListItemUiModel {

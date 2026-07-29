@@ -104,6 +104,7 @@ class AppDependencies {
       developerRepository,
       gameSessionRepository,
       developerTraitEffectCalculator: developerTraitEffectCalculator,
+      welfareEffectCalculator: welfareEffectCalculator,
     );
     fireDeveloperUseCase = FireDeveloperUseCase(gameSessionRepository);
     refreshDeveloperCandidatesUseCase = RefreshDeveloperCandidatesUseCase(
@@ -168,6 +169,7 @@ class AppDependencies {
       repayPayrollDebtUseCase,
       gameSessionRepository,
       gameLogService: gameLogService,
+      welfareEffectCalculator: welfareEffectCalculator,
     );
     projectsViewModel = ProjectsViewModel(
       projectRepository,

@@ -1,7 +1,9 @@
 import '../models/developer.dart';
+import '../models/welfare_effect.dart';
 import '../repositories/developer_repository.dart';
 import '../repositories/game_session_repository.dart';
 import '../services/developer_trait_effect_calculator.dart';
+import '../services/welfare_effect_calculator.dart';
 
 enum HireDeveloperStatus {
   hired,
@@ -9,6 +11,7 @@ enum HireDeveloperStatus {
   alreadyHired,
   notEnoughMoney,
   insufficientWelfare,
+  officeFull,
 }
 
 class HireDeveloperResult {
@@ -21,16 +24,30 @@ class HireDeveloperResult {
 }
 
 class HireDeveloperUseCase {
-  const HireDeveloperUseCase(
+  HireDeveloperUseCase(
     this._developerRepository,
     this._gameSessionRepository, {
     DeveloperTraitEffectCalculator developerTraitEffectCalculator =
         const NoDeveloperTraitEffectCalculator(),
-  }) : _developerTraitEffectCalculator = developerTraitEffectCalculator;
+    WelfareEffectCalculator welfareEffectCalculator =
+        const NoWelfareEffectCalculator(),
+    this.baseHireCapacity = 2,
+  }) : _developerTraitEffectCalculator = developerTraitEffectCalculator,
+       _welfareEffectCalculator = welfareEffectCalculator {
+    if (baseHireCapacity <= 0) {
+      throw ArgumentError.value(
+        baseHireCapacity,
+        'baseHireCapacity',
+        '기본 고용 한도는 0보다 커야 합니다.',
+      );
+    }
+  }
 
   final DeveloperRepository _developerRepository;
   final GameSessionRepository _gameSessionRepository;
   final DeveloperTraitEffectCalculator _developerTraitEffectCalculator;
+  final WelfareEffectCalculator _welfareEffectCalculator;
+  final int baseHireCapacity;
 
   Future<HireDeveloperResult> execute(String developerId) async {
     final developer = await _developerRepository.getDeveloperById(developerId);
@@ -46,6 +63,13 @@ class HireDeveloperUseCase {
     if (state.isDeveloperHired(developer.id)) {
       return HireDeveloperResult(
         HireDeveloperStatus.alreadyHired,
+        developer: developer,
+      );
+    }
+    final maxHireCount = await _maxHireCount();
+    if (state.hiredDeveloperIds.length >= maxHireCount) {
+      return HireDeveloperResult(
+        HireDeveloperStatus.officeFull,
         developer: developer,
       );
     }
@@ -77,6 +101,13 @@ class HireDeveloperUseCase {
     );
 
     return HireDeveloperResult(HireDeveloperStatus.hired, developer: developer);
+  }
+
+  Future<int> _maxHireCount() async {
+    final expansion = await _welfareEffectCalculator.totalPercent(
+      WelfareEffectType.hireCapacity,
+    );
+    return baseHireCapacity + expansion;
   }
 }
 

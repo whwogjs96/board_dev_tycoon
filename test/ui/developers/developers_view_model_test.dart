@@ -8,8 +8,10 @@ import 'package:board_dev_tycoon/domain/models/game_session_state.dart';
 import 'package:board_dev_tycoon/domain/models/payroll_debt_state.dart';
 import 'package:board_dev_tycoon/domain/models/payroll_priority.dart';
 import 'package:board_dev_tycoon/domain/models/project.dart';
+import 'package:board_dev_tycoon/domain/models/welfare_effect.dart';
 import 'package:board_dev_tycoon/domain/repositories/developer_repository.dart';
 import 'package:board_dev_tycoon/domain/repositories/project_repository.dart';
+import 'package:board_dev_tycoon/domain/services/welfare_effect_calculator.dart';
 import 'package:board_dev_tycoon/domain/use_cases/developer_employment_use_cases.dart';
 import 'package:board_dev_tycoon/domain/use_cases/generate_developer_candidates_use_case.dart';
 import 'package:board_dev_tycoon/domain/use_cases/repay_payroll_debt_use_case.dart';
@@ -121,6 +123,56 @@ void main() {
         viewModel.state.candidates.map((item) => item.id),
         isNot(contains(candidateId)),
       );
+
+      context.dispose();
+    });
+
+    test('사무실 수용 인원이 가득 차면 후보 고용을 막는다', () async {
+      final context = _TestContext(
+        developerRepository: _FakeDeveloperRepository(
+          onGetDevelopers: (_) async => _developers,
+        ),
+        initialState: GameSessionState(
+          money: 5000,
+          welfareScore: 60,
+          hiredDeveloperIds: const {'kim_minjun', 'lim_subin'},
+        ),
+      );
+      final viewModel = context.viewModel;
+
+      await viewModel.loadDevelopers();
+
+      expect(viewModel.state.hireCapacityLabel, '2/2');
+      expect(viewModel.state.isHireCapacityFull, isTrue);
+      expect(viewModel.state.candidates.first.canHire, isFalse);
+      expect(
+        viewModel.state.candidates.first.disabledReason,
+        '사무실 수용 인원이 부족합니다.',
+      );
+
+      context.dispose();
+    });
+
+    test('사무실 확장 효과를 최대 고용 인원에 반영한다', () async {
+      final context = _TestContext(
+        developerRepository: _FakeDeveloperRepository(
+          onGetDevelopers: (_) async => _developers,
+        ),
+        initialState: GameSessionState(
+          money: 5000,
+          welfareScore: 60,
+          hiredDeveloperIds: const {'kim_minjun', 'lim_subin'},
+        ),
+        welfareEffectCalculator: const _FixedWelfareEffectCalculator({
+          WelfareEffectType.hireCapacity: 2,
+        }),
+      );
+      final viewModel = context.viewModel;
+
+      await viewModel.loadDevelopers();
+
+      expect(viewModel.state.hireCapacityLabel, '2/4');
+      expect(viewModel.state.isHireCapacityFull, isFalse);
 
       context.dispose();
     });
@@ -376,6 +428,8 @@ final class _TestContext {
   _TestContext({
     required DeveloperRepository developerRepository,
     GameSessionState? initialState,
+    WelfareEffectCalculator welfareEffectCalculator =
+        const NoWelfareEffectCalculator(),
   }) {
     session = InMemoryGameSessionRepository(
       initialState:
@@ -388,11 +442,16 @@ final class _TestContext {
         session,
         nextRandomInt: (_) => 0,
       ),
-      HireDeveloperUseCase(developerRepository, session),
+      HireDeveloperUseCase(
+        developerRepository,
+        session,
+        welfareEffectCalculator: welfareEffectCalculator,
+      ),
       FireDeveloperUseCase(session),
       RefreshDeveloperCandidatesUseCase(session),
       RepayPayrollDebtUseCase(session),
       session,
+      welfareEffectCalculator: welfareEffectCalculator,
     );
   }
 
@@ -403,6 +462,15 @@ final class _TestContext {
     viewModel.dispose();
     session.dispose();
   }
+}
+
+final class _FixedWelfareEffectCalculator implements WelfareEffectCalculator {
+  const _FixedWelfareEffectCalculator(this.values);
+
+  final Map<WelfareEffectType, int> values;
+
+  @override
+  Future<int> totalPercent(WelfareEffectType type) async => values[type] ?? 0;
 }
 
 final _developers = <Developer>[

@@ -4,6 +4,7 @@ enum WelfareEffectType {
   candidateHighGradeChancePercent,
   clickCodePercent,
   resignationCountdownPercent,
+  hireCapacity,
 }
 
 final class WelfareEffect {

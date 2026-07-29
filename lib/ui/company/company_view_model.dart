@@ -484,6 +484,7 @@ class CompanyViewModel extends ChangeNotifier {
       WelfareEffectType.candidateHighGradeChancePercent => '고급 후보 확률 +$value%',
       WelfareEffectType.clickCodePercent => '클릭 코드 +$value%',
       WelfareEffectType.resignationCountdownPercent => '퇴사 카운트다운 +$value%',
+      WelfareEffectType.hireCapacity => '최대 고용 +$value명',
     };
   }
 

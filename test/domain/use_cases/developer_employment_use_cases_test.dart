@@ -5,8 +5,10 @@ import 'package:board_dev_tycoon/domain/models/developer_part.dart';
 import 'package:board_dev_tycoon/domain/models/game_session_state.dart';
 import 'package:board_dev_tycoon/domain/models/payroll_debt_state.dart';
 import 'package:board_dev_tycoon/domain/models/payroll_priority.dart';
+import 'package:board_dev_tycoon/domain/models/welfare_effect.dart';
 import 'package:board_dev_tycoon/domain/repositories/developer_repository.dart';
 import 'package:board_dev_tycoon/domain/services/developer_trait_effect_calculator.dart';
+import 'package:board_dev_tycoon/domain/services/welfare_effect_calculator.dart';
 import 'package:board_dev_tycoon/domain/use_cases/developer_employment_use_cases.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -140,6 +142,50 @@ void main() {
 
       context.dispose();
     });
+
+    test('사무실 수용 인원이 가득 차면 고용하지 않는다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          money: 1000,
+          welfareScore: 10,
+          hiredDeveloperIds: const {'park_jihoon', 'choi_yuna'},
+        ),
+      );
+
+      final result = await context.hireDeveloper.execute('kim_minjun');
+
+      expect(result.status, HireDeveloperStatus.officeFull);
+      expect(context.session.currentState.hiredDeveloperIds, {
+        'park_jihoon',
+        'choi_yuna',
+      });
+
+      context.dispose();
+    });
+
+    test('사무실 확장 효과만큼 최대 고용 인원을 늘린다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          money: 1000,
+          welfareScore: 10,
+          hiredDeveloperIds: const {'park_jihoon', 'choi_yuna'},
+        ),
+        welfareEffectCalculator: const _FixedWelfareEffectCalculator({
+          WelfareEffectType.hireCapacity: 1,
+        }),
+      );
+
+      final result = await context.hireDeveloper.execute('kim_minjun');
+
+      expect(result.status, HireDeveloperStatus.hired);
+      expect(context.session.currentState.hiredDeveloperIds, {
+        'park_jihoon',
+        'choi_yuna',
+        'kim_minjun',
+      });
+
+      context.dispose();
+    });
   });
 
   group('FireDeveloperUseCase', () {
@@ -242,6 +288,8 @@ final class _TestContext {
     GameSessionState? initialState,
     DeveloperTraitEffectCalculator developerTraitEffectCalculator =
         const NoDeveloperTraitEffectCalculator(),
+    WelfareEffectCalculator welfareEffectCalculator =
+        const NoWelfareEffectCalculator(),
   }) {
     developerRepository = _FakeDeveloperRepository(_developers);
     session = InMemoryGameSessionRepository(initialState: initialState);
@@ -249,6 +297,7 @@ final class _TestContext {
       developerRepository,
       session,
       developerTraitEffectCalculator: developerTraitEffectCalculator,
+      welfareEffectCalculator: welfareEffectCalculator,
     );
     fireDeveloper = FireDeveloperUseCase(session);
   }
@@ -259,6 +308,15 @@ final class _TestContext {
   late final FireDeveloperUseCase fireDeveloper;
 
   void dispose() => session.dispose();
+}
+
+final class _FixedWelfareEffectCalculator implements WelfareEffectCalculator {
+  const _FixedWelfareEffectCalculator(this.values);
+
+  final Map<WelfareEffectType, int> values;
+
+  @override
+  Future<int> totalPercent(WelfareEffectType type) async => values[type] ?? 0;
 }
 
 final class _FixedDeveloperTraitCalculator

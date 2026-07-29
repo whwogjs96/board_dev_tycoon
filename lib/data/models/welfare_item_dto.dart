@@ -185,6 +185,7 @@ WelfareEffectType _readEffectType(
     'clickCodePercent' => WelfareEffectType.clickCodePercent,
     'resignationCountdownPercent' =>
       WelfareEffectType.resignationCountdownPercent,
+    'hireCapacity' => WelfareEffectType.hireCapacity,
     _ => throw FormatException('[$context] 지원하지 않는 복지 효과 타입입니다: $value'),
   };
 }

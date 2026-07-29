@@ -57,6 +57,8 @@ class _DevelopersScreenState extends State<DevelopersScreen> {
                 _DeveloperTabBar(
                   hiredCount: state.hiredDevelopers.length,
                   candidateCount: state.candidates.length,
+                  hireCapacityLabel: state.hireCapacityLabel,
+                  isHireCapacityFull: state.isHireCapacityFull,
                 ),
                 const SizedBox(height: 12),
                 Expanded(child: _buildContent(state)),
@@ -144,6 +146,7 @@ class _DevelopersScreenState extends State<DevelopersScreen> {
       HireDeveloperStatus.alreadyHired => '이미 고용한 개발자입니다.',
       HireDeveloperStatus.notEnoughMoney => '고용 비용이 부족합니다.',
       HireDeveloperStatus.insufficientWelfare => '복지 점수가 부족합니다.',
+      HireDeveloperStatus.officeFull => '사무실 수용 인원이 부족합니다.',
     };
     messenger.showSnackBar(SnackBar(content: Text(message)));
   }
@@ -187,35 +190,66 @@ class _DeveloperTabBar extends StatelessWidget {
   const _DeveloperTabBar({
     required this.hiredCount,
     required this.candidateCount,
+    required this.hireCapacityLabel,
+    required this.isHireCapacityFull,
   });
 
   final int hiredCount;
   final int candidateCount;
+  final String hireCapacityLabel;
+  final bool isHireCapacityFull;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 44,
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: const Color(0xFFEDF0F2),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: TabBar(
-        indicatorSize: TabBarIndicatorSize.tab,
-        dividerColor: Colors.transparent,
-        indicator: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(6),
+    final capacityColor = isHireCapacityFull
+        ? AppColors.warning
+        : AppColors.code;
+    return Column(
+      children: [
+        Container(
+          height: 44,
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            color: const Color(0xFFEDF0F2),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: TabBar(
+            indicatorSize: TabBarIndicatorSize.tab,
+            dividerColor: Colors.transparent,
+            indicator: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            labelColor: AppColors.textPrimary,
+            unselectedLabelColor: AppColors.textSecondary,
+            labelStyle: const TextStyle(fontWeight: FontWeight.w800),
+            tabs: [
+              Tab(text: '재직자 $hiredCount'),
+              Tab(text: '채용 후보 $candidateCount'),
+            ],
+          ),
         ),
-        labelColor: AppColors.textPrimary,
-        unselectedLabelColor: AppColors.textSecondary,
-        labelStyle: const TextStyle(fontWeight: FontWeight.w800),
-        tabs: [
-          Tab(text: '재직자 $hiredCount'),
-          Tab(text: '채용 후보 $candidateCount'),
-        ],
-      ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Icon(Icons.meeting_room_outlined, size: 16, color: capacityColor),
+            const SizedBox(width: 6),
+            Text(
+              '사무실 수용 인원 $hireCapacityLabel',
+              style: TextStyle(
+                color: capacityColor,
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const Spacer(),
+            const Text(
+              '사무실 확장 장비 활성화 시 증가',
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

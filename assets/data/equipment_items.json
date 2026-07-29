@@ -32,6 +32,21 @@
       ]
     },
     {
+      "id": "office_expansion",
+      "name": "사무실 확장 공사",
+      "description": "책상과 좌석을 늘려 더 많은 개발자를 고용할 수 있게 합니다.",
+      "purchaseCost": 2200,
+      "baseUpgradeCost": 1800,
+      "maxLevel": 5,
+      "unlockConditionIds": [],
+      "effects": [
+        {
+          "type": "hireCapacity",
+          "value": 1
+        }
+      ]
+    },
+    {
       "id": "test_device_set",
       "name": "테스트 기기 세트",
       "description": "앱 프로젝트 검수 속도를 높이는 Android, iOS 테스트 장비입니다.",
