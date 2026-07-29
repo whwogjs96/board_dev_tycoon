@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../domain/models/developer_part.dart';
+import '../../domain/models/game_log_entry.dart';
 import '../../domain/models/game_session_state.dart';
 import '../../domain/models/project.dart';
 import '../../domain/models/project_difficulty.dart';
 import '../../domain/repositories/game_session_repository.dart';
 import '../../domain/repositories/project_repository.dart';
+import '../../domain/services/game_log_service.dart';
 import '../../domain/use_cases/start_project_use_case.dart';
 import '../../domain/use_cases/terminate_operating_project_use_case.dart';
 import 'projects_ui_state.dart';
@@ -17,8 +19,9 @@ class ProjectsViewModel extends ChangeNotifier {
     this._projectRepository,
     this._gameSessionRepository,
     this._startProjectUseCase,
-    this._terminateOperatingProjectUseCase,
-  ) {
+    this._terminateOperatingProjectUseCase, {
+    GameLogService? gameLogService,
+  }) : _gameLogService = gameLogService {
     _sessionSubscription = _gameSessionRepository.stateChanges.listen(
       _onSessionChanged,
     );
@@ -28,6 +31,7 @@ class ProjectsViewModel extends ChangeNotifier {
   final GameSessionRepository _gameSessionRepository;
   final StartProjectUseCase _startProjectUseCase;
   final TerminateOperatingProjectUseCase _terminateOperatingProjectUseCase;
+  final GameLogService? _gameLogService;
 
   late final StreamSubscription<GameSessionState> _sessionSubscription;
   ProjectsUiState _state = const ProjectsUiState.initial();
@@ -66,11 +70,29 @@ class ProjectsViewModel extends ChangeNotifier {
 
   Future<bool> startProject(String projectId) async {
     final result = await _startProjectUseCase.execute(projectId);
+    if (result.isStarted) {
+      final project = await _projectRepository.getProjectById(projectId);
+      _gameLogService?.add(
+        category: GameLogCategory.project,
+        title: '${project?.name ?? '프로젝트'} 시작',
+        message: project is OutsourceProject
+            ? '외주 프로젝트를 수주했습니다.'
+            : '개발 프로젝트를 시작했습니다.',
+      );
+    }
     return result.isStarted;
   }
 
   Future<bool> terminateOperatingProject(String projectId) async {
     final result = await _terminateOperatingProjectUseCase.execute(projectId);
+    if (result.isTerminated) {
+      final project = await _projectRepository.getProjectById(projectId);
+      _gameLogService?.add(
+        category: GameLogCategory.project,
+        title: '${project?.name ?? '프로젝트'} 운영 종료',
+        message: '운영 중인 개발 프로젝트 1개를 종료했습니다.',
+      );
+    }
     return result.isTerminated;
   }
 

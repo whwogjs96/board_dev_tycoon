@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../domain/models/game_log_entry.dart';
+import '../../main_shell/main_shell_ui_state.dart';
 import '../themes/app_theme.dart';
 
 class CompanyHeader extends StatelessWidget {
@@ -9,12 +11,14 @@ class CompanyHeader extends StatelessWidget {
     required this.netIncomeLabel,
     required this.welfareScoreLabel,
     required this.payrollExpenseLabel,
+    required this.logs,
   });
 
   final String moneyLabel;
   final String netIncomeLabel;
   final String welfareScoreLabel;
   final String payrollExpenseLabel;
+  final List<GameLogUiModel> logs;
 
   @override
   Widget build(BuildContext context) {
@@ -64,10 +68,11 @@ class CompanyHeader extends StatelessWidget {
                 IconButton(
                   tooltip: '알림',
                   onPressed: () => _showNotifications(context),
-                  icon: const Badge(
+                  icon: Badge(
+                    isLabelVisible: logs.isNotEmpty,
                     smallSize: 7,
                     backgroundColor: AppColors.warning,
-                    child: Icon(Icons.notifications_none_rounded),
+                    child: const Icon(Icons.notifications_none_rounded),
                   ),
                 ),
               ],
@@ -101,24 +106,137 @@ class CompanyHeader extends StatelessWidget {
             children: [
               Text('알림', style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 18),
-              const ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: CircleAvatar(
-                  backgroundColor: Color(0xFFDDF4ED),
-                  child: Icon(
-                    Icons.rocket_launch_outlined,
-                    color: AppColors.code,
+              if (logs.isEmpty)
+                const _EmptyLogState()
+              else
+                Flexible(
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: logs.length,
+                    separatorBuilder: (context, index) =>
+                        const Divider(height: 1, indent: 52),
+                    itemBuilder: (context, index) => _LogTile(log: logs[index]),
                   ),
                 ),
-                title: Text('갈굼소프트 창업 완료'),
-                subtitle: Text('첫 초급 외주를 완료해 회사 운영 자금을 마련하세요.'),
-              ),
             ],
           ),
         ),
       ),
     );
   }
+}
+
+class _EmptyLogState extends StatelessWidget {
+  const _EmptyLogState();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.symmetric(vertical: 28),
+      child: Center(
+        child: Column(
+          children: [
+            Icon(
+              Icons.notifications_none_rounded,
+              color: AppColors.textSecondary,
+              size: 34,
+            ),
+            SizedBox(height: 10),
+            Text(
+              '아직 기록된 알림이 없습니다.',
+              style: TextStyle(color: AppColors.textSecondary),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LogTile extends StatelessWidget {
+  const _LogTile({required this.log});
+
+  final GameLogUiModel log;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = _logStyle(log.category);
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: CircleAvatar(
+        backgroundColor: style.backgroundColor,
+        child: Icon(style.icon, color: style.iconColor),
+      ),
+      title: Text(
+        log.title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontWeight: FontWeight.w700),
+      ),
+      subtitle: Text(log.message, maxLines: 2, overflow: TextOverflow.ellipsis),
+      trailing: Text(
+        log.timeLabel,
+        style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
+      ),
+    );
+  }
+}
+
+_LogStyle _logStyle(GameLogCategory category) {
+  return switch (category) {
+    GameLogCategory.project => const _LogStyle(
+      icon: Icons.folder_copy_outlined,
+      iconColor: AppColors.code,
+      backgroundColor: Color(0xFFDDF4ED),
+    ),
+    GameLogCategory.developer => const _LogStyle(
+      icon: Icons.person_add_alt_1_rounded,
+      iconColor: AppColors.welfare,
+      backgroundColor: Color(0xFFFFEAF1),
+    ),
+    GameLogCategory.company => const _LogStyle(
+      icon: Icons.apartment_rounded,
+      iconColor: AppColors.money,
+      backgroundColor: Color(0xFFFFF2CC),
+    ),
+    GameLogCategory.payroll => const _LogStyle(
+      icon: Icons.payments_outlined,
+      iconColor: AppColors.warning,
+      backgroundColor: Color(0xFFFFEEDB),
+    ),
+    GameLogCategory.welfare => const _LogStyle(
+      icon: Icons.sentiment_satisfied_alt_rounded,
+      iconColor: AppColors.welfare,
+      backgroundColor: Color(0xFFFFEAF1),
+    ),
+    GameLogCategory.equipment => const _LogStyle(
+      icon: Icons.computer_rounded,
+      iconColor: AppColors.code,
+      backgroundColor: Color(0xFFDDF4ED),
+    ),
+    GameLogCategory.incentive => const _LogStyle(
+      icon: Icons.bolt_rounded,
+      iconColor: AppColors.money,
+      backgroundColor: Color(0xFFFFF2CC),
+    ),
+    GameLogCategory.system => const _LogStyle(
+      icon: Icons.info_outline_rounded,
+      iconColor: AppColors.textSecondary,
+      backgroundColor: Color(0xFFF2F4F7),
+    ),
+  };
+}
+
+class _LogStyle {
+  const _LogStyle({
+    required this.icon,
+    required this.iconColor,
+    required this.backgroundColor,
+  });
+
+  final IconData icon;
+  final Color iconColor;
+  final Color backgroundColor;
 }
 
 class _StatusStrip extends StatelessWidget {

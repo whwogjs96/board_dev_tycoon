@@ -5,6 +5,7 @@ import 'package:board_dev_tycoon/domain/models/active_incentive.dart';
 import 'package:board_dev_tycoon/domain/models/developer.dart';
 import 'package:board_dev_tycoon/domain/models/developer_grade.dart';
 import 'package:board_dev_tycoon/domain/models/developer_part.dart';
+import 'package:board_dev_tycoon/domain/models/game_log_entry.dart';
 import 'package:board_dev_tycoon/domain/models/game_session_state.dart';
 import 'package:board_dev_tycoon/domain/models/payroll_debt_state.dart';
 import 'package:board_dev_tycoon/domain/models/payroll_priority.dart';
@@ -38,6 +39,15 @@ void main() {
             remainingSeconds: 30,
           ),
         },
+        gameLogs: [
+          GameLogEntry(
+            id: 'log_1',
+            category: GameLogCategory.project,
+            title: '랜딩 페이지 완료',
+            message: '300원을 획득했습니다.',
+            createdAt: DateTime.utc(2026, 7, 29, 10),
+          ),
+        ],
       );
       final savedAt = DateTime.utc(2026, 6, 23, 12, 30);
 
@@ -73,6 +83,10 @@ void main() {
         restoredState.activeIncentives['sprint_bonus']?.remainingSeconds,
         30,
       );
+      expect(restoredState.gameLogs, hasLength(1));
+      expect(restoredState.gameLogs.first.id, 'log_1');
+      expect(restoredState.gameLogs.first.category, GameLogCategory.project);
+      expect(restoredState.gameLogs.first.title, '랜딩 페이지 완료');
     });
 
     test('생성형 고용 개발자 스냅샷을 저장하고 복원한다', () {
@@ -190,6 +204,7 @@ void main() {
         ..remove('activeEquipmentItemIds')
         ..remove('equipmentLevels')
         ..remove('activeIncentives')
+        ..remove('gameLogs')
         ..remove('payrollPriorities')
         ..remove('payrollDebts');
 
@@ -207,6 +222,7 @@ void main() {
       expect(restored.activeEquipmentItemIds, isEmpty);
       expect(restored.equipmentLevels, isEmpty);
       expect(restored.activeIncentives, isEmpty);
+      expect(restored.gameLogs, isEmpty);
       expect(restored.payrollPriorities, isEmpty);
       expect(restored.payrollDebts, isEmpty);
     });
@@ -315,6 +331,8 @@ Map<String, Object?> _validJson() {
     'ownedEquipmentItemIds': <Object?>[],
     'activeEquipmentItemIds': <Object?>[],
     'equipmentLevels': <String, Object?>{},
+    'activeIncentives': <String, Object?>{},
+    'gameLogs': <Object?>[],
     'payrollPriorities': <String, Object?>{},
     'payrollDebts': <String, Object?>{},
     'lastSavedAt': '2026-06-23T12:00:00.000Z',

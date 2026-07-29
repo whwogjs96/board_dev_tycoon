@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../domain/models/developer.dart';
+import '../../domain/models/game_log_entry.dart';
 import '../../domain/models/game_session_state.dart';
 import '../../domain/models/project.dart';
 import '../../domain/models/welfare_effect.dart';
@@ -11,6 +12,7 @@ import '../../domain/repositories/game_session_repository.dart';
 import '../../domain/repositories/project_repository.dart';
 import '../../domain/repositories/welfare_repository.dart';
 import '../../domain/services/developer_trait_effect_calculator.dart';
+import '../../domain/services/game_log_service.dart';
 import '../../domain/services/welfare_effect_calculator.dart';
 import '../../domain/use_cases/write_code_use_case.dart';
 import 'workspace_ui_state.dart';
@@ -26,8 +28,10 @@ class WorkspaceViewModel extends ChangeNotifier {
         const NoWelfareEffectCalculator(),
     DeveloperTraitEffectCalculator developerTraitEffectCalculator =
         const NoDeveloperTraitEffectCalculator(),
+    GameLogService? gameLogService,
   }) : _welfareEffectCalculator = welfareEffectCalculator,
-       _developerTraitEffectCalculator = developerTraitEffectCalculator {
+       _developerTraitEffectCalculator = developerTraitEffectCalculator,
+       _gameLogService = gameLogService {
     _sessionSubscription = _gameSessionRepository.stateChanges.listen(
       _onSessionChanged,
     );
@@ -41,6 +45,7 @@ class WorkspaceViewModel extends ChangeNotifier {
   final WriteCodeUseCase _writeCodeUseCase;
   final WelfareEffectCalculator _welfareEffectCalculator;
   final DeveloperTraitEffectCalculator _developerTraitEffectCalculator;
+  final GameLogService? _gameLogService;
 
   late final StreamSubscription<GameSessionState> _sessionSubscription;
   WorkspaceUiState _state = const WorkspaceUiState.loading();
@@ -89,6 +94,13 @@ class WorkspaceViewModel extends ChangeNotifier {
           _noticeMessage = result.rewardMoney > 0
               ? '${result.project!.name} 완료 · ${_formatNumber(result.rewardMoney)} 획득'
               : '${result.project!.name} 개발 완료';
+          _gameLogService?.add(
+            category: GameLogCategory.project,
+            title: '${result.project!.name} 완료',
+            message: result.rewardMoney > 0
+                ? '${_formatNumber(result.rewardMoney)}원을 획득했습니다.'
+                : '운영 프로젝트가 추가되었습니다.',
+          );
         }
         await _refresh(_gameSessionRepository.currentState);
       }

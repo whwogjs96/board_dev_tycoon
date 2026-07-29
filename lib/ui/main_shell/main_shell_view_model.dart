@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../domain/models/developer.dart';
+import '../../domain/models/game_log_entry.dart';
 import '../../domain/models/game_session_state.dart';
 import '../../domain/models/welfare_effect.dart';
 import '../../domain/repositories/developer_repository.dart';
@@ -10,7 +11,9 @@ import '../../domain/repositories/game_session_repository.dart';
 import '../../domain/repositories/project_repository.dart';
 import '../../domain/repositories/welfare_repository.dart';
 import '../../domain/services/developer_trait_effect_calculator.dart';
+import '../../domain/services/game_log_service.dart';
 import '../../domain/services/welfare_effect_calculator.dart';
+import 'main_shell_ui_state.dart';
 
 class MainShellViewModel extends ChangeNotifier {
   MainShellViewModel(
@@ -20,10 +23,12 @@ class MainShellViewModel extends ChangeNotifier {
     this._welfareRepository,
     this._welfareEffectCalculator,
     this._developerTraitEffectCalculator,
+    this._gameLogService,
   ) {
     final session = _gameSessionRepository.currentState;
     _money = session.money;
     _welfareScore = session.welfareScore;
+    _logs = List.unmodifiable(session.gameLogs.map(_mapLog));
     _welfareAutoDisableNotificationsEnabled =
         session.welfareAutoDisableNotificationsEnabled;
     _sessionSubscription = _gameSessionRepository.stateChanges.listen(
@@ -38,6 +43,7 @@ class MainShellViewModel extends ChangeNotifier {
   final WelfareRepository _welfareRepository;
   final WelfareEffectCalculator _welfareEffectCalculator;
   final DeveloperTraitEffectCalculator _developerTraitEffectCalculator;
+  final GameLogService _gameLogService;
 
   late final StreamSubscription<GameSessionState> _sessionSubscription;
   int _selectedIndex = 0;
@@ -45,6 +51,7 @@ class MainShellViewModel extends ChangeNotifier {
   int _netIncome = 0;
   int _welfareScore = 0;
   int _payrollExpense = 0;
+  List<GameLogUiModel> _logs = const [];
   bool _welfareAutoDisableNotificationsEnabled = true;
   int _refreshVersion = 0;
   bool _isDisposed = false;
@@ -54,8 +61,18 @@ class MainShellViewModel extends ChangeNotifier {
   String get netIncomeLabel => _formatSignedPerSecond(_netIncome);
   String get welfareScoreLabel => _formatNumber(_welfareScore);
   String get payrollExpenseLabel => '-${_formatNumber(_payrollExpense)}/s';
+  List<GameLogUiModel> get logs => _logs;
+  int get logCount => _logs.length;
   bool get welfareAutoDisableNotificationsEnabled =>
       _welfareAutoDisableNotificationsEnabled;
+
+  void addLog({
+    required GameLogCategory category,
+    required String title,
+    required String message,
+  }) {
+    _gameLogService.add(category: category, title: title, message: message);
+  }
 
   void selectTab(int index) {
     if (_selectedIndex == index) {
@@ -87,6 +104,7 @@ class MainShellViewModel extends ChangeNotifier {
         _netIncome != netIncome ||
         _welfareScore != session.welfareScore ||
         _payrollExpense != payrollExpense ||
+        !_sameLogs(_logs, session.gameLogs) ||
         _welfareAutoDisableNotificationsEnabled !=
             session.welfareAutoDisableNotificationsEnabled;
     if (!didChange) {
@@ -96,9 +114,39 @@ class MainShellViewModel extends ChangeNotifier {
     _netIncome = netIncome;
     _welfareScore = session.welfareScore;
     _payrollExpense = payrollExpense;
+    _logs = List.unmodifiable(session.gameLogs.map(_mapLog));
     _welfareAutoDisableNotificationsEnabled =
         session.welfareAutoDisableNotificationsEnabled;
     notifyListeners();
+  }
+
+  bool _sameLogs(List<GameLogUiModel> logs, List<GameLogEntry> entries) {
+    if (logs.length != entries.length) {
+      return false;
+    }
+    for (var index = 0; index < logs.length; index += 1) {
+      if (logs[index].id != entries[index].id) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  GameLogUiModel _mapLog(GameLogEntry entry) {
+    return GameLogUiModel(
+      id: entry.id,
+      category: entry.category,
+      title: entry.title,
+      message: entry.message,
+      timeLabel: _formatLogTime(entry.createdAt),
+    );
+  }
+
+  String _formatLogTime(DateTime createdAt) {
+    final local = createdAt.toLocal();
+    final hour = local.hour.toString().padLeft(2, '0');
+    final minute = local.minute.toString().padLeft(2, '0');
+    return '$hour:$minute';
   }
 
   Future<int> _totalCodePerSecond(GameSessionState session) async {

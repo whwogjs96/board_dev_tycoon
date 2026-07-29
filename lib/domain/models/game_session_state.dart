@@ -1,5 +1,6 @@
 import 'active_incentive.dart';
 import 'developer.dart';
+import 'game_log_entry.dart';
 import 'payroll_debt_state.dart';
 import 'payroll_priority.dart';
 import 'welfare_shutdown_priority.dart';
@@ -24,6 +25,7 @@ class GameSessionState {
     Set<String> activeEquipmentItemIds = const {},
     Map<String, int> equipmentLevels = const {},
     Map<String, ActiveIncentive> activeIncentives = const {},
+    List<GameLogEntry> gameLogs = const [],
     Map<String, PayrollPriority> payrollPriorities = const {},
     Map<String, PayrollDebtState> payrollDebts = const {},
   }) : projectProgress = Map.unmodifiable(projectProgress),
@@ -42,6 +44,7 @@ class GameSessionState {
        activeEquipmentItemIds = Set.unmodifiable(activeEquipmentItemIds),
        equipmentLevels = Map.unmodifiable(equipmentLevels),
        activeIncentives = Map.unmodifiable(activeIncentives),
+       gameLogs = List.unmodifiable(gameLogs),
        payrollPriorities = Map.unmodifiable(payrollPriorities),
        payrollDebts = Map.unmodifiable(payrollDebts) {
     if (money < 0) {
@@ -101,6 +104,7 @@ class GameSessionState {
     );
     _validateEquipmentLevels(this.ownedEquipmentItemIds, this.equipmentLevels);
     _validateActiveIncentives(this.activeIncentives);
+    _validateGameLogs(this.gameLogs);
     _validatePayrollPriorities(this.payrollPriorities);
     _validatePayrollDebts(this.payrollDebts);
   }
@@ -123,6 +127,7 @@ class GameSessionState {
   final Set<String> activeEquipmentItemIds;
   final Map<String, int> equipmentLevels;
   final Map<String, ActiveIncentive> activeIncentives;
+  final List<GameLogEntry> gameLogs;
   final Map<String, PayrollPriority> payrollPriorities;
   final Map<String, PayrollDebtState> payrollDebts;
 
@@ -153,6 +158,7 @@ class GameSessionState {
     Set<String>? activeEquipmentItemIds,
     Map<String, int>? equipmentLevels,
     Map<String, ActiveIncentive>? activeIncentives,
+    List<GameLogEntry>? gameLogs,
     Map<String, PayrollPriority>? payrollPriorities,
     Map<String, PayrollDebtState>? payrollDebts,
   }) {
@@ -184,6 +190,7 @@ class GameSessionState {
           activeEquipmentItemIds ?? this.activeEquipmentItemIds,
       equipmentLevels: equipmentLevels ?? this.equipmentLevels,
       activeIncentives: activeIncentives ?? this.activeIncentives,
+      gameLogs: gameLogs ?? this.gameLogs,
       payrollPriorities: payrollPriorities ?? this.payrollPriorities,
       payrollDebts: payrollDebts ?? this.payrollDebts,
     );
@@ -325,6 +332,15 @@ class GameSessionState {
           'activeIncentives',
           '활성 인센티브 Map의 key와 인센티브 ID가 일치해야 합니다: ${entry.key}',
         );
+      }
+    }
+  }
+
+  static void _validateGameLogs(List<GameLogEntry> gameLogs) {
+    final ids = <String>{};
+    for (final log in gameLogs) {
+      if (!ids.add(log.id)) {
+        throw ArgumentError.value(gameLogs, 'gameLogs', '로그 ID가 중복됩니다.');
       }
     }
   }

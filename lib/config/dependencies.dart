@@ -18,6 +18,7 @@ import '../domain/repositories/welfare_repository.dart';
 import '../domain/services/auto_code_production_service.dart';
 import '../domain/services/developer_trait_effect_calculator.dart';
 import '../domain/services/economy_expense_settlement_service.dart';
+import '../domain/services/game_log_service.dart';
 import '../domain/services/offline_settlement_service.dart';
 import '../domain/services/payroll_expense_service.dart';
 import '../domain/services/unlock_condition_evaluator.dart';
@@ -149,6 +150,7 @@ class AppDependencies {
       gameSessionRepository,
       welfareEffectCalculator: welfareEffectCalculator,
     );
+    gameLogService = GameLogService(gameSessionRepository);
     mainShellViewModel = MainShellViewModel(
       gameSessionRepository,
       developerRepository,
@@ -156,6 +158,7 @@ class AppDependencies {
       welfareRepository,
       welfareEffectCalculator,
       developerTraitEffectCalculator,
+      gameLogService,
     );
     developersViewModel = DevelopersViewModel(
       generateDeveloperCandidatesUseCase,
@@ -164,12 +167,14 @@ class AppDependencies {
       refreshDeveloperCandidatesUseCase,
       repayPayrollDebtUseCase,
       gameSessionRepository,
+      gameLogService: gameLogService,
     );
     projectsViewModel = ProjectsViewModel(
       projectRepository,
       gameSessionRepository,
       startProjectUseCase,
       terminateOperatingProjectUseCase,
+      gameLogService: gameLogService,
     );
     workspaceViewModel = WorkspaceViewModel(
       projectRepository,
@@ -179,6 +184,7 @@ class AppDependencies {
       writeCodeUseCase,
       welfareEffectCalculator: welfareEffectCalculator,
       developerTraitEffectCalculator: developerTraitEffectCalculator,
+      gameLogService: gameLogService,
     );
     companyViewModel = CompanyViewModel(
       welfareRepository,
@@ -194,6 +200,7 @@ class AppDependencies {
       deactivateEquipmentUseCase,
       upgradeEquipmentUseCase,
       grantIncentiveUseCase,
+      gameLogService: gameLogService,
     );
     settingsViewModel = SettingsViewModel(gameSessionRepository);
   }
@@ -288,6 +295,7 @@ class AppDependencies {
   late final UpgradeEquipmentUseCase upgradeEquipmentUseCase;
   late final GenerateDeveloperCandidatesUseCase
   generateDeveloperCandidatesUseCase;
+  late final GameLogService gameLogService;
   late final MainShellViewModel mainShellViewModel;
   late final DevelopersViewModel developersViewModel;
   late final ProjectsViewModel projectsViewModel;

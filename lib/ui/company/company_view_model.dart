@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../domain/models/equipment_item.dart';
+import '../../domain/models/game_log_entry.dart';
 import '../../domain/models/game_session_state.dart';
 import '../../domain/models/incentive_item.dart';
 import '../../domain/models/welfare_effect.dart';
@@ -11,6 +12,7 @@ import '../../domain/models/welfare_shutdown_priority.dart';
 import '../../domain/repositories/equipment_repository.dart';
 import '../../domain/repositories/game_session_repository.dart';
 import '../../domain/repositories/welfare_repository.dart';
+import '../../domain/services/game_log_service.dart';
 import '../../domain/services/unlock_condition_evaluator.dart';
 import '../../domain/use_cases/equipment_use_cases.dart';
 import '../../domain/use_cases/incentive_use_case.dart';
@@ -33,8 +35,10 @@ class CompanyViewModel extends ChangeNotifier {
     this._activateEquipmentUseCase,
     this._deactivateEquipmentUseCase,
     this._upgradeEquipmentUseCase,
-    this._grantIncentiveUseCase,
-  ) : _session = _gameSessionRepository.currentState {
+    this._grantIncentiveUseCase, {
+    GameLogService? gameLogService,
+  }) : _gameLogService = gameLogService,
+       _session = _gameSessionRepository.currentState {
     _sessionSubscription = _gameSessionRepository.stateChanges.listen(
       _onSessionChanged,
     );
@@ -53,6 +57,7 @@ class CompanyViewModel extends ChangeNotifier {
   final DeactivateEquipmentUseCase _deactivateEquipmentUseCase;
   final UpgradeEquipmentUseCase _upgradeEquipmentUseCase;
   final GrantIncentiveUseCase _grantIncentiveUseCase;
+  final GameLogService? _gameLogService;
 
   late GameSessionState _session;
   late final StreamSubscription<GameSessionState> _sessionSubscription;
@@ -100,12 +105,26 @@ class CompanyViewModel extends ChangeNotifier {
   Future<PurchaseWelfareResult> purchaseWelfare(String welfareItemId) async {
     final result = await _purchaseWelfareUseCase.execute(welfareItemId);
     _setNotice(_purchaseMessage(result));
+    if (result.status == PurchaseWelfareStatus.purchased) {
+      _gameLogService?.add(
+        category: GameLogCategory.welfare,
+        title: '${result.item?.name ?? '복지'} 구매',
+        message: '복지 점수와 유지비 항목에 추가되었습니다.',
+      );
+    }
     return result;
   }
 
   Future<ActivateWelfareResult> activateWelfare(String welfareItemId) async {
     final result = await _activateWelfareUseCase.execute(welfareItemId);
     _setNotice(_activateMessage(result));
+    if (result.status == ActivateWelfareStatus.activated) {
+      _gameLogService?.add(
+        category: GameLogCategory.welfare,
+        title: '${result.item?.name ?? '복지'} 활성화',
+        message: '유지비 차감 대상에 포함되었습니다.',
+      );
+    }
     return result;
   }
 
@@ -114,6 +133,13 @@ class CompanyViewModel extends ChangeNotifier {
   ) async {
     final result = await _deactivateWelfareUseCase.execute(welfareItemId);
     _setNotice(_deactivateMessage(result));
+    if (result.status == DeactivateWelfareStatus.deactivated) {
+      _gameLogService?.add(
+        category: GameLogCategory.welfare,
+        title: '${result.item?.name ?? '복지'} 비활성화',
+        message: '유지비 차감 대상에서 제외되었습니다.',
+      );
+    }
     return result;
   }
 
@@ -134,6 +160,13 @@ class CompanyViewModel extends ChangeNotifier {
   ) async {
     final result = await _purchaseEquipmentUseCase.execute(equipmentItemId);
     _setNotice(_purchaseEquipmentMessage(result));
+    if (result.status == PurchaseEquipmentStatus.purchased) {
+      _gameLogService?.add(
+        category: GameLogCategory.equipment,
+        title: '${result.item?.name ?? '장비'} 구매',
+        message: '장비 관리 목록에 추가되었습니다.',
+      );
+    }
     return result;
   }
 
@@ -142,6 +175,13 @@ class CompanyViewModel extends ChangeNotifier {
   ) async {
     final result = await _activateEquipmentUseCase.execute(equipmentItemId);
     _setNotice(_activateEquipmentMessage(result));
+    if (result.status == ActivateEquipmentStatus.activated) {
+      _gameLogService?.add(
+        category: GameLogCategory.equipment,
+        title: '${result.item?.name ?? '장비'} 활성화',
+        message: '장비 효과가 적용되었습니다.',
+      );
+    }
     return result;
   }
 
@@ -150,6 +190,13 @@ class CompanyViewModel extends ChangeNotifier {
   ) async {
     final result = await _deactivateEquipmentUseCase.execute(equipmentItemId);
     _setNotice(_deactivateEquipmentMessage(result));
+    if (result.status == DeactivateEquipmentStatus.deactivated) {
+      _gameLogService?.add(
+        category: GameLogCategory.equipment,
+        title: '${result.item?.name ?? '장비'} 비활성화',
+        message: '장비 효과 적용이 중단되었습니다.',
+      );
+    }
     return result;
   }
 
@@ -158,12 +205,26 @@ class CompanyViewModel extends ChangeNotifier {
   ) async {
     final result = await _upgradeEquipmentUseCase.execute(equipmentItemId);
     _setNotice(_upgradeEquipmentMessage(result));
+    if (result.status == UpgradeEquipmentStatus.upgraded) {
+      _gameLogService?.add(
+        category: GameLogCategory.equipment,
+        title: '${result.item?.name ?? '장비'} 업그레이드',
+        message: '장비 레벨이 상승했습니다.',
+      );
+    }
     return result;
   }
 
   GrantIncentiveResult grantIncentive(String incentiveId) {
     final result = _grantIncentiveUseCase.execute(incentiveId);
     _setNotice(_grantIncentiveMessage(result));
+    if (result.status == GrantIncentiveStatus.granted) {
+      _gameLogService?.add(
+        category: GameLogCategory.incentive,
+        title: '${result.item?.name ?? '인센티브'} 지급',
+        message: '개발자 코드 생산 버프가 적용되었습니다.',
+      );
+    }
     return result;
   }
 

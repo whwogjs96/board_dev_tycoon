@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../domain/models/game_log_entry.dart';
 import '../../domain/services/welfare_expense_service.dart';
 import '../company/company_screen.dart';
 import '../company/company_view_model.dart';
@@ -78,9 +79,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
   void _showWelfareExpenseNotification(
     WelfareExpenseNotification notification,
   ) {
-    if (!mounted ||
-        !notification.didDisableWelfare ||
-        !widget.viewModel.welfareAutoDisableNotificationsEnabled) {
+    if (!mounted || !notification.didDisableWelfare) {
       return;
     }
 
@@ -89,6 +88,14 @@ class _MainShellScreenState extends State<MainShellScreen> {
     final message = disabledItems.length == 1
         ? '$firstItemName 복지가 유지비 부족으로 자동 비활성화되었습니다.'
         : '$firstItemName 외 ${disabledItems.length - 1}개 복지가 유지비 부족으로 자동 비활성화되었습니다.';
+    widget.viewModel.addLog(
+      category: GameLogCategory.welfare,
+      title: '복지 자동 비활성화',
+      message: message,
+    );
+    if (!widget.viewModel.welfareAutoDisableNotificationsEnabled) {
+      return;
+    }
     final messenger = ScaffoldMessenger.maybeOf(context);
     messenger
       ?..hideCurrentSnackBar()
@@ -127,6 +134,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
                   netIncomeLabel: widget.viewModel.netIncomeLabel,
                   welfareScoreLabel: widget.viewModel.welfareScoreLabel,
                   payrollExpenseLabel: widget.viewModel.payrollExpenseLabel,
+                  logs: widget.viewModel.logs,
                 ),
                 Expanded(
                   child: IndexedStack(

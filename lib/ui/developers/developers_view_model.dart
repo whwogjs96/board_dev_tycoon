@@ -5,9 +5,11 @@ import 'package:flutter/foundation.dart';
 import '../../domain/models/developer.dart';
 import '../../domain/models/developer_grade.dart';
 import '../../domain/models/developer_part.dart';
+import '../../domain/models/game_log_entry.dart';
 import '../../domain/models/game_session_state.dart';
 import '../../domain/models/payroll_priority.dart';
 import '../../domain/repositories/game_session_repository.dart';
+import '../../domain/services/game_log_service.dart';
 import '../../domain/use_cases/developer_employment_use_cases.dart';
 import '../../domain/use_cases/generate_developer_candidates_use_case.dart';
 import '../../domain/use_cases/repay_payroll_debt_use_case.dart';
@@ -20,8 +22,10 @@ class DevelopersViewModel extends ChangeNotifier {
     this._fireDeveloperUseCase,
     this._refreshDeveloperCandidatesUseCase,
     this._repayPayrollDebtUseCase,
-    this._gameSessionRepository,
-  ) : _session = _gameSessionRepository.currentState {
+    this._gameSessionRepository, {
+    GameLogService? gameLogService,
+  }) : _gameLogService = gameLogService,
+       _session = _gameSessionRepository.currentState {
     _sessionSubscription = _gameSessionRepository.stateChanges.listen(
       _onSessionChanged,
     );
@@ -33,6 +37,7 @@ class DevelopersViewModel extends ChangeNotifier {
   final RefreshDeveloperCandidatesUseCase _refreshDeveloperCandidatesUseCase;
   final RepayPayrollDebtUseCase _repayPayrollDebtUseCase;
   final GameSessionRepository _gameSessionRepository;
+  final GameLogService? _gameLogService;
 
   DevelopersUiState _state = const DevelopersUiState.initial();
   List<Developer> _candidates = const [];
@@ -158,6 +163,12 @@ class DevelopersViewModel extends ChangeNotifier {
           .where((candidate) => candidate.id != developer.id)
           .toList(growable: false);
       _setNotice('${developer.name} 개발자를 고용했습니다.');
+      _gameLogService?.add(
+        category: GameLogCategory.developer,
+        title: '${developer.name} 고용',
+        message:
+            '${developer.grade.name.toUpperCase()}급 · ${developer.parts.map(_partLabel).join(', ')}',
+      );
       _rebuildSuccessState();
       _notifyListeners();
       return result;
@@ -175,7 +186,13 @@ class DevelopersViewModel extends ChangeNotifier {
       severance: severance,
     );
     if (result.isFired) {
+      final name = developer?.name ?? '개발자';
       _setNotice('개발자를 해고했습니다. 퇴직금 ${_formatNumber(severance)}원 지급');
+      _gameLogService?.add(
+        category: GameLogCategory.developer,
+        title: '$name 해고',
+        message: '퇴직금 ${_formatNumber(severance)}원을 지급했습니다.',
+      );
       _rebuildSuccessState();
       _notifyListeners();
       return result;
@@ -213,6 +230,15 @@ class DevelopersViewModel extends ChangeNotifier {
       RepayPayrollDebtStatus.notEnoughMoney => '보유 자금이 부족합니다.',
     };
     _setNotice(message);
+    if (result.status == RepayPayrollDebtStatus.paid) {
+      final developerName =
+          _session.hiredDevelopers[developerId]?.name ?? '개발자';
+      _gameLogService?.add(
+        category: GameLogCategory.payroll,
+        title: '$developerName 밀린 월급 지급',
+        message: '${_formatNumber(result.paidAmount)}원을 지급했습니다.',
+      );
+    }
     return result;
   }
 

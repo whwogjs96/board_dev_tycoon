@@ -1,4 +1,5 @@
 import '../../domain/models/active_incentive.dart';
+import '../../domain/models/game_log_entry.dart';
 import '../../domain/models/game_session_state.dart';
 import '../../domain/models/payroll_debt_state.dart';
 import '../../domain/models/payroll_priority.dart';
@@ -26,6 +27,7 @@ class GameSaveDto {
     Set<String> activeEquipmentItemIds = const {},
     Map<String, int> equipmentLevels = const {},
     Map<String, ActiveIncentive> activeIncentives = const {},
+    List<GameLogEntry> gameLogs = const [],
     Map<String, PayrollPriority> payrollPriorities = const {},
     Map<String, PayrollDebtState> payrollDebts = const {},
     required this.lastSavedAt,
@@ -42,6 +44,7 @@ class GameSaveDto {
        activeEquipmentItemIds = Set.unmodifiable(activeEquipmentItemIds),
        equipmentLevels = Map.unmodifiable(equipmentLevels),
        activeIncentives = Map.unmodifiable(activeIncentives),
+       gameLogs = List.unmodifiable(gameLogs),
        payrollPriorities = Map.unmodifiable(payrollPriorities),
        payrollDebts = Map.unmodifiable(payrollDebts) {
     if (schemaVersion != currentSchemaVersion) {
@@ -71,6 +74,7 @@ class GameSaveDto {
       activeEquipmentItemIds: this.activeEquipmentItemIds,
       equipmentLevels: this.equipmentLevels,
       activeIncentives: this.activeIncentives,
+      gameLogs: this.gameLogs,
       payrollPriorities: this.payrollPriorities,
       payrollDebts: this.payrollDebts,
     );
@@ -105,6 +109,7 @@ class GameSaveDto {
       activeEquipmentItemIds: state.activeEquipmentItemIds,
       equipmentLevels: state.equipmentLevels,
       activeIncentives: state.activeIncentives,
+      gameLogs: state.gameLogs,
       payrollPriorities: state.payrollPriorities,
       payrollDebts: state.payrollDebts,
       lastSavedAt: savedAt.toUtc(),
@@ -156,6 +161,7 @@ class GameSaveDto {
       ),
       equipmentLevels: _readOptionalIntMap(json, 'equipmentLevels'),
       activeIncentives: _readOptionalActiveIncentives(json, 'activeIncentives'),
+      gameLogs: _readOptionalGameLogs(json, 'gameLogs'),
       payrollPriorities: _readOptionalPayrollPriorities(
         json,
         'payrollPriorities',
@@ -186,6 +192,7 @@ class GameSaveDto {
   final Set<String> activeEquipmentItemIds;
   final Map<String, int> equipmentLevels;
   final Map<String, ActiveIncentive> activeIncentives;
+  final List<GameLogEntry> gameLogs;
   final Map<String, PayrollPriority> payrollPriorities;
   final Map<String, PayrollDebtState> payrollDebts;
   final DateTime lastSavedAt;
@@ -220,6 +227,17 @@ class GameSaveDto {
       'activeIncentives': activeIncentives.map(
         (id, incentive) => MapEntry(id, incentive.remainingSeconds),
       ),
+      'gameLogs': gameLogs
+          .map(
+            (log) => {
+              'id': log.id,
+              'category': log.category.name,
+              'title': log.title,
+              'message': log.message,
+              'createdAt': log.createdAt.toUtc().toIso8601String(),
+            },
+          )
+          .toList(growable: false),
       'payrollPriorities': payrollPriorities.map(
         (id, priority) => MapEntry(id, priority.name),
       ),
@@ -258,6 +276,7 @@ class GameSaveDto {
       activeEquipmentItemIds: activeEquipmentItemIds,
       equipmentLevels: equipmentLevels,
       activeIncentives: activeIncentives,
+      gameLogs: gameLogs,
       payrollPriorities: payrollPriorities,
       payrollDebts: payrollDebts,
     );
@@ -352,6 +371,58 @@ Map<String, ActiveIncentive> _readOptionalActiveIncentives(
     );
   }
   return Map.unmodifiable(result);
+}
+
+List<GameLogEntry> _readOptionalGameLogs(
+  Map<String, Object?> json,
+  String key,
+) {
+  if (!json.containsKey(key)) {
+    return const [];
+  }
+  final value = json[key];
+  if (value is! List<Object?>) {
+    throw FormatException('"$key"는 배열이어야 합니다.');
+  }
+
+  final result = <GameLogEntry>[];
+  for (var index = 0; index < value.length; index += 1) {
+    final rawLog = value[index];
+    if (rawLog is! Map<String, Object?>) {
+      throw FormatException('"$key[$index]"는 객체여야 합니다.');
+    }
+    final rawCategory = rawLog['category'];
+    if (rawCategory is! String) {
+      throw FormatException('"$key[$index].category"는 문자열이어야 합니다.');
+    }
+    result.add(
+      GameLogEntry(
+        id: _readStringValue(rawLog, 'id', context: '$key[$index]'),
+        category: GameLogCategory.values.firstWhere(
+          (category) => category.name == rawCategory,
+          orElse: () => throw FormatException(
+            '"$key[$index].category"의 로그 카테고리가 올바르지 않습니다: $rawCategory',
+          ),
+        ),
+        title: _readStringValue(rawLog, 'title', context: '$key[$index]'),
+        message: _readStringValue(rawLog, 'message', context: '$key[$index]'),
+        createdAt: _readDateTime(rawLog, 'createdAt'),
+      ),
+    );
+  }
+  return List.unmodifiable(result);
+}
+
+String _readStringValue(
+  Map<String, Object?> json,
+  String key, {
+  required String context,
+}) {
+  final value = json[key];
+  if (value is! String || value.trim().isEmpty) {
+    throw FormatException('"$context.$key"는 비어 있지 않은 문자열이어야 합니다.');
+  }
+  return value;
 }
 
 Set<String> _readOptionalStringSet(Map<String, Object?> json, String key) {
