@@ -1,19 +1,16 @@
 import 'auto_code_production_service.dart';
-import 'payroll_expense_service.dart';
-import 'welfare_expense_service.dart';
+import 'economy_expense_settlement_service.dart';
 
 class OfflineSettlementService {
   const OfflineSettlementService(
     this._autoCodeProductionService,
-    this._payrollExpenseService,
-    this._welfareExpenseService, {
+    this._economyExpenseSettlementService, {
     this.maxSettlementDuration = const Duration(hours: 12),
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
 
   final AutoCodeProductionService _autoCodeProductionService;
-  final PayrollExpenseService _payrollExpenseService;
-  final WelfareExpenseService _welfareExpenseService;
+  final EconomyExpenseSettlementService _economyExpenseSettlementService;
   final Duration maxSettlementDuration;
   final DateTime Function() _now;
 
@@ -34,8 +31,11 @@ class OfflineSettlementService {
     final autoCodeResult = await _autoCodeProductionService.settle(
       appliedElapsed,
     );
-    final payrollResult = await _payrollExpenseService.settle(appliedElapsed);
-    final welfareResult = await _welfareExpenseService.settle(appliedElapsed);
+    final expenseResult = await _economyExpenseSettlementService.settle(
+      appliedElapsed,
+    );
+    final payrollResult = expenseResult.payrollResult;
+    final welfareResult = expenseResult.welfareResult;
 
     return OfflineSettlementResult(
       elapsed: elapsed,

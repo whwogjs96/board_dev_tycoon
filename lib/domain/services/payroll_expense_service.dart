@@ -100,6 +100,15 @@ class PayrollExpenseService {
     }
   }
 
+  Future<int> expenseFor(Duration elapsed) async {
+    final elapsedSeconds = elapsed.inSeconds;
+    if (_isDisposed || elapsedSeconds <= 0) {
+      return 0;
+    }
+    final payrollDues = await _payrollDues(elapsedSeconds: elapsedSeconds);
+    return payrollDues.fold<int>(0, (sum, due) => sum + due.amount);
+  }
+
   Future<PayrollExpenseResult> _apply({required int elapsedSeconds}) async {
     final payrollDues = await _payrollDues(elapsedSeconds: elapsedSeconds);
     final totalSalary = payrollDues.fold<int>(

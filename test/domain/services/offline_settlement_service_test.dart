@@ -11,6 +11,7 @@ import 'package:board_dev_tycoon/domain/repositories/developer_repository.dart';
 import 'package:board_dev_tycoon/domain/repositories/project_repository.dart';
 import 'package:board_dev_tycoon/domain/repositories/welfare_repository.dart';
 import 'package:board_dev_tycoon/domain/services/auto_code_production_service.dart';
+import 'package:board_dev_tycoon/domain/services/economy_expense_settlement_service.dart';
 import 'package:board_dev_tycoon/domain/services/offline_settlement_service.dart';
 import 'package:board_dev_tycoon/domain/services/payroll_expense_service.dart';
 import 'package:board_dev_tycoon/domain/services/welfare_expense_service.dart';
@@ -112,8 +113,10 @@ final class _TestContext {
     );
     service = OfflineSettlementService(
       autoCodeProductionService,
-      payrollExpenseService,
-      welfareExpenseService,
+      EconomyExpenseSettlementService(
+        payrollExpenseService,
+        welfareExpenseService,
+      ),
       now: () => now,
     );
   }

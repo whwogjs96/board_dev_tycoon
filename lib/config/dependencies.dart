@@ -17,6 +17,7 @@ import '../domain/repositories/project_repository.dart';
 import '../domain/repositories/welfare_repository.dart';
 import '../domain/services/auto_code_production_service.dart';
 import '../domain/services/developer_trait_effect_calculator.dart';
+import '../domain/services/economy_expense_settlement_service.dart';
 import '../domain/services/offline_settlement_service.dart';
 import '../domain/services/payroll_expense_service.dart';
 import '../domain/services/unlock_condition_evaluator.dart';
@@ -89,10 +90,13 @@ class AppDependencies {
       gameSessionRepository,
       welfareRepository,
     );
-    offlineSettlementService = OfflineSettlementService(
-      autoCodeProductionService,
+    economyExpenseSettlementService = EconomyExpenseSettlementService(
       payrollExpenseService,
       welfareExpenseService,
+    );
+    offlineSettlementService = OfflineSettlementService(
+      autoCodeProductionService,
+      economyExpenseSettlementService,
     );
     hireDeveloperUseCase = HireDeveloperUseCase(
       developerRepository,
@@ -227,8 +231,7 @@ class AppDependencies {
 
   void startRuntimeServices() {
     autoCodeProductionService.start();
-    payrollExpenseService.start();
-    welfareExpenseService.start();
+    economyExpenseSettlementService.start();
   }
 
   factory AppDependencies.inMemory() {
@@ -263,6 +266,7 @@ class AppDependencies {
   late final AutoCodeProductionService autoCodeProductionService;
   late final PayrollExpenseService payrollExpenseService;
   late final WelfareExpenseService welfareExpenseService;
+  late final EconomyExpenseSettlementService economyExpenseSettlementService;
   late final OfflineSettlementService offlineSettlementService;
   late final HireDeveloperUseCase hireDeveloperUseCase;
   late final FireDeveloperUseCase fireDeveloperUseCase;
@@ -289,6 +293,7 @@ class AppDependencies {
 
   void dispose() {
     autoCodeProductionService.dispose();
+    economyExpenseSettlementService.dispose();
     payrollExpenseService.dispose();
     welfareExpenseService.dispose();
     mainShellViewModel.dispose();

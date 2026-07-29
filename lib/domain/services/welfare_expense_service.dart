@@ -73,7 +73,32 @@ class WelfareExpenseService {
     }
   }
 
-  Future<WelfareExpenseResult> _apply({required int elapsedSeconds}) async {
+  Future<WelfareExpenseResult> settleWithReserve(
+    Duration elapsed, {
+    required int reserveMoney,
+  }) async {
+    final elapsedSeconds = elapsed.inSeconds;
+    if (_isDisposed || _isTicking || elapsedSeconds <= 0) {
+      return const WelfareExpenseResult.skipped();
+    }
+
+    _isTicking = true;
+    try {
+      final state = _gameSessionRepository.currentState;
+      if (state.activeWelfareItemIds.isEmpty) {
+        return const WelfareExpenseResult.skipped();
+      }
+
+      return _apply(elapsedSeconds: elapsedSeconds, reserveMoney: reserveMoney);
+    } finally {
+      _isTicking = false;
+    }
+  }
+
+  Future<WelfareExpenseResult> _apply({
+    required int elapsedSeconds,
+    int reserveMoney = 0,
+  }) async {
     final items = await _activeWelfareItems();
     final upkeepCostPerSecond = _totalUpkeepCost(items);
     final upkeepCost = upkeepCostPerSecond * elapsedSeconds;
@@ -82,7 +107,8 @@ class WelfareExpenseService {
     }
 
     final latestState = _gameSessionRepository.currentState;
-    if (latestState.money >= upkeepCost) {
+    final protectedMoney = max(0, reserveMoney);
+    if (latestState.money >= upkeepCost + protectedMoney) {
       _gameSessionRepository.save(
         latestState.copyWith(money: latestState.money - upkeepCost),
       );
@@ -93,8 +119,10 @@ class WelfareExpenseService {
       items,
       latestState.money,
       elapsedSeconds: elapsedSeconds,
+      reserveMoney: protectedMoney,
     );
-    final paid = min(latestState.money, shutdown.remainingUpkeepCost);
+    final spendableMoney = max(0, latestState.money - protectedMoney);
+    final paid = min(spendableMoney, shutdown.remainingUpkeepCost);
     _gameSessionRepository.save(
       latestState.copyWith(
         money: latestState.money - paid,
@@ -122,6 +150,7 @@ class WelfareExpenseService {
     List<WelfareItem> activeItems,
     int availableMoney, {
     required int elapsedSeconds,
+    required int reserveMoney,
   }) {
     final state = _gameSessionRepository.currentState;
     final activeWelfareItemIds = Set<String>.of(state.activeWelfareItemIds);
@@ -133,7 +162,7 @@ class WelfareExpenseService {
     var remainingUpkeepCost = _totalUpkeepCost(activeItems) * elapsedSeconds;
 
     for (final item in sortedItems) {
-      if (remainingUpkeepCost <= availableMoney) {
+      if (remainingUpkeepCost + reserveMoney <= availableMoney) {
         break;
       }
       if (!activeWelfareItemIds.remove(item.id)) {
