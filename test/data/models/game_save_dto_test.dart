@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:board_dev_tycoon/data/models/game_save_dto.dart';
+import 'package:board_dev_tycoon/domain/models/active_incentive.dart';
 import 'package:board_dev_tycoon/domain/models/developer.dart';
 import 'package:board_dev_tycoon/domain/models/developer_grade.dart';
 import 'package:board_dev_tycoon/domain/models/developer_part.dart';
@@ -31,6 +32,12 @@ void main() {
         ownedEquipmentItemIds: const {'developer_pc'},
         activeEquipmentItemIds: const {'developer_pc'},
         equipmentLevels: const {'developer_pc': 3},
+        activeIncentives: {
+          'sprint_bonus': ActiveIncentive(
+            id: 'sprint_bonus',
+            remainingSeconds: 30,
+          ),
+        },
       );
       final savedAt = DateTime.utc(2026, 6, 23, 12, 30);
 
@@ -62,6 +69,10 @@ void main() {
       expect(restoredState.ownedEquipmentItemIds, {'developer_pc'});
       expect(restoredState.activeEquipmentItemIds, {'developer_pc'});
       expect(restoredState.equipmentLevels, {'developer_pc': 3});
+      expect(
+        restoredState.activeIncentives['sprint_bonus']?.remainingSeconds,
+        30,
+      );
     });
 
     test('생성형 고용 개발자 스냅샷을 저장하고 복원한다', () {
@@ -178,6 +189,7 @@ void main() {
         ..remove('ownedEquipmentItemIds')
         ..remove('activeEquipmentItemIds')
         ..remove('equipmentLevels')
+        ..remove('activeIncentives')
         ..remove('payrollPriorities')
         ..remove('payrollDebts');
 
@@ -194,6 +206,7 @@ void main() {
       expect(restored.ownedEquipmentItemIds, isEmpty);
       expect(restored.activeEquipmentItemIds, isEmpty);
       expect(restored.equipmentLevels, isEmpty);
+      expect(restored.activeIncentives, isEmpty);
       expect(restored.payrollPriorities, isEmpty);
       expect(restored.payrollDebts, isEmpty);
     });

@@ -10,6 +10,7 @@ import 'package:board_dev_tycoon/domain/repositories/project_repository.dart';
 import 'package:board_dev_tycoon/domain/repositories/welfare_repository.dart';
 import 'package:board_dev_tycoon/domain/services/unlock_condition_evaluator.dart';
 import 'package:board_dev_tycoon/domain/use_cases/equipment_use_cases.dart';
+import 'package:board_dev_tycoon/domain/use_cases/incentive_use_case.dart';
 import 'package:board_dev_tycoon/domain/use_cases/welfare_activation_use_case.dart';
 import 'package:board_dev_tycoon/domain/use_cases/welfare_purchase_use_case.dart';
 import 'package:board_dev_tycoon/domain/use_cases/welfare_shutdown_priority_use_case.dart';
@@ -87,6 +88,30 @@ void main() {
 
       context.dispose();
     });
+
+    test('인센티브를 화면 상태로 노출하고 지급할 수 있다', () async {
+      final context = _TestContext(initialState: GameSessionState(money: 2000));
+
+      await context.viewModel.loadCompany();
+      final before = context.viewModel.state.incentiveItems
+          .where((item) => item.id == 'sprint_bonus')
+          .single;
+      expect(before.canGrant, isTrue);
+      expect(before.isActive, isFalse);
+
+      final result = context.viewModel.grantIncentive('sprint_bonus');
+      await Future<void>.delayed(Duration.zero);
+
+      expect(result.isGranted, isTrue);
+      final after = context.viewModel.state.incentiveItems
+          .where((item) => item.id == 'sprint_bonus')
+          .single;
+      expect(after.isActive, isTrue);
+      expect(after.remainingTimeLabel, '45초');
+      expect(context.session.currentState.money, 500);
+
+      context.dispose();
+    });
   });
 }
 
@@ -119,6 +144,7 @@ final class _TestContext {
       ActivateEquipmentUseCase(equipmentRepository, session),
       DeactivateEquipmentUseCase(equipmentRepository, session),
       UpgradeEquipmentUseCase(equipmentRepository, session),
+      GrantIncentiveUseCase(session),
     );
   }
 

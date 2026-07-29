@@ -1,4 +1,5 @@
 import 'package:board_dev_tycoon/data/repositories/in_memory_game_session_repository.dart';
+import 'package:board_dev_tycoon/domain/models/active_incentive.dart';
 import 'package:board_dev_tycoon/domain/models/developer.dart';
 import 'package:board_dev_tycoon/domain/models/developer_grade.dart';
 import 'package:board_dev_tycoon/domain/models/developer_part.dart';
@@ -124,6 +125,36 @@ void main() {
       expect(result.producedCode, 24);
       expect(result.appliedCode, 24);
       expect(context.session.currentState.progressFor('landing_page'), 24);
+
+      context.dispose();
+    });
+
+    test('활성 인센티브의 개발자 코드 생산량 보너스를 반영하고 시간을 차감한다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          activeProjectId: 'landing_page',
+          hiredDeveloperIds: const {'web_dev', 'server_dev'},
+          activeIncentives: {
+            'sprint_bonus': ActiveIncentive(
+              id: 'sprint_bonus',
+              remainingSeconds: 5,
+            ),
+          },
+        ),
+      );
+
+      final result = await context.service.tick();
+
+      expect(result.producedCode, 18);
+      expect(result.appliedCode, 18);
+      expect(
+        context
+            .session
+            .currentState
+            .activeIncentives['sprint_bonus']
+            ?.remainingSeconds,
+        4,
+      );
 
       context.dispose();
     });

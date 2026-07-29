@@ -26,6 +26,7 @@ import '../domain/services/welfare_expense_service.dart';
 import '../domain/use_cases/developer_employment_use_cases.dart';
 import '../domain/use_cases/equipment_use_cases.dart';
 import '../domain/use_cases/generate_developer_candidates_use_case.dart';
+import '../domain/use_cases/incentive_use_case.dart';
 import '../domain/use_cases/repay_payroll_debt_use_case.dart';
 import '../domain/use_cases/start_project_use_case.dart';
 import '../domain/use_cases/terminate_operating_project_use_case.dart';
@@ -107,6 +108,7 @@ class AppDependencies {
     refreshDeveloperCandidatesUseCase = RefreshDeveloperCandidatesUseCase(
       gameSessionRepository,
     );
+    grantIncentiveUseCase = GrantIncentiveUseCase(gameSessionRepository);
     repayPayrollDebtUseCase = RepayPayrollDebtUseCase(gameSessionRepository);
     purchaseWelfareUseCase = PurchaseWelfareUseCase(
       welfareRepository,
@@ -191,6 +193,7 @@ class AppDependencies {
       activateEquipmentUseCase,
       deactivateEquipmentUseCase,
       upgradeEquipmentUseCase,
+      grantIncentiveUseCase,
     );
     settingsViewModel = SettingsViewModel(gameSessionRepository);
   }
@@ -272,6 +275,7 @@ class AppDependencies {
   late final FireDeveloperUseCase fireDeveloperUseCase;
   late final RefreshDeveloperCandidatesUseCase
   refreshDeveloperCandidatesUseCase;
+  late final GrantIncentiveUseCase grantIncentiveUseCase;
   late final RepayPayrollDebtUseCase repayPayrollDebtUseCase;
   late final PurchaseWelfareUseCase purchaseWelfareUseCase;
   late final ActivateWelfareUseCase activateWelfareUseCase;

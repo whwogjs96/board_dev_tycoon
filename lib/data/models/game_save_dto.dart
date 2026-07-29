@@ -1,3 +1,4 @@
+import '../../domain/models/active_incentive.dart';
 import '../../domain/models/game_session_state.dart';
 import '../../domain/models/payroll_debt_state.dart';
 import '../../domain/models/payroll_priority.dart';
@@ -24,6 +25,7 @@ class GameSaveDto {
     Set<String> ownedEquipmentItemIds = const {},
     Set<String> activeEquipmentItemIds = const {},
     Map<String, int> equipmentLevels = const {},
+    Map<String, ActiveIncentive> activeIncentives = const {},
     Map<String, PayrollPriority> payrollPriorities = const {},
     Map<String, PayrollDebtState> payrollDebts = const {},
     required this.lastSavedAt,
@@ -39,6 +41,7 @@ class GameSaveDto {
        ownedEquipmentItemIds = Set.unmodifiable(ownedEquipmentItemIds),
        activeEquipmentItemIds = Set.unmodifiable(activeEquipmentItemIds),
        equipmentLevels = Map.unmodifiable(equipmentLevels),
+       activeIncentives = Map.unmodifiable(activeIncentives),
        payrollPriorities = Map.unmodifiable(payrollPriorities),
        payrollDebts = Map.unmodifiable(payrollDebts) {
     if (schemaVersion != currentSchemaVersion) {
@@ -67,6 +70,7 @@ class GameSaveDto {
       ownedEquipmentItemIds: this.ownedEquipmentItemIds,
       activeEquipmentItemIds: this.activeEquipmentItemIds,
       equipmentLevels: this.equipmentLevels,
+      activeIncentives: this.activeIncentives,
       payrollPriorities: this.payrollPriorities,
       payrollDebts: this.payrollDebts,
     );
@@ -100,6 +104,7 @@ class GameSaveDto {
       ownedEquipmentItemIds: state.ownedEquipmentItemIds,
       activeEquipmentItemIds: state.activeEquipmentItemIds,
       equipmentLevels: state.equipmentLevels,
+      activeIncentives: state.activeIncentives,
       payrollPriorities: state.payrollPriorities,
       payrollDebts: state.payrollDebts,
       lastSavedAt: savedAt.toUtc(),
@@ -150,6 +155,7 @@ class GameSaveDto {
         'activeEquipmentItemIds',
       ),
       equipmentLevels: _readOptionalIntMap(json, 'equipmentLevels'),
+      activeIncentives: _readOptionalActiveIncentives(json, 'activeIncentives'),
       payrollPriorities: _readOptionalPayrollPriorities(
         json,
         'payrollPriorities',
@@ -179,6 +185,7 @@ class GameSaveDto {
   final Set<String> ownedEquipmentItemIds;
   final Set<String> activeEquipmentItemIds;
   final Map<String, int> equipmentLevels;
+  final Map<String, ActiveIncentive> activeIncentives;
   final Map<String, PayrollPriority> payrollPriorities;
   final Map<String, PayrollDebtState> payrollDebts;
   final DateTime lastSavedAt;
@@ -210,6 +217,9 @@ class GameSaveDto {
       'ownedEquipmentItemIds': ownedEquipmentItemIds.toList(growable: false),
       'activeEquipmentItemIds': activeEquipmentItemIds.toList(growable: false),
       'equipmentLevels': equipmentLevels,
+      'activeIncentives': activeIncentives.map(
+        (id, incentive) => MapEntry(id, incentive.remainingSeconds),
+      ),
       'payrollPriorities': payrollPriorities.map(
         (id, priority) => MapEntry(id, priority.name),
       ),
@@ -247,6 +257,7 @@ class GameSaveDto {
       ownedEquipmentItemIds: ownedEquipmentItemIds,
       activeEquipmentItemIds: activeEquipmentItemIds,
       equipmentLevels: equipmentLevels,
+      activeIncentives: activeIncentives,
       payrollPriorities: payrollPriorities,
       payrollDebts: payrollDebts,
     );
@@ -320,6 +331,27 @@ Map<String, int> _readOptionalIntMap(Map<String, Object?> json, String key) {
     return const {};
   }
   return _readIntMap(json, key);
+}
+
+Map<String, ActiveIncentive> _readOptionalActiveIncentives(
+  Map<String, Object?> json,
+  String key,
+) {
+  if (!json.containsKey(key)) {
+    return const {};
+  }
+  final raw = _readIntMap(json, key);
+  final result = <String, ActiveIncentive>{};
+  for (final entry in raw.entries) {
+    if (entry.value <= 0) {
+      continue;
+    }
+    result[entry.key] = ActiveIncentive(
+      id: entry.key,
+      remainingSeconds: entry.value,
+    );
+  }
+  return Map.unmodifiable(result);
 }
 
 Set<String> _readOptionalStringSet(Map<String, Object?> json, String key) {

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../domain/models/equipment_item.dart';
 import '../../domain/models/game_session_state.dart';
+import '../../domain/models/incentive_item.dart';
 import '../../domain/models/welfare_effect.dart';
 import '../../domain/models/welfare_item.dart';
 import '../../domain/models/welfare_shutdown_priority.dart';
@@ -12,6 +13,7 @@ import '../../domain/repositories/game_session_repository.dart';
 import '../../domain/repositories/welfare_repository.dart';
 import '../../domain/services/unlock_condition_evaluator.dart';
 import '../../domain/use_cases/equipment_use_cases.dart';
+import '../../domain/use_cases/incentive_use_case.dart';
 import '../../domain/use_cases/welfare_activation_use_case.dart';
 import '../../domain/use_cases/welfare_purchase_use_case.dart';
 import '../../domain/use_cases/welfare_shutdown_priority_use_case.dart';
@@ -31,6 +33,7 @@ class CompanyViewModel extends ChangeNotifier {
     this._activateEquipmentUseCase,
     this._deactivateEquipmentUseCase,
     this._upgradeEquipmentUseCase,
+    this._grantIncentiveUseCase,
   ) : _session = _gameSessionRepository.currentState {
     _sessionSubscription = _gameSessionRepository.stateChanges.listen(
       _onSessionChanged,
@@ -49,6 +52,7 @@ class CompanyViewModel extends ChangeNotifier {
   final ActivateEquipmentUseCase _activateEquipmentUseCase;
   final DeactivateEquipmentUseCase _deactivateEquipmentUseCase;
   final UpgradeEquipmentUseCase _upgradeEquipmentUseCase;
+  final GrantIncentiveUseCase _grantIncentiveUseCase;
 
   late GameSessionState _session;
   late final StreamSubscription<GameSessionState> _sessionSubscription;
@@ -157,6 +161,12 @@ class CompanyViewModel extends ChangeNotifier {
     return result;
   }
 
+  GrantIncentiveResult grantIncentive(String incentiveId) {
+    final result = _grantIncentiveUseCase.execute(incentiveId);
+    _setNotice(_grantIncentiveMessage(result));
+    return result;
+  }
+
   void _onSessionChanged(GameSessionState session) {
     _session = session;
     if (_state.status == CompanyStatus.success) {
@@ -177,6 +187,9 @@ class CompanyViewModel extends ChangeNotifier {
       ),
       equipmentItems: List.unmodifiable(
         await Future.wait(_equipmentItems.map(_mapEquipmentItem)),
+      ),
+      incentiveItems: List.unmodifiable(
+        _grantIncentiveUseCase.items.map(_mapIncentiveItem),
       ),
       equipmentSummaryEffectLabels: _activeEquipmentSummaryEffectLabels(),
       totalWelfareScoreLabel: _formatNumber(_session.welfareScore),
@@ -255,6 +268,23 @@ class CompanyViewModel extends ChangeNotifier {
       unlockConditionLabels: unlockResult.unmetConditionLabels,
       shutdownPriority: priority,
       shutdownPriorityLabel: _priorityLabel(priority),
+    );
+  }
+
+  IncentiveItemUiModel _mapIncentiveItem(IncentiveItem item) {
+    final active = _session.activeIncentives[item.id];
+    return IncentiveItemUiModel(
+      id: item.id,
+      name: item.name,
+      description: item.description,
+      costLabel: _formatNumber(item.cost),
+      durationLabel: _formatDuration(item.durationSeconds),
+      effectLabel: '개발자 코드 +${item.developerCodePercent}%',
+      remainingTimeLabel: active == null
+          ? ''
+          : _formatDuration(active.remainingSeconds),
+      isActive: active != null,
+      canGrant: _session.money >= item.cost,
     );
   }
 
@@ -369,6 +399,14 @@ class CompanyViewModel extends ChangeNotifier {
     };
   }
 
+  String _grantIncentiveMessage(GrantIncentiveResult result) {
+    return switch (result.status) {
+      GrantIncentiveStatus.granted => '${result.item?.name ?? '인센티브'} 적용 완료',
+      GrantIncentiveStatus.notFound => '인센티브를 찾지 못했습니다.',
+      GrantIncentiveStatus.notEnoughMoney => '인센티브 비용이 부족합니다.',
+    };
+  }
+
   String _priorityLabel(WelfareShutdownPriority priority) {
     return switch (priority) {
       WelfareShutdownPriority.early => '먼저 끔',
@@ -393,6 +431,7 @@ class CompanyViewModel extends ChangeNotifier {
       status: _state.status,
       welfareItems: _state.welfareItems,
       equipmentItems: _state.equipmentItems,
+      incentiveItems: _state.incentiveItems,
       equipmentSummaryEffectLabels: _state.equipmentSummaryEffectLabels,
       totalWelfareScoreLabel: _state.totalWelfareScoreLabel,
       totalUpkeepCostLabel: _state.totalUpkeepCostLabel,
@@ -409,6 +448,15 @@ class CompanyViewModel extends ChangeNotifier {
       RegExp(r'\B(?=(\d{3})+(?!\d))'),
       (_) => ',',
     );
+  }
+
+  String _formatDuration(int totalSeconds) {
+    final minutes = totalSeconds ~/ 60;
+    final seconds = totalSeconds % 60;
+    if (minutes <= 0) {
+      return '$seconds초';
+    }
+    return '$minutes분 ${seconds.toString().padLeft(2, '0')}초';
   }
 
   @override

@@ -83,11 +83,7 @@ class _CompanyScreenState extends State<CompanyScreen> {
             onActiveChanged: _setEquipmentActive,
             onUpgrade: _upgradeEquipment,
           ),
-          const EmptySection(
-            icon: Icons.bolt_rounded,
-            title: '인센티브 관리는 준비 중입니다.',
-            message: '일시 버프와 보상 정책은 이후 단계에서 연결합니다.',
-          ),
+          _IncentiveList(state: state, onGrant: _grantIncentive),
         ],
       ),
     };
@@ -169,6 +165,16 @@ class _CompanyScreenState extends State<CompanyScreen> {
     messenger.showSnackBar(
       SnackBar(
         content: Text(widget.viewModel.state.noticeMessage ?? '장비를 업그레이드했습니다.'),
+      ),
+    );
+  }
+
+  void _grantIncentive(IncentiveItemUiModel item) {
+    final messenger = ScaffoldMessenger.of(context);
+    widget.viewModel.grantIncentive(item.id);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(widget.viewModel.state.noticeMessage ?? '인센티브를 적용했습니다.'),
       ),
     );
   }
@@ -737,6 +743,108 @@ class _OwnedEquipmentControls extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _IncentiveList extends StatelessWidget {
+  const _IncentiveList({required this.state, required this.onGrant});
+
+  final CompanyUiState state;
+  final ValueChanged<IncentiveItemUiModel> onGrant;
+
+  @override
+  Widget build(BuildContext context) {
+    if (state.incentiveItems.isEmpty) {
+      return const EmptySection(
+        icon: Icons.bolt_rounded,
+        title: '사용 가능한 인센티브가 없습니다.',
+        message: '추가 인센티브는 이후 데이터 확장에서 연결합니다.',
+      );
+    }
+
+    return ListView.separated(
+      padding: const EdgeInsets.only(bottom: 24),
+      itemCount: state.incentiveItems.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 12),
+      itemBuilder: (context, index) {
+        final item = state.incentiveItems[index];
+        return _IncentiveCard(item: item, onGrant: () => onGrant(item));
+      },
+    );
+  }
+}
+
+class _IncentiveCard extends StatelessWidget {
+  const _IncentiveCard({required this.item, required this.onGrant});
+
+  final IncentiveItemUiModel item;
+  final VoidCallback onGrant;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.name,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 6),
+                      Text(item.description),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Pill(
+                  label: item.isActive ? '활성' : '대기',
+                  color: item.isActive ? AppColors.code : AppColors.warning,
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _InfoPill(
+                  icon: Icons.payments_outlined,
+                  label: '비용 ${item.costLabel}',
+                ),
+                _InfoPill(
+                  icon: Icons.timer_outlined,
+                  label: item.durationLabel,
+                ),
+                _InfoPill(icon: Icons.bolt_rounded, label: item.effectLabel),
+                if (item.isActive)
+                  _InfoPill(
+                    icon: Icons.hourglass_bottom_rounded,
+                    label: '남은 시간 ${item.remainingTimeLabel}',
+                  ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton.icon(
+                onPressed: item.canGrant ? onGrant : null,
+                icon: const Icon(Icons.bolt_rounded),
+                label: Text(item.isActive ? '다시 지급' : '지급'),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

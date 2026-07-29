@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:math';
 
+import '../models/active_incentive.dart';
 import '../models/developer.dart';
 import '../models/game_session_state.dart';
 import '../models/welfare_effect.dart';
@@ -8,6 +10,7 @@ import '../repositories/game_session_repository.dart';
 import '../repositories/project_repository.dart';
 import 'developer_trait_effect_calculator.dart';
 import 'welfare_effect_calculator.dart';
+import '../use_cases/incentive_use_case.dart';
 import '../use_cases/write_code_use_case.dart';
 
 class AutoCodeProductionService {
@@ -115,9 +118,30 @@ class AutoCodeProductionService {
 
     if (income > 0) {
       final latestState = _gameSessionRepository.currentState;
-      _gameSessionRepository.save(
-        latestState.copyWith(money: latestState.money + income),
+      final activeIncentives = _decreaseActiveIncentives(
+        latestState,
+        elapsedSeconds,
       );
+      _gameSessionRepository.save(
+        latestState.copyWith(
+          money: latestState.money + income,
+          activeIncentives: activeIncentives,
+        ),
+      );
+    } else {
+      final latestState = _gameSessionRepository.currentState;
+      final activeIncentives = _decreaseActiveIncentives(
+        latestState,
+        elapsedSeconds,
+      );
+      if (!_sameActiveIncentives(
+        activeIncentives,
+        latestState.activeIncentives,
+      )) {
+        _gameSessionRepository.save(
+          latestState.copyWith(activeIncentives: activeIncentives),
+        );
+      }
     }
 
     return AutoCodeProductionResult(
@@ -128,6 +152,52 @@ class AutoCodeProductionService {
       appliedCode: appliedCode,
       completedProject: completedProject,
     );
+  }
+
+  Map<String, ActiveIncentive> _decreaseActiveIncentives(
+    GameSessionState state,
+    int elapsedSeconds,
+  ) {
+    if (state.activeIncentives.isEmpty || elapsedSeconds <= 0) {
+      return state.activeIncentives;
+    }
+    final result = <String, ActiveIncentive>{};
+    for (final entry in state.activeIncentives.entries) {
+      final remainingSeconds = entry.value.remainingSeconds - elapsedSeconds;
+      if (remainingSeconds > 0) {
+        result[entry.key] = entry.value.copyWith(
+          remainingSeconds: remainingSeconds,
+        );
+      }
+    }
+    return Map.unmodifiable(result);
+  }
+
+  bool _sameActiveIncentives(
+    Map<String, ActiveIncentive> a,
+    Map<String, ActiveIncentive> b,
+  ) {
+    if (a.length != b.length) {
+      return false;
+    }
+    for (final entry in a.entries) {
+      if (b[entry.key]?.remainingSeconds != entry.value.remainingSeconds) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  int _activeDeveloperCodePercent(GameSessionState state) {
+    var percent = 0;
+    for (final activeIncentive in state.activeIncentives.values) {
+      final item = incentiveItemById(activeIncentive.id);
+      if (item == null) {
+        continue;
+      }
+      percent = max(percent, item.developerCodePercent);
+    }
+    return percent;
   }
 
   Future<int> _totalCodePerSecond() async {
@@ -148,7 +218,11 @@ class AutoCodeProductionService {
     final bonusPercent = await _welfareEffectCalculator.totalPercent(
       WelfareEffectType.developerCodePercent,
     );
-    return applyPercentBonus(total, bonusPercent);
+    final welfareAdjusted = applyPercentBonus(total, bonusPercent);
+    return applyPercentBonus(
+      welfareAdjusted,
+      _activeDeveloperCodePercent(state),
+    );
   }
 
   Future<_MaintenanceSummary> _calculateMaintenance(
