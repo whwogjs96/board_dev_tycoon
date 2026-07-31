@@ -5,10 +5,12 @@ import 'package:flutter/foundation.dart';
 import '../../domain/models/developer.dart';
 import '../../domain/models/developer_grade.dart';
 import '../../domain/models/developer_part.dart';
+import '../../domain/models/developer_trait.dart';
 import '../../domain/models/game_log_entry.dart';
 import '../../domain/models/game_session_state.dart';
 import '../../domain/models/payroll_priority.dart';
 import '../../domain/models/welfare_effect.dart';
+import '../../domain/repositories/developer_trait_repository.dart';
 import '../../domain/repositories/game_session_repository.dart';
 import '../../domain/services/game_log_service.dart';
 import '../../domain/services/welfare_effect_calculator.dart';
@@ -25,10 +27,12 @@ class DevelopersViewModel extends ChangeNotifier {
     this._refreshDeveloperCandidatesUseCase,
     this._repayPayrollDebtUseCase,
     this._gameSessionRepository, {
+    DeveloperTraitRepository? developerTraitRepository,
     GameLogService? gameLogService,
     WelfareEffectCalculator welfareEffectCalculator =
         const NoWelfareEffectCalculator(),
-  }) : _gameLogService = gameLogService,
+  }) : _developerTraitRepository = developerTraitRepository,
+       _gameLogService = gameLogService,
        _welfareEffectCalculator = welfareEffectCalculator,
        _session = _gameSessionRepository.currentState {
     _sessionSubscription = _gameSessionRepository.stateChanges.listen(
@@ -42,11 +46,13 @@ class DevelopersViewModel extends ChangeNotifier {
   final RefreshDeveloperCandidatesUseCase _refreshDeveloperCandidatesUseCase;
   final RepayPayrollDebtUseCase _repayPayrollDebtUseCase;
   final GameSessionRepository _gameSessionRepository;
+  final DeveloperTraitRepository? _developerTraitRepository;
   final GameLogService? _gameLogService;
   final WelfareEffectCalculator _welfareEffectCalculator;
 
   DevelopersUiState _state = const DevelopersUiState.initial();
   List<Developer> _candidates = const [];
+  Map<String, DeveloperTrait> _traitMap = const {};
   late GameSessionState _session;
   late final StreamSubscription<GameSessionState> _sessionSubscription;
   int _maxHireCount = 2;
@@ -104,6 +110,7 @@ class DevelopersViewModel extends ChangeNotifier {
       _candidates = await _generateDeveloperCandidatesUseCase.execute(
         forceRefresh: forceRefresh,
       );
+      await _refreshTraits(forceRefresh: forceRefresh);
       await _refreshHireCapacity();
       _isLoading = false;
       _rebuildSuccessState();
@@ -339,6 +346,15 @@ class DevelopersViewModel extends ChangeNotifier {
     _notifyListeners();
   }
 
+  Future<void> _refreshTraits({bool forceRefresh = false}) async {
+    final repository = _developerTraitRepository;
+    if (repository == null) {
+      return;
+    }
+    final traits = await repository.getTraits(forceRefresh: forceRefresh);
+    _traitMap = Map.unmodifiable({for (final trait in traits) trait.id: trait});
+  }
+
   void _rebuildSuccessState() {
     final grade = _state.selectedGrade;
     final part = _state.selectedPart;
@@ -397,9 +413,7 @@ class DevelopersViewModel extends ChangeNotifier {
       salaryLabel: _formatNumber(developer.salary),
       stressLabel: _formatNumber(developer.stress),
       hireCostLabel: _formatNumber(developer.hireCost),
-      traitLabels: List.unmodifiable(
-        developer.traitIds.map((traitId) => _traitLabels[traitId] ?? traitId),
-      ),
+      traits: List.unmodifiable(developer.traitIds.map(_mapTrait)),
       canHire: disabledReason == null,
       canFire: fireDisabledReason == null,
       payrollPriority:
@@ -588,6 +602,55 @@ class DevelopersViewModel extends ChangeNotifier {
     };
   }
 
+  DeveloperTraitUiModel _mapTrait(String traitId) {
+    final trait = _traitMap[traitId];
+    if (trait == null) {
+      return DeveloperTraitUiModel(
+        id: traitId,
+        name: traitId,
+        description: '정의되지 않은 특성입니다.',
+        effectLabels: const ['효과 없음'],
+      );
+    }
+    return DeveloperTraitUiModel(
+      id: trait.id,
+      name: trait.name,
+      description: trait.description,
+      effectLabels: _traitEffectLabels(trait.effects),
+    );
+  }
+
+  List<String> _traitEffectLabels(DeveloperTraitEffects effects) {
+    final labels = <String>[
+      if (effects.codeProductionPercent != 0)
+        '개발자 코드 ${_formatSignedPercent(effects.codeProductionPercent)}',
+      if (effects.salaryPercent != 0)
+        '월급 ${_formatSignedPercent(effects.salaryPercent)}',
+      if (effects.stressBonus != 0)
+        '필요 복지 점수 ${_formatSignedNumber(effects.stressBonus)}',
+      if (effects.clickCodePercent != 0)
+        '클릭 코드 ${_formatSignedPercent(effects.clickCodePercent)}',
+      if (effects.maintenanceCodeReductionPercent != 0)
+        '운영 유지 코드 -${_formatNumber(effects.maintenanceCodeReductionPercent.abs())}%',
+      if (effects.operatingIncomePercent != 0)
+        '운영 수익 ${_formatSignedPercent(effects.operatingIncomePercent)}',
+    ];
+    if (labels.isEmpty) {
+      return const ['효과 없음'];
+    }
+    return List.unmodifiable(labels);
+  }
+
+  String _formatSignedPercent(int value) {
+    final sign = value > 0 ? '+' : '-';
+    return '$sign${_formatNumber(value.abs())}%';
+  }
+
+  String _formatSignedNumber(int value) {
+    final sign = value > 0 ? '+' : '-';
+    return '$sign${_formatNumber(value.abs())}';
+  }
+
   String _payrollPriorityLabel(PayrollPriority priority) {
     return switch (priority) {
       PayrollPriority.early => '먼저 체불',
@@ -659,21 +722,3 @@ int _riskRank(DeveloperListItemUiModel developer) {
   }
   return 0;
 }
-
-const _traitLabels = <String, String>{
-  'low_salary': '낮은 월급',
-  'click_support': '클릭 지원',
-  'app_progress': '앱 개발 가속',
-  'web_progress': '웹 개발 가속',
-  'server_progress': '서버 개발 가속',
-  'equipment_enthusiast': '장비 애호가',
-  'app_maintenance': '앱 유지보수',
-  'ios_reward': 'iOS 전문성',
-  'product_income': '서비스 수익화',
-  'documentation_expert': '문서화 장인',
-  'maintenance_efficiency': '유지 효율',
-  'all_project_progress': '올라운드 개발',
-  'cross_platform': '크로스 플랫폼',
-  'operation_income': '운영 최적화',
-  'cross_platform_master': '크로스 플랫폼 전문가',
-};

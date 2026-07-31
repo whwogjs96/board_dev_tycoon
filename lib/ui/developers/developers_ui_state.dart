@@ -53,7 +53,7 @@ class DeveloperListItemUiModel {
     required this.salaryLabel,
     required this.stressLabel,
     required this.hireCostLabel,
-    required this.traitLabels,
+    required this.traits,
     required this.canHire,
     required this.canFire,
     required this.payrollPriority,
@@ -80,7 +80,7 @@ class DeveloperListItemUiModel {
   final String salaryLabel;
   final String stressLabel;
   final String hireCostLabel;
-  final List<String> traitLabels;
+  final List<DeveloperTraitUiModel> traits;
   final bool canHire;
   final bool canFire;
   final PayrollPriority payrollPriority;
@@ -94,4 +94,18 @@ class DeveloperListItemUiModel {
   final bool canRepayPayrollDebt;
   final String? disabledReason;
   final String? fireDisabledReason;
+}
+
+class DeveloperTraitUiModel {
+  const DeveloperTraitUiModel({
+    required this.id,
+    required this.name,
+    required this.description,
+    required this.effectLabels,
+  });
+
+  final String id;
+  final String name;
+  final String description;
+  final List<String> effectLabels;
 }

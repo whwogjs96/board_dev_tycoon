@@ -4,12 +4,14 @@ import 'package:board_dev_tycoon/data/repositories/in_memory_game_session_reposi
 import 'package:board_dev_tycoon/domain/models/developer.dart';
 import 'package:board_dev_tycoon/domain/models/developer_grade.dart';
 import 'package:board_dev_tycoon/domain/models/developer_part.dart';
+import 'package:board_dev_tycoon/domain/models/developer_trait.dart';
 import 'package:board_dev_tycoon/domain/models/game_session_state.dart';
 import 'package:board_dev_tycoon/domain/models/payroll_debt_state.dart';
 import 'package:board_dev_tycoon/domain/models/payroll_priority.dart';
 import 'package:board_dev_tycoon/domain/models/project.dart';
 import 'package:board_dev_tycoon/domain/models/welfare_effect.dart';
 import 'package:board_dev_tycoon/domain/repositories/developer_repository.dart';
+import 'package:board_dev_tycoon/domain/repositories/developer_trait_repository.dart';
 import 'package:board_dev_tycoon/domain/repositories/project_repository.dart';
 import 'package:board_dev_tycoon/domain/services/welfare_effect_calculator.dart';
 import 'package:board_dev_tycoon/domain/use_cases/developer_employment_use_cases.dart';
@@ -42,6 +44,10 @@ void main() {
       expect(viewModel.state.candidates.first.codePerSecondLabel, '3 코드/s');
       expect(viewModel.state.candidates.last.salaryLabel, '90');
       expect(viewModel.state.candidates.last.parts, ['웹']);
+      expect(viewModel.state.candidates.first.traits.single.name, '검소함');
+      expect(viewModel.state.candidates.first.traits.single.effectLabels, [
+        '월급 -15%',
+      ]);
       expect(viewModel.state.canRefreshCandidates, true);
 
       context.dispose();
@@ -451,6 +457,7 @@ final class _TestContext {
       RefreshDeveloperCandidatesUseCase(session),
       RepayPayrollDebtUseCase(session),
       session,
+      developerTraitRepository: _FakeDeveloperTraitRepository(_traits),
       welfareEffectCalculator: welfareEffectCalculator,
     );
   }
@@ -472,6 +479,44 @@ final class _FixedWelfareEffectCalculator implements WelfareEffectCalculator {
   @override
   Future<int> totalPercent(WelfareEffectType type) async => values[type] ?? 0;
 }
+
+final class _FakeDeveloperTraitRepository implements DeveloperTraitRepository {
+  const _FakeDeveloperTraitRepository(this.traits);
+
+  final List<DeveloperTrait> traits;
+
+  @override
+  Future<List<DeveloperTrait>> getTraits({bool forceRefresh = false}) async =>
+      traits;
+
+  @override
+  Future<DeveloperTrait?> getTraitById(String id) async {
+    for (final trait in traits) {
+      if (trait.id == id) {
+        return trait;
+      }
+    }
+    return null;
+  }
+}
+
+final _traits = <DeveloperTrait>[
+  DeveloperTrait(
+    id: 'low_salary',
+    name: '검소함',
+    description: '같은 등급 대비 낮은 급여를 요구합니다.',
+    effects: const DeveloperTraitEffects(salaryPercent: -15),
+  ),
+  DeveloperTrait(
+    id: 'all_project_progress',
+    name: '풀스택 가속',
+    description: '대부분의 작업에서 높은 생산성을 냅니다.',
+    effects: const DeveloperTraitEffects(
+      codeProductionPercent: 15,
+      stressBonus: 5,
+    ),
+  ),
+];
 
 final _developers = <Developer>[
   Developer(

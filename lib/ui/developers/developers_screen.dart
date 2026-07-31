@@ -997,11 +997,11 @@ class _DeveloperListItem extends StatelessWidget {
                       fontWeight: FontWeight.w800,
                     ),
                   ),
-                  if (developer.traitLabels.isNotEmpty) ...[
+                  if (developer.traits.isNotEmpty) ...[
                     const Spacer(),
                     Flexible(
                       child: Text(
-                        developer.traitLabels.first,
+                        developer.traits.first.name,
                         overflow: TextOverflow.ellipsis,
                         textAlign: TextAlign.end,
                         style: const TextStyle(
@@ -1214,15 +1214,18 @@ class _DeveloperDetailsSheet extends StatelessWidget {
             const SizedBox(height: 18),
             Text('특성', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
-            if (developer.traitLabels.isEmpty)
+            if (developer.traits.isEmpty)
               const Text('특성 없음')
             else
               Wrap(
                 spacing: 6,
                 runSpacing: 6,
                 children: [
-                  for (final trait in developer.traitLabels)
-                    Pill(label: trait, color: AppColors.welfare),
+                  for (final trait in developer.traits)
+                    _TraitChip(
+                      trait: trait,
+                      onTap: () => _showTraitDetails(context, trait),
+                    ),
                 ],
               ),
             const SizedBox(height: 24),
@@ -1244,6 +1247,93 @@ class _DeveloperDetailsSheet extends StatelessWidget {
                 label: const Text('고용'),
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showTraitDetails(BuildContext context, DeveloperTraitUiModel trait) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => _TraitDetailsSheet(trait: trait),
+    );
+  }
+}
+
+class _TraitChip extends StatelessWidget {
+  const _TraitChip({required this.trait, required this.onTap});
+
+  final DeveloperTraitUiModel trait;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(999),
+      child: Pill(label: trait.name, color: AppColors.welfare),
+    );
+  }
+}
+
+class _TraitDetailsSheet extends StatelessWidget {
+  const _TraitDetailsSheet({required this.trait});
+
+  final DeveloperTraitUiModel trait;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const CircleAvatar(
+                  backgroundColor: Color(0xFFFFEAF1),
+                  child: Icon(
+                    Icons.auto_awesome_rounded,
+                    color: AppColors.welfare,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    trait.name,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Text(
+              trait.description,
+              style: const TextStyle(color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 18),
+            Text('효과', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            for (final effect in trait.effectLabels)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(
+                      Icons.check_circle_outline_rounded,
+                      size: 18,
+                      color: AppColors.code,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(effect)),
+                  ],
+                ),
+              ),
           ],
         ),
       ),

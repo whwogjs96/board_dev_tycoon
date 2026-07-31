@@ -168,6 +168,7 @@ class AppDependencies {
       refreshDeveloperCandidatesUseCase,
       repayPayrollDebtUseCase,
       gameSessionRepository,
+      developerTraitRepository: developerTraitRepository,
       gameLogService: gameLogService,
       welfareEffectCalculator: welfareEffectCalculator,
     );
