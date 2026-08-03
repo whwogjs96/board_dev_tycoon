@@ -1207,9 +1207,13 @@ class _DeveloperDetailsSheet extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 22),
-            _DetailRow(label: '코드 생산량', value: developer.codePerSecondLabel),
-            _DetailRow(label: '월급', value: developer.salaryLabel),
-            _DetailRow(label: '필요 복지 점수', value: developer.stressLabel),
+            _CurrentDeveloperSummary(developer: developer),
+            const SizedBox(height: 12),
+            _WelfareComparisonPanel(comparison: developer.welfareComparison),
+            const SizedBox(height: 12),
+            _DetailRow(label: '기본 코드 생산량', value: developer.codePerSecondLabel),
+            _DetailRow(label: '기본 월급', value: developer.salaryLabel),
+            _DetailRow(label: '기본 필요 복지', value: developer.stressLabel),
             _DetailRow(label: '고용 비용', value: developer.hireCostLabel),
             const SizedBox(height: 18),
             Text('특성', style: Theme.of(context).textTheme.titleMedium),
@@ -1258,6 +1262,186 @@ class _DeveloperDetailsSheet extends StatelessWidget {
       context: context,
       showDragHandle: true,
       builder: (context) => _TraitDetailsSheet(trait: trait),
+    );
+  }
+}
+
+class _CurrentDeveloperSummary extends StatelessWidget {
+  const _CurrentDeveloperSummary({required this.developer});
+
+  final DeveloperListItemUiModel developer;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF7FBF9),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            '현재 적용 수치',
+            style: TextStyle(
+              color: AppColors.textPrimary,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _CurrentMetric(
+                  label: '코드 생산량',
+                  value: developer.currentCodePerSecondLabel,
+                  icon: Icons.data_object_rounded,
+                  color: AppColors.code,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _CurrentMetric(
+                  label: '월급',
+                  value: developer.currentSalaryLabel,
+                  icon: Icons.payments_outlined,
+                  color: AppColors.money,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _CurrentMetric(
+                  label: '필요 복지',
+                  value: developer.currentStressLabel,
+                  icon: Icons.sentiment_satisfied_alt_rounded,
+                  color: AppColors.welfare,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final label in developer.codeAdjustmentLabels)
+                Pill(label: label, color: AppColors.code),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CurrentMetric extends StatelessWidget {
+  const _CurrentMetric({
+    required this.label,
+    required this.value,
+    required this.icon,
+    required this.color,
+  });
+
+  final String label;
+  final String value;
+  final IconData icon;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 18, color: color),
+        const SizedBox(height: 5),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: AppColors.textSecondary, fontSize: 11),
+        ),
+      ],
+    );
+  }
+}
+
+class _WelfareComparisonPanel extends StatelessWidget {
+  const _WelfareComparisonPanel({required this.comparison});
+
+  final WelfareComparisonUiModel comparison;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = comparison.isEnough ? AppColors.code : AppColors.warning;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: comparison.isEnough
+            ? const Color(0xFFF7FBF9)
+            : const Color(0xFFFFFAEF),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.favorite_border_rounded, size: 18, color: color),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  comparison.message,
+                  style: TextStyle(color: color, fontWeight: FontWeight.w900),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(99),
+            child: LinearProgressIndicator(
+              minHeight: 9,
+              value: comparison.progress,
+              backgroundColor: const Color(0xFFE8EEF7),
+              color: color,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Text(
+                '현재 복지 ${comparison.currentWelfareLabel}',
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 12,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                '요구 ${comparison.requiredWelfareLabel}',
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 12,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

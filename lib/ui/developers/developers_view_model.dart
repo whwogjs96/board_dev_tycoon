@@ -12,10 +12,11 @@ import '../../domain/models/payroll_priority.dart';
 import '../../domain/models/welfare_effect.dart';
 import '../../domain/repositories/developer_trait_repository.dart';
 import '../../domain/repositories/game_session_repository.dart';
-import '../../domain/services/game_log_service.dart';
 import '../../domain/services/welfare_effect_calculator.dart';
+import '../../domain/services/game_log_service.dart';
 import '../../domain/use_cases/developer_employment_use_cases.dart';
 import '../../domain/use_cases/generate_developer_candidates_use_case.dart';
+import '../../domain/use_cases/incentive_use_case.dart';
 import '../../domain/use_cases/repay_payroll_debt_use_case.dart';
 import 'developers_ui_state.dart';
 
@@ -56,7 +57,8 @@ class DevelopersViewModel extends ChangeNotifier {
   late GameSessionState _session;
   late final StreamSubscription<GameSessionState> _sessionSubscription;
   int _maxHireCount = 2;
-  int _hireCapacityRefreshVersion = 0;
+  int _developerCodeBonusPercent = 0;
+  int _effectRefreshVersion = 0;
   bool _isLoading = false;
   bool _isDisposed = false;
 
@@ -111,7 +113,7 @@ class DevelopersViewModel extends ChangeNotifier {
         forceRefresh: forceRefresh,
       );
       await _refreshTraits(forceRefresh: forceRefresh);
-      await _refreshHireCapacity();
+      await _refreshEffectSummaries();
       _isLoading = false;
       _rebuildSuccessState();
     } on Object {
@@ -412,6 +414,12 @@ class DevelopersViewModel extends ChangeNotifier {
       codePerSecondLabel: '${_formatNumber(developer.codePerSecond)} 코드/s',
       salaryLabel: _formatNumber(developer.salary),
       stressLabel: _formatNumber(developer.stress),
+      currentCodePerSecondLabel:
+          '${_formatNumber(_currentCodePerSecond(developer))} 코드/s',
+      codeAdjustmentLabels: _codeAdjustmentLabels(developer),
+      currentSalaryLabel: _formatNumber(_currentSalary(developer)),
+      currentStressLabel: _formatNumber(_currentStress(developer)),
+      welfareComparison: _welfareComparison(developer),
       hireCostLabel: _formatNumber(developer.hireCost),
       traits: List.unmodifiable(developer.traitIds.map(_mapTrait)),
       canHire: disabledReason == null,
@@ -548,7 +556,7 @@ class DevelopersViewModel extends ChangeNotifier {
   }
 
   Future<void> _refreshHireCapacityAndRebuild() async {
-    await _refreshHireCapacity();
+    await _refreshEffectSummaries();
     if (_isDisposed) {
       return;
     }
@@ -576,15 +584,18 @@ class DevelopersViewModel extends ChangeNotifier {
     _notifyListeners();
   }
 
-  Future<void> _refreshHireCapacity() async {
-    final refreshVersion = ++_hireCapacityRefreshVersion;
+  Future<void> _refreshEffectSummaries() async {
+    final refreshVersion = ++_effectRefreshVersion;
     final expansion = await _welfareEffectCalculator.totalPercent(
       WelfareEffectType.hireCapacity,
     );
-    if (_isDisposed || refreshVersion != _hireCapacityRefreshVersion) {
+    final developerCodeBonusPercent = await _welfareEffectCalculator
+        .totalPercent(WelfareEffectType.developerCodePercent);
+    if (_isDisposed || refreshVersion != _effectRefreshVersion) {
       return;
     }
     _maxHireCount = 2 + expansion;
+    _developerCodeBonusPercent = developerCodeBonusPercent;
   }
 
   String get _hireCapacityLabel =>
@@ -618,6 +629,111 @@ class DevelopersViewModel extends ChangeNotifier {
       description: trait.description,
       effectLabels: _traitEffectLabels(trait.effects),
     );
+  }
+
+  int _currentCodePerSecond(Developer developer) {
+    final traitAdjusted = _applySignedPercent(
+      developer.codePerSecond,
+      _totalTraitEffect(developer, (effects) => effects.codeProductionPercent),
+    );
+    final welfareAdjusted = applyPercentBonus(
+      traitAdjusted,
+      _developerCodeBonusPercent,
+    );
+    return applyPercentBonus(
+      welfareAdjusted,
+      _activeDeveloperCodePercent(_session),
+    );
+  }
+
+  int _currentSalary(Developer developer) {
+    return _applySignedPercent(
+      developer.salary,
+      _totalTraitEffect(developer, (effects) => effects.salaryPercent),
+    );
+  }
+
+  int _currentStress(Developer developer) {
+    final stressBonus = _totalTraitEffect(
+      developer,
+      (effects) => effects.stressBonus,
+    );
+    return (developer.stress + stressBonus).clamp(0, 1 << 31);
+  }
+
+  List<String> _codeAdjustmentLabels(Developer developer) {
+    final labels = <String>[];
+    final traitCodePercent = _totalTraitEffect(
+      developer,
+      (effects) => effects.codeProductionPercent,
+    );
+    final incentivePercent = _activeDeveloperCodePercent(_session);
+    if (traitCodePercent != 0) {
+      labels.add('특성 ${_formatSignedPercent(traitCodePercent)}');
+    }
+    if (_developerCodeBonusPercent != 0) {
+      labels.add('복지/장비 ${_formatSignedPercent(_developerCodeBonusPercent)}');
+    }
+    if (incentivePercent != 0) {
+      labels.add('인센티브 ${_formatSignedPercent(incentivePercent)}');
+    }
+    if (labels.isEmpty) {
+      return const ['적용 보정 없음'];
+    }
+    return List.unmodifiable(labels);
+  }
+
+  WelfareComparisonUiModel _welfareComparison(Developer developer) {
+    final requiredWelfare = _currentStress(developer);
+    final currentWelfare = _session.welfareScore;
+    final isEnough = currentWelfare >= requiredWelfare;
+    final progress = requiredWelfare <= 0
+        ? 1.0
+        : (currentWelfare / requiredWelfare).clamp(0.0, 1.0);
+    final gap = (currentWelfare - requiredWelfare).abs();
+    return WelfareComparisonUiModel(
+      currentWelfareLabel: _formatNumber(currentWelfare),
+      requiredWelfareLabel: _formatNumber(requiredWelfare),
+      message: isEnough
+          ? '복지 충분 · 여유 ${_formatNumber(gap)}'
+          : '복지 ${_formatNumber(gap)} 부족',
+      progress: progress,
+      isEnough: isEnough,
+    );
+  }
+
+  int _totalTraitEffect(
+    Developer developer,
+    int Function(DeveloperTraitEffects effects) selector,
+  ) {
+    var total = 0;
+    for (final traitId in developer.traitIds) {
+      final trait = _traitMap[traitId];
+      if (trait == null) {
+        continue;
+      }
+      total += selector(trait.effects);
+    }
+    return total;
+  }
+
+  int _activeDeveloperCodePercent(GameSessionState state) {
+    var total = 0;
+    for (final active in state.activeIncentives.values) {
+      final item = incentiveItemById(active.id);
+      if (item == null) {
+        continue;
+      }
+      total += item.developerCodePercent;
+    }
+    return total;
+  }
+
+  int _applySignedPercent(int base, int percent) {
+    if (percent >= 0) {
+      return applyPercentBonus(base, percent);
+    }
+    return applyPercentReduction(base, -percent);
   }
 
   List<String> _traitEffectLabels(DeveloperTraitEffects effects) {

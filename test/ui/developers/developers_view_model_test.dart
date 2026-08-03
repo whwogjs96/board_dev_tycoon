@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:board_dev_tycoon/data/repositories/in_memory_game_session_repository.dart';
+import 'package:board_dev_tycoon/domain/models/active_incentive.dart';
 import 'package:board_dev_tycoon/domain/models/developer.dart';
 import 'package:board_dev_tycoon/domain/models/developer_grade.dart';
 import 'package:board_dev_tycoon/domain/models/developer_part.dart';
@@ -179,6 +180,47 @@ void main() {
 
       expect(viewModel.state.hireCapacityLabel, '2/4');
       expect(viewModel.state.isHireCapacityFull, isFalse);
+
+      context.dispose();
+    });
+
+    test('개발자 상세용 현재 보정 수치를 계산한다', () async {
+      final hiredDeveloper = _developers[2];
+      final context = _TestContext(
+        developerRepository: _FakeDeveloperRepository(
+          onGetDevelopers: (_) async => _developers,
+        ),
+        initialState: GameSessionState(
+          money: 5000,
+          welfareScore: 95,
+          hiredDevelopers: {hiredDeveloper.id: hiredDeveloper},
+          activeIncentives: {
+            'sprint_bonus': ActiveIncentive(
+              id: 'sprint_bonus',
+              remainingSeconds: 30,
+            ),
+          },
+        ),
+        welfareEffectCalculator: const _FixedWelfareEffectCalculator({
+          WelfareEffectType.developerCodePercent: 10,
+        }),
+      );
+      final viewModel = context.viewModel;
+
+      await viewModel.loadDevelopers();
+      final developer = viewModel.state.hiredDevelopers.single;
+
+      expect(developer.codePerSecondLabel, '140 코드/s');
+      expect(developer.currentCodePerSecondLabel, '265 코드/s');
+      expect(developer.codeAdjustmentLabels, [
+        '특성 +15%',
+        '복지/장비 +10%',
+        '인센티브 +50%',
+      ]);
+      expect(developer.currentSalaryLabel, '6,800');
+      expect(developer.currentStressLabel, '100');
+      expect(developer.welfareComparison.isEnough, isFalse);
+      expect(developer.welfareComparison.message, '복지 5 부족');
 
       context.dispose();
     });

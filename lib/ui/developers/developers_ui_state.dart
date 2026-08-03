@@ -52,6 +52,11 @@ class DeveloperListItemUiModel {
     required this.codePerSecondLabel,
     required this.salaryLabel,
     required this.stressLabel,
+    required this.currentCodePerSecondLabel,
+    required this.codeAdjustmentLabels,
+    required this.currentSalaryLabel,
+    required this.currentStressLabel,
+    required this.welfareComparison,
     required this.hireCostLabel,
     required this.traits,
     required this.canHire,
@@ -79,6 +84,11 @@ class DeveloperListItemUiModel {
   final String codePerSecondLabel;
   final String salaryLabel;
   final String stressLabel;
+  final String currentCodePerSecondLabel;
+  final List<String> codeAdjustmentLabels;
+  final String currentSalaryLabel;
+  final String currentStressLabel;
+  final WelfareComparisonUiModel welfareComparison;
   final String hireCostLabel;
   final List<DeveloperTraitUiModel> traits;
   final bool canHire;
@@ -94,6 +104,22 @@ class DeveloperListItemUiModel {
   final bool canRepayPayrollDebt;
   final String? disabledReason;
   final String? fireDisabledReason;
+}
+
+class WelfareComparisonUiModel {
+  const WelfareComparisonUiModel({
+    required this.currentWelfareLabel,
+    required this.requiredWelfareLabel,
+    required this.message,
+    required this.progress,
+    required this.isEnough,
+  });
+
+  final String currentWelfareLabel;
+  final String requiredWelfareLabel;
+  final String message;
+  final double progress;
+  final bool isEnough;
 }
 
 class DeveloperTraitUiModel {
