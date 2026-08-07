@@ -1211,6 +1211,8 @@ class _DeveloperDetailsSheet extends StatelessWidget {
             const SizedBox(height: 12),
             _WelfareComparisonPanel(comparison: developer.welfareComparison),
             const SizedBox(height: 12),
+            _PayrollStatusPanel(developer: developer),
+            const SizedBox(height: 12),
             _DetailRow(label: '기본 코드 생산량', value: developer.codePerSecondLabel),
             _DetailRow(label: '기본 월급', value: developer.salaryLabel),
             _DetailRow(label: '기본 필요 복지', value: developer.stressLabel),
@@ -1439,6 +1441,141 @@ class _WelfareComparisonPanel extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PayrollStatusPanel extends StatelessWidget {
+  const _PayrollStatusPanel({required this.developer});
+
+  final DeveloperListItemUiModel developer;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDanger =
+        developer.isPayrollResignationRisk ||
+        developer.payrollDebtRatioPercent >= 200;
+    final hasDebt = developer.payrollDebtAmount > 0;
+    final color = isDanger
+        ? AppColors.danger
+        : (hasDebt ? AppColors.warning : AppColors.money);
+    final backgroundColor = isDanger
+        ? const Color(0xFFFFECEE)
+        : (hasDebt ? const Color(0xFFFFFAEF) : const Color(0xFFFFFBF2));
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.payments_outlined, size: 18, color: color),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  '급여 상태 · ${developer.payrollStatusLabel}',
+                  style: TextStyle(color: color, fontWeight: FontWeight.w900),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _PayrollMetric(
+                  label: '월급',
+                  value: developer.currentSalaryLabel,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _PayrollMetric(
+                  label: '초당 인건비',
+                  value: developer.currentPayrollCostPerSecondLabel,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _PayrollMetric(
+                  label: '체불 금액',
+                  value: developer.payrollDebtLabel,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _PayrollMetric(
+                  label: '체불률',
+                  value: developer.payrollDebtRatioLabel,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 9),
+          Text(
+            developer.payrollStatusDescription,
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PayrollMetric extends StatelessWidget {
+  const _PayrollMetric({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: AppColors.textPrimary,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 11,
+            ),
           ),
         ],
       ),

@@ -55,18 +55,22 @@ class DeveloperListItemUiModel {
     required this.currentCodePerSecondLabel,
     required this.codeAdjustmentLabels,
     required this.currentSalaryLabel,
+    required this.currentPayrollCostPerSecondLabel,
     required this.currentStressLabel,
     required this.welfareComparison,
     required this.hireCostLabel,
     required this.traits,
     required this.canHire,
     required this.canFire,
+    required this.isHired,
     required this.payrollPriority,
     required this.payrollPriorityLabel,
     required this.payrollDebtAmount,
     required this.payrollDebtLabel,
     required this.payrollDebtRatioPercent,
     required this.payrollDebtRatioLabel,
+    required this.payrollStatusLabel,
+    required this.payrollStatusDescription,
     required this.payrollResignationCountdownLabel,
     required this.isPayrollResignationRisk,
     required this.canRepayPayrollDebt,
@@ -87,18 +91,22 @@ class DeveloperListItemUiModel {
   final String currentCodePerSecondLabel;
   final List<String> codeAdjustmentLabels;
   final String currentSalaryLabel;
+  final String currentPayrollCostPerSecondLabel;
   final String currentStressLabel;
   final WelfareComparisonUiModel welfareComparison;
   final String hireCostLabel;
   final List<DeveloperTraitUiModel> traits;
   final bool canHire;
   final bool canFire;
+  final bool isHired;
   final PayrollPriority payrollPriority;
   final String payrollPriorityLabel;
   final int payrollDebtAmount;
   final String payrollDebtLabel;
   final int payrollDebtRatioPercent;
   final String payrollDebtRatioLabel;
+  final String payrollStatusLabel;
+  final String payrollStatusDescription;
   final String payrollResignationCountdownLabel;
   final bool isPayrollResignationRisk;
   final bool canRepayPayrollDebt;

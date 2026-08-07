@@ -397,12 +397,17 @@ class DevelopersViewModel extends ChangeNotifier {
     final fireDisabledReason = _fireDisabledReason(developer);
     final payrollDebt = _session.payrollDebts[developer.id];
     final payrollDebtAmount = payrollDebt?.unpaidAmount ?? 0;
+    final currentSalary = _currentSalary(developer);
     final payrollDebtRatioPercent = _payrollDebtRatioPercent(
       payrollDebtAmount,
-      developer.salary,
+      currentSalary,
     );
     final resignationCountdownSeconds =
         payrollDebt?.resignationCountdownSeconds ?? 0;
+    final resignationCountdownLabel = _resignationCountdownLabel(
+      resignationCountdownSeconds,
+    );
+    final isHired = _session.isDeveloperHired(developer.id);
     return DeveloperListItemUiModel(
       id: developer.id,
       name: developer.name,
@@ -417,13 +422,16 @@ class DevelopersViewModel extends ChangeNotifier {
       currentCodePerSecondLabel:
           '${_formatNumber(_currentCodePerSecond(developer))} 코드/s',
       codeAdjustmentLabels: _codeAdjustmentLabels(developer),
-      currentSalaryLabel: _formatNumber(_currentSalary(developer)),
+      currentSalaryLabel: _formatNumber(currentSalary),
+      currentPayrollCostPerSecondLabel:
+          '${_formatNumber(_payrollCostPerSecond(currentSalary))}/s',
       currentStressLabel: _formatNumber(_currentStress(developer)),
       welfareComparison: _welfareComparison(developer),
       hireCostLabel: _formatNumber(developer.hireCost),
       traits: List.unmodifiable(developer.traitIds.map(_mapTrait)),
       canHire: disabledReason == null,
       canFire: fireDisabledReason == null,
+      isHired: isHired,
       payrollPriority:
           _session.payrollPriorities[developer.id] ?? PayrollPriority.normal,
       payrollPriorityLabel: _payrollPriorityLabel(
@@ -433,9 +441,18 @@ class DevelopersViewModel extends ChangeNotifier {
       payrollDebtLabel: _formatNumber(payrollDebtAmount),
       payrollDebtRatioPercent: payrollDebtRatioPercent,
       payrollDebtRatioLabel: '$payrollDebtRatioPercent%',
-      payrollResignationCountdownLabel: _resignationCountdownLabel(
-        resignationCountdownSeconds,
+      payrollStatusLabel: _payrollStatusLabel(
+        isHired: isHired,
+        debtAmount: payrollDebtAmount,
+        debtRatioPercent: payrollDebtRatioPercent,
+        resignationCountdownSeconds: resignationCountdownSeconds,
       ),
+      payrollStatusDescription: _payrollStatusDescription(
+        isHired: isHired,
+        debtAmount: payrollDebtAmount,
+        resignationCountdownLabel: resignationCountdownLabel,
+      ),
+      payrollResignationCountdownLabel: resignationCountdownLabel,
       isPayrollResignationRisk: resignationCountdownSeconds > 0,
       canRepayPayrollDebt: payrollDebtAmount > 0 && _session.money > 0,
       disabledReason: disabledReason,
@@ -653,6 +670,13 @@ class DevelopersViewModel extends ChangeNotifier {
     );
   }
 
+  int _payrollCostPerSecond(int salary) {
+    if (salary <= 0) {
+      return 0;
+    }
+    return salary ~/ _payPeriodSeconds;
+  }
+
   int _currentStress(Developer developer) {
     final stressBonus = _totalTraitEffect(
       developer,
@@ -791,12 +815,49 @@ class DevelopersViewModel extends ChangeNotifier {
     return '퇴사까지 ${minutes.toString().padLeft(2, '0')}:${remainingSeconds.toString().padLeft(2, '0')}';
   }
 
+  String _payrollStatusLabel({
+    required bool isHired,
+    required int debtAmount,
+    required int debtRatioPercent,
+    required int resignationCountdownSeconds,
+  }) {
+    if (!isHired) {
+      return '고용 전';
+    }
+    if (resignationCountdownSeconds > 0 || debtRatioPercent >= 200) {
+      return '퇴사 위험';
+    }
+    if (debtAmount > 0) {
+      return '체불 누적 중';
+    }
+    return '정상 지급 중';
+  }
+
+  String _payrollStatusDescription({
+    required bool isHired,
+    required int debtAmount,
+    required String resignationCountdownLabel,
+  }) {
+    if (!isHired) {
+      return '고용하면 초당 인건비가 지속 차감됩니다.';
+    }
+    if (resignationCountdownLabel.isNotEmpty) {
+      return resignationCountdownLabel;
+    }
+    if (debtAmount > 0) {
+      return '밀린 월급 지급으로 체불을 줄일 수 있습니다.';
+    }
+    return '현재 밀린 월급이 없습니다.';
+  }
+
   String _formatNumber(int value) {
     return value.toString().replaceAllMapped(
       RegExp(r'\B(?=(\d{3})+(?!\d))'),
       (_) => ',',
     );
   }
+
+  static const int _payPeriodSeconds = 60;
 
   @override
   void dispose() {

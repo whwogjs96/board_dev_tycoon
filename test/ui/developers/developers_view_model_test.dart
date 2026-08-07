@@ -218,7 +218,10 @@ void main() {
         '인센티브 +50%',
       ]);
       expect(developer.currentSalaryLabel, '6,800');
+      expect(developer.currentPayrollCostPerSecondLabel, '113/s');
       expect(developer.currentStressLabel, '100');
+      expect(developer.payrollStatusLabel, '정상 지급 중');
+      expect(developer.payrollStatusDescription, '현재 밀린 월급이 없습니다.');
       expect(developer.welfareComparison.isEnough, isFalse);
       expect(developer.welfareComparison.message, '복지 5 부족');
 
@@ -371,6 +374,15 @@ void main() {
       final viewModel = context.viewModel;
 
       await viewModel.loadDevelopers();
+      expect(
+        viewModel.state.hiredDevelopers.single.payrollStatusLabel,
+        '체불 누적 중',
+      );
+      expect(
+        viewModel.state.hiredDevelopers.single.payrollStatusDescription,
+        '밀린 월급 지급으로 체불을 줄일 수 있습니다.',
+      );
+
       final result = viewModel.repayPayrollDebt(hiredDeveloper.id);
 
       expect(result.status, RepayPayrollDebtStatus.paid);
