@@ -12,6 +12,7 @@ import '../../domain/repositories/project_repository.dart';
 import '../../domain/repositories/welfare_repository.dart';
 import '../../domain/services/developer_trait_effect_calculator.dart';
 import '../../domain/services/game_log_service.dart';
+import '../../domain/services/offline_settlement_service.dart';
 import '../../domain/services/welfare_effect_calculator.dart';
 import 'main_shell_ui_state.dart';
 
@@ -52,6 +53,7 @@ class MainShellViewModel extends ChangeNotifier {
   int _welfareScore = 0;
   int _payrollExpense = 0;
   List<GameLogUiModel> _logs = const [];
+  OfflineSettlementUiModel? _offlineSettlement;
   bool _welfareAutoDisableNotificationsEnabled = true;
   int _refreshVersion = 0;
   bool _isDisposed = false;
@@ -63,6 +65,7 @@ class MainShellViewModel extends ChangeNotifier {
   String get payrollExpenseLabel => '-${_formatNumber(_payrollExpense)}/s';
   List<GameLogUiModel> get logs => _logs;
   int get logCount => _logs.length;
+  OfflineSettlementUiModel? get offlineSettlement => _offlineSettlement;
   bool get welfareAutoDisableNotificationsEnabled =>
       _welfareAutoDisableNotificationsEnabled;
 
@@ -72,6 +75,29 @@ class MainShellViewModel extends ChangeNotifier {
     required String message,
   }) {
     _gameLogService.add(category: category, title: title, message: message);
+  }
+
+  void showOfflineSettlement(OfflineSettlementResult result) {
+    if (!_shouldShowOfflineSettlement(result)) {
+      return;
+    }
+    final settlement = _mapOfflineSettlement(result);
+    _offlineSettlement = settlement;
+    _gameLogService.add(
+      category: GameLogCategory.company,
+      title: '오프라인 정산',
+      message:
+          '${settlement.durationLabel} · 순변화 ${settlement.moneyDeltaLabel}',
+    );
+    notifyListeners();
+  }
+
+  void dismissOfflineSettlement() {
+    if (_offlineSettlement == null) {
+      return;
+    }
+    _offlineSettlement = null;
+    notifyListeners();
   }
 
   void selectTab(int index) {
@@ -258,6 +284,75 @@ class MainShellViewModel extends ChangeNotifier {
   String _formatSignedPerSecond(int value) {
     final sign = value >= 0 ? '+' : '-';
     return '$sign${_formatNumber(value.abs())}/s';
+  }
+
+  bool _shouldShowOfflineSettlement(OfflineSettlementResult result) {
+    return result.didSettle &&
+        (result.producedCode > 0 ||
+            result.appliedCode > 0 ||
+            result.operatingIncome > 0 ||
+            result.payrollPaid > 0 ||
+            result.payrollUnpaid > 0 ||
+            result.welfarePaid > 0 ||
+            result.disabledWelfareItemIds.isNotEmpty ||
+            result.resignedDeveloperIds.isNotEmpty ||
+            result.completedProject);
+  }
+
+  OfflineSettlementUiModel _mapOfflineSettlement(
+    OfflineSettlementResult result,
+  ) {
+    final moneyDelta =
+        result.operatingIncome - result.payrollPaid - result.welfarePaid;
+    final hasWarning =
+        result.payrollUnpaid > 0 ||
+        result.disabledWelfareItemIds.isNotEmpty ||
+        result.resignedDeveloperIds.isNotEmpty;
+    return OfflineSettlementUiModel(
+      id: '${result.appliedElapsed.inSeconds}_${result.operatingIncome}_${result.payrollPaid}_${result.welfarePaid}_${result.producedCode}',
+      durationLabel: _formatSettlementDuration(
+        result.appliedElapsed,
+        wasCapped: result.wasCapped,
+      ),
+      wasCapped: result.wasCapped,
+      moneyDeltaLabel: _formatSignedNumber(moneyDelta),
+      operatingIncomeLabel: '+${_formatNumber(result.operatingIncome)}',
+      payrollPaidLabel: '-${_formatNumber(result.payrollPaid)}',
+      welfarePaidLabel: '-${_formatNumber(result.welfarePaid)}',
+      producedCodeLabel: _formatNumber(result.producedCode),
+      appliedCodeLabel: _formatNumber(result.appliedCode),
+      maintainedCodeLabel: _formatNumber(
+        result.producedCode - result.appliedCode,
+      ),
+      payrollUnpaidLabel: _formatNumber(result.payrollUnpaid),
+      disabledWelfareCountLabel: '${result.disabledWelfareItemIds.length}개',
+      resignedDeveloperCountLabel: '${result.resignedDeveloperIds.length}명',
+      completedProject: result.completedProject,
+      hasWarning: hasWarning,
+    );
+  }
+
+  String _formatSettlementDuration(
+    Duration duration, {
+    required bool wasCapped,
+  }) {
+    final hours = duration.inHours;
+    final minutes = duration.inMinutes.remainder(60);
+    final label = switch ((hours, minutes)) {
+      (0, 0) => '1분 미만',
+      (0, _) => '$minutes분',
+      (_, 0) => '$hours시간',
+      _ => '$hours시간 $minutes분',
+    };
+    if (wasCapped) {
+      return '$label까지만 정산됨';
+    }
+    return '$label 정산됨';
+  }
+
+  String _formatSignedNumber(int value) {
+    final sign = value >= 0 ? '+' : '-';
+    return '$sign${_formatNumber(value.abs())}';
   }
 
   String _formatNumber(int value) {

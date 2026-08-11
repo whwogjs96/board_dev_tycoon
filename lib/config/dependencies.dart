@@ -233,13 +233,17 @@ class AppDependencies {
     );
   }
 
-  Future<void> restoreGameSession() async {
+  Future<OfflineSettlementResult> restoreGameSession() async {
     final repository = gameSessionRepository;
     if (repository is PersistentGameSessionRepository) {
       await repository.initialize();
-      await offlineSettlementService.settleFrom(repository.lastRestoredSavedAt);
+      final result = await offlineSettlementService.settleFrom(
+        repository.lastRestoredSavedAt,
+      );
       await repository.flush();
+      return result;
     }
+    return const OfflineSettlementResult.skipped();
   }
 
   void startRuntimeServices() {

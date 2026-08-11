@@ -16,6 +16,7 @@ import '../settings/settings_screen.dart';
 import '../settings/settings_view_model.dart';
 import '../workspace/workspace_screen.dart';
 import '../workspace/workspace_view_model.dart';
+import 'main_shell_ui_state.dart';
 import 'main_shell_view_model.dart';
 
 class MainShellScreen extends StatefulWidget {
@@ -54,6 +55,8 @@ class _MainShellScreenState extends State<MainShellScreen> {
   final Set<int> _visitedTabIndexes = {0};
   StreamSubscription<WelfareExpenseNotification>?
   _welfareNotificationSubscription;
+  String? _shownOfflineSettlementId;
+  bool _isOfflineSettlementSheetOpen = false;
 
   @override
   void initState() {
@@ -122,6 +125,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
       listenable: widget.viewModel,
       builder: (context, _) {
         final selectedIndex = widget.viewModel.selectedIndex;
+        _scheduleOfflineSettlementSheet(widget.viewModel.offlineSettlement);
         _visitedTabIndexes.add(selectedIndex);
 
         return LayoutBuilder(
@@ -208,6 +212,260 @@ class _MainShellScreenState extends State<MainShellScreen> {
       _ => const SizedBox.shrink(),
     };
   }
+
+  void _scheduleOfflineSettlementSheet(OfflineSettlementUiModel? settlement) {
+    if (settlement == null ||
+        _isOfflineSettlementSheetOpen ||
+        _shownOfflineSettlementId == settlement.id) {
+      return;
+    }
+    _shownOfflineSettlementId = settlement.id;
+    _isOfflineSettlementSheetOpen = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) {
+        return;
+      }
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (context) => _OfflineSettlementSheet(settlement: settlement),
+      );
+      if (!mounted) {
+        return;
+      }
+      _isOfflineSettlementSheetOpen = false;
+      widget.viewModel.dismissOfflineSettlement();
+    });
+  }
+}
+
+class _OfflineSettlementSheet extends StatelessWidget {
+  const _OfflineSettlementSheet({required this.settlement});
+
+  final OfflineSettlementUiModel settlement;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = settlement.hasWarning ? AppColors.warning : AppColors.code;
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                CircleAvatar(
+                  backgroundColor: settlement.hasWarning
+                      ? const Color(0xFFFFF0DF)
+                      : const Color(0xFFE6F6EF),
+                  child: Icon(
+                    settlement.hasWarning
+                        ? Icons.warning_amber_rounded
+                        : Icons.check_circle_outline_rounded,
+                    color: color,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '오프라인 정산',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        settlement.durationLabel,
+                        style: const TextStyle(
+                          color: AppColors.textSecondary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            _SettlementTotalCard(settlement: settlement),
+            const SizedBox(height: 14),
+            _SettlementSection(
+              title: '수익과 비용',
+              rows: [
+                _SettlementRowData('운영 수익', settlement.operatingIncomeLabel),
+                _SettlementRowData('인건비', settlement.payrollPaidLabel),
+                _SettlementRowData('복지 유지비', settlement.welfarePaidLabel),
+              ],
+            ),
+            const SizedBox(height: 12),
+            _SettlementSection(
+              title: '코드',
+              rows: [
+                _SettlementRowData('생산 코드', settlement.producedCodeLabel),
+                _SettlementRowData('프로젝트 투입', settlement.appliedCodeLabel),
+                _SettlementRowData('운영 유지 투입', settlement.maintainedCodeLabel),
+              ],
+            ),
+            const SizedBox(height: 12),
+            _SettlementSection(
+              title: '변동 사항',
+              rows: [
+                _SettlementRowData('체불 발생', settlement.payrollUnpaidLabel),
+                _SettlementRowData(
+                  '복지 자동 비활성화',
+                  settlement.disabledWelfareCountLabel,
+                ),
+                _SettlementRowData(
+                  '퇴사 직원',
+                  settlement.resignedDeveloperCountLabel,
+                ),
+                _SettlementRowData(
+                  '프로젝트 완료',
+                  settlement.completedProject ? '있음' : '없음',
+                ),
+              ],
+            ),
+            if (settlement.wasCapped) ...[
+              const SizedBox(height: 12),
+              const Text(
+                '오프라인 정산은 최대 12시간까지만 반영됩니다.',
+                style: TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('확인'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SettlementTotalCard extends StatelessWidget {
+  const _SettlementTotalCard({required this.settlement});
+
+  final OfflineSettlementUiModel settlement;
+
+  @override
+  Widget build(BuildContext context) {
+    final isPositive = !settlement.moneyDeltaLabel.startsWith('-');
+    final color = isPositive ? AppColors.money : AppColors.danger;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFFBF2),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        children: [
+          const Expanded(
+            child: Text(
+              '보유 자금 순변화',
+              style: TextStyle(
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ),
+          Text(
+            settlement.moneyDeltaLabel,
+            style: TextStyle(
+              color: color,
+              fontSize: 20,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SettlementSection extends StatelessWidget {
+  const _SettlementSection({required this.title, required this.rows});
+
+  final String title;
+  final List<_SettlementRowData> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              color: AppColors.textPrimary,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          const SizedBox(height: 8),
+          for (final row in rows) _SettlementRow(row: row),
+        ],
+      ),
+    );
+  }
+}
+
+class _SettlementRow extends StatelessWidget {
+  const _SettlementRow({required this.row});
+
+  final _SettlementRowData row;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              row.label,
+              style: const TextStyle(color: AppColors.textSecondary),
+            ),
+          ),
+          Text(
+            row.value,
+            style: const TextStyle(
+              color: AppColors.textPrimary,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SettlementRowData {
+  const _SettlementRowData(this.label, this.value);
+
+  final String label;
+  final String value;
 }
 
 class _AppNavigationRail extends StatelessWidget {

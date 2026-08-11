@@ -17,7 +17,8 @@ void main() {
 
 Future<void> _restoreGameSession(AppDependencies dependencies) async {
   try {
-    await dependencies.restoreGameSession();
+    final result = await dependencies.restoreGameSession();
+    dependencies.mainShellViewModel.showOfflineSettlement(result);
   } on Object catch (error, stackTrace) {
     FlutterError.reportError(
       FlutterErrorDetails(
