@@ -252,6 +252,7 @@ class CompanyViewModel extends ChangeNotifier {
       incentiveItems: List.unmodifiable(
         _grantIncentiveUseCase.items.map(_mapIncentiveItem),
       ),
+      activeEffectSummaryLabels: _activeEffectSummaryLabels(),
       equipmentSummaryEffectLabels: _activeEquipmentSummaryEffectLabels(),
       totalWelfareScoreLabel: _formatNumber(_session.welfareScore),
       totalUpkeepCostLabel: _formatNumber(_activeUpkeepCostPerSecond()),
@@ -286,7 +287,28 @@ class CompanyViewModel extends ChangeNotifier {
       upgradeCost: upgradeCost,
       currentLevel: level,
       effectLabels: List.unmodifiable(
-        item.effects.map((effect) => _effectLabel(effect, level: level)),
+        item.effects.map(
+          (effect) => _effectLabel(effect, level: _levelOrOne(level)),
+        ),
+      ),
+      currentEffectLabels: List.unmodifiable(
+        isActive
+            ? item.effects.map((effect) => _effectLabel(effect, level: level))
+            : const <String>[],
+      ),
+      nextLevelEffectLabels: List.unmodifiable(
+        isOwned && !isMaxLevel
+            ? item.effects.map(
+                (effect) => _effectLabel(effect, level: level + 1),
+              )
+            : const <String>[],
+      ),
+      activationDeltaLabels: List.unmodifiable(
+        !isActive
+            ? item.effects.map(
+                (effect) => _effectLabel(effect, level: _levelOrOne(level)),
+              )
+            : const <String>[],
       ),
       isOwned: isOwned,
       isActive: isActive,
@@ -319,6 +341,20 @@ class CompanyViewModel extends ChangeNotifier {
       welfareScoreLabel: _formatNumber(item.welfareScore),
       upkeepCostLabel: _formatNumber(item.upkeepCostPerSecond),
       effectLabels: List.unmodifiable(item.effects.map(_effectLabel)),
+      activeEffectLabels: List.unmodifiable(
+        isActive
+            ? [
+                '복지 +${_formatNumber(item.welfareScore)}',
+                '유지비 -${_formatNumber(item.upkeepCostPerSecond)}/s',
+                ...item.effects.map(_effectLabel),
+              ]
+            : const <String>[],
+      ),
+      activationDeltaLabels: List.unmodifiable([
+        '복지 +${_formatNumber(item.welfareScore)}',
+        '유지비 -${_formatNumber(item.upkeepCostPerSecond)}/s',
+        ...item.effects.map(_effectLabel),
+      ]),
       isOwned: isOwned,
       isActive: isActive,
       isUnlocked: unlockResult.isUnlocked,
@@ -369,6 +405,41 @@ class CompanyViewModel extends ChangeNotifier {
 
   List<String> _activeEquipmentSummaryEffectLabels() {
     final totals = <WelfareEffectType, int>{};
+    for (final item in _equipmentItems) {
+      if (!_session.activeEquipmentItemIds.contains(item.id)) {
+        continue;
+      }
+      final level = _session.equipmentLevels[item.id] ?? 1;
+      for (final effect in item.effects) {
+        totals.update(
+          effect.type,
+          (value) => value + effect.value * level,
+          ifAbsent: () => effect.value * level,
+        );
+      }
+    }
+    return List.unmodifiable(
+      totals.entries.map(
+        (entry) =>
+            _effectLabel(WelfareEffect(type: entry.key, value: entry.value)),
+      ),
+    );
+  }
+
+  List<String> _activeEffectSummaryLabels() {
+    final totals = <WelfareEffectType, int>{};
+    for (final item in _welfareItems) {
+      if (!_session.activeWelfareItemIds.contains(item.id)) {
+        continue;
+      }
+      for (final effect in item.effects) {
+        totals.update(
+          effect.type,
+          (value) => value + effect.value,
+          ifAbsent: () => effect.value,
+        );
+      }
+    }
     for (final item in _equipmentItems) {
       if (!_session.activeEquipmentItemIds.contains(item.id)) {
         continue;
@@ -488,12 +559,15 @@ class CompanyViewModel extends ChangeNotifier {
     };
   }
 
+  int _levelOrOne(int level) => level <= 0 ? 1 : level;
+
   void _setNotice(String message) {
     _state = CompanyUiState(
       status: _state.status,
       welfareItems: _state.welfareItems,
       equipmentItems: _state.equipmentItems,
       incentiveItems: _state.incentiveItems,
+      activeEffectSummaryLabels: _state.activeEffectSummaryLabels,
       equipmentSummaryEffectLabels: _state.equipmentSummaryEffectLabels,
       totalWelfareScoreLabel: _state.totalWelfareScoreLabel,
       totalUpkeepCostLabel: _state.totalUpkeepCostLabel,

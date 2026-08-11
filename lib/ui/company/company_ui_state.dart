@@ -8,6 +8,7 @@ class CompanyUiState {
     this.welfareItems = const [],
     this.equipmentItems = const [],
     this.incentiveItems = const [],
+    this.activeEffectSummaryLabels = const [],
     this.equipmentSummaryEffectLabels = const [],
     this.totalWelfareScoreLabel = '0',
     this.totalUpkeepCostLabel = '0',
@@ -23,6 +24,7 @@ class CompanyUiState {
   final List<WelfareItemUiModel> welfareItems;
   final List<EquipmentItemUiModel> equipmentItems;
   final List<IncentiveItemUiModel> incentiveItems;
+  final List<String> activeEffectSummaryLabels;
   final List<String> equipmentSummaryEffectLabels;
   final String totalWelfareScoreLabel;
   final String totalUpkeepCostLabel;
@@ -68,6 +70,9 @@ class EquipmentItemUiModel {
     required this.upgradeCost,
     required this.currentLevel,
     required this.effectLabels,
+    required this.currentEffectLabels,
+    required this.nextLevelEffectLabels,
+    required this.activationDeltaLabels,
     required this.isOwned,
     required this.isActive,
     required this.isUnlocked,
@@ -87,6 +92,9 @@ class EquipmentItemUiModel {
   final int upgradeCost;
   final int currentLevel;
   final List<String> effectLabels;
+  final List<String> currentEffectLabels;
+  final List<String> nextLevelEffectLabels;
+  final List<String> activationDeltaLabels;
   final bool isOwned;
   final bool isActive;
   final bool isUnlocked;
@@ -105,6 +113,8 @@ class WelfareItemUiModel {
     required this.welfareScoreLabel,
     required this.upkeepCostLabel,
     required this.effectLabels,
+    required this.activeEffectLabels,
+    required this.activationDeltaLabels,
     required this.isOwned,
     required this.isActive,
     required this.isUnlocked,
@@ -121,6 +131,8 @@ class WelfareItemUiModel {
   final String welfareScoreLabel;
   final String upkeepCostLabel;
   final List<String> effectLabels;
+  final List<String> activeEffectLabels;
+  final List<String> activationDeltaLabels;
   final bool isOwned;
   final bool isActive;
   final bool isUnlocked;

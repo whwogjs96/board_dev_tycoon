@@ -51,7 +51,7 @@ void main() {
     expect(find.byKey(const Key('equipment-sort')), findsOneWidget);
     expect(find.text('활성 장비'), findsOneWidget);
     expect(find.text('총 장비 레벨'), findsOneWidget);
-    expect(find.text('활성 효과 없음'), findsOneWidget);
+    expect(find.text('활성 장비 효과 없음'), findsOneWidget);
     expect(find.text('개발용 PC'), findsOneWidget);
 
     await tester.tap(_navigationLabel('설정'));

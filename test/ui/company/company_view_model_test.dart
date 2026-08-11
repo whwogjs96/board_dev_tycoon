@@ -4,6 +4,7 @@ import 'package:board_dev_tycoon/domain/models/game_session_state.dart';
 import 'package:board_dev_tycoon/domain/models/project.dart';
 import 'package:board_dev_tycoon/domain/models/project_difficulty.dart';
 import 'package:board_dev_tycoon/domain/models/project_grade.dart';
+import 'package:board_dev_tycoon/domain/models/welfare_effect.dart';
 import 'package:board_dev_tycoon/domain/models/welfare_item.dart';
 import 'package:board_dev_tycoon/domain/repositories/equipment_repository.dart';
 import 'package:board_dev_tycoon/domain/repositories/project_repository.dart';
@@ -112,6 +113,65 @@ void main() {
 
       context.dispose();
     });
+
+    test('활성 복지와 장비 효과를 합산해 표시한다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          money: 2000,
+          ownedWelfareItemIds: const {'coffee_machine'},
+          activeWelfareItemIds: const {'coffee_machine'},
+          ownedEquipmentItemIds: const {'developer_pc'},
+          activeEquipmentItemIds: const {'developer_pc'},
+          equipmentLevels: const {'developer_pc': 2},
+        ),
+      );
+
+      await context.viewModel.loadCompany();
+
+      final state = context.viewModel.state;
+      expect(
+        state.activeEffectSummaryLabels,
+        containsAll(['개발자 코드 +5%', '클릭 코드 +6%']),
+      );
+      expect(state.equipmentSummaryEffectLabels, ['클릭 코드 +6%']);
+
+      final welfare = state.welfareItems.singleWhere(
+        (item) => item.id == 'coffee_machine',
+      );
+      expect(
+        welfare.activeEffectLabels,
+        containsAll(['복지 +5', '유지비 -1/s', '개발자 코드 +5%']),
+      );
+
+      final equipment = state.equipmentItems.singleWhere(
+        (item) => item.id == 'developer_pc',
+      );
+      expect(equipment.currentEffectLabels, ['클릭 코드 +6%']);
+      expect(equipment.nextLevelEffectLabels, ['클릭 코드 +9%']);
+
+      context.dispose();
+    });
+
+    test('비활성 장비는 활성화 시 적용될 효과를 표시한다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          money: 2000,
+          ownedEquipmentItemIds: const {'developer_pc'},
+          equipmentLevels: const {'developer_pc': 1},
+        ),
+      );
+
+      await context.viewModel.loadCompany();
+
+      final equipment = context.viewModel.state.equipmentItems.singleWhere(
+        (item) => item.id == 'developer_pc',
+      );
+      expect(equipment.currentEffectLabels, isEmpty);
+      expect(equipment.activationDeltaLabels, ['클릭 코드 +3%']);
+      expect(equipment.nextLevelEffectLabels, ['클릭 코드 +6%']);
+
+      context.dispose();
+    });
   });
 }
 
@@ -165,6 +225,9 @@ final _welfareItems = <WelfareItem>[
     purchaseCost: 500,
     welfareScore: 5,
     upkeepCostPerSecond: 1,
+    effects: [
+      WelfareEffect(type: WelfareEffectType.developerCodePercent, value: 5),
+    ],
   ),
   WelfareItem(
     id: 'office_chair',
@@ -185,6 +248,9 @@ final _equipmentItems = <EquipmentItem>[
     purchaseCost: 500,
     baseUpgradeCost: 200,
     maxLevel: 3,
+    effects: [
+      WelfareEffect(type: WelfareEffectType.clickCodePercent, value: 3),
+    ],
   ),
   EquipmentItem(
     id: 'test_device_set',

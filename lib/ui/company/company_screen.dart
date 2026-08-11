@@ -195,18 +195,28 @@ class _CompanyScreenState extends State<CompanyScreen> {
             const SizedBox(height: 8),
             Text('현재 레벨: ${item.levelLabel}'),
             Text('비용: ${item.upgradeCostLabel}'),
-            if (item.effectLabels.isNotEmpty) ...[
+            if (item.currentEffectLabels.isNotEmpty ||
+                item.nextLevelEffectLabels.isNotEmpty) ...[
               const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final effectLabel in item.effectLabels)
-                    _InfoPill(
-                      icon: Icons.auto_awesome_rounded,
-                      label: effectLabel,
-                    ),
-                ],
+              _EffectSection(
+                title: '현재 적용 효과',
+                labels: item.currentEffectLabels,
+                emptyLabel: '현재 적용되는 특수효과 없음',
+              ),
+              if (item.nextLevelEffectLabels.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                _EffectSection(
+                  title: '업그레이드 후 효과',
+                  labels: item.nextLevelEffectLabels,
+                  emptyLabel: '다음 레벨 효과 없음',
+                ),
+              ],
+            ] else if (item.effectLabels.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              _EffectSection(
+                title: '활성화 시 적용',
+                labels: item.effectLabels,
+                emptyLabel: '적용되는 특수효과 없음',
               ),
             ],
           ],
@@ -319,20 +329,30 @@ class _WelfareSummary extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: const Color(0xFFF2DEAC)),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _SummaryMetric(
-            icon: Icons.favorite_rounded,
-            label: '복지 점수',
-            value: state.totalWelfareScoreLabel,
-            color: AppColors.welfare,
+          Row(
+            children: [
+              _SummaryMetric(
+                icon: Icons.favorite_rounded,
+                label: '복지 점수',
+                value: state.totalWelfareScoreLabel,
+                color: AppColors.welfare,
+              ),
+              const SizedBox(width: 14),
+              _SummaryMetric(
+                icon: Icons.payments_outlined,
+                label: '유지비',
+                value: '${state.totalUpkeepCostLabel}/s',
+                color: AppColors.warning,
+              ),
+            ],
           ),
-          const SizedBox(width: 14),
-          _SummaryMetric(
-            icon: Icons.payments_outlined,
-            label: '유지비',
-            value: '${state.totalUpkeepCostLabel}/s',
-            color: AppColors.warning,
+          const SizedBox(height: 12),
+          _EffectPillWrap(
+            emptyLabel: '활성 특수효과 없음',
+            labels: state.activeEffectSummaryLabels,
           ),
         ],
       ),
@@ -561,24 +581,9 @@ class _EquipmentSummary extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: state.equipmentSummaryEffectLabels.isEmpty
-                ? const [
-                    _InfoPill(
-                      icon: Icons.auto_awesome_outlined,
-                      label: '활성 효과 없음',
-                    ),
-                  ]
-                : [
-                    for (final effectLabel
-                        in state.equipmentSummaryEffectLabels)
-                      _InfoPill(
-                        icon: Icons.auto_awesome_rounded,
-                        label: effectLabel,
-                      ),
-                  ],
+          _EffectPillWrap(
+            emptyLabel: '활성 장비 효과 없음',
+            labels: state.equipmentSummaryEffectLabels,
           ),
         ],
       ),
@@ -663,13 +668,27 @@ class _EquipmentCard extends StatelessWidget {
                       icon: Icons.lock_outline_rounded,
                       label: conditionLabel,
                     ),
-                for (final effectLabel in item.effectLabels)
-                  _InfoPill(
-                    icon: Icons.auto_awesome_rounded,
-                    label: effectLabel,
-                  ),
               ],
             ),
+            if (item.currentEffectLabels.isNotEmpty ||
+                item.activationDeltaLabels.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              _EffectSection(
+                title: item.isActive ? '현재 적용 효과' : '활성화 시 적용',
+                labels: item.isActive
+                    ? item.currentEffectLabels
+                    : item.activationDeltaLabels,
+                emptyLabel: '적용되는 특수효과 없음',
+              ),
+            ],
+            if (item.nextLevelEffectLabels.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              _EffectSection(
+                title: '다음 레벨 효과',
+                labels: item.nextLevelEffectLabels,
+                emptyLabel: '다음 레벨 효과 없음',
+              ),
+            ],
             const SizedBox(height: 14),
             if (item.isOwned)
               _OwnedEquipmentControls(
@@ -974,12 +993,15 @@ class _WelfareCard extends StatelessWidget {
                       icon: Icons.lock_outline_rounded,
                       label: conditionLabel,
                     ),
-                for (final effectLabel in item.effectLabels)
-                  _InfoPill(
-                    icon: Icons.auto_awesome_rounded,
-                    label: effectLabel,
-                  ),
               ],
+            ),
+            const SizedBox(height: 12),
+            _EffectSection(
+              title: item.isActive ? '현재 적용 효과' : '활성화 시 적용',
+              labels: item.isActive
+                  ? item.activeEffectLabels
+                  : item.activationDeltaLabels,
+              emptyLabel: '복지 점수와 유지비만 적용',
             ),
             const SizedBox(height: 14),
             if (item.isOwned)
@@ -1127,6 +1149,71 @@ class _InfoPill extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _EffectSection extends StatelessWidget {
+  const _EffectSection({
+    required this.title,
+    required this.labels,
+    required this.emptyLabel,
+  });
+
+  final String title;
+  final List<String> labels;
+  final String emptyLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF7F8FA),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              color: AppColors.textPrimary,
+              fontSize: 12,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          const SizedBox(height: 8),
+          _EffectPillWrap(labels: labels, emptyLabel: emptyLabel),
+        ],
+      ),
+    );
+  }
+}
+
+class _EffectPillWrap extends StatelessWidget {
+  const _EffectPillWrap({required this.labels, required this.emptyLabel});
+
+  final List<String> labels;
+  final String emptyLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final effectiveLabels = labels.isEmpty ? [emptyLabel] : labels;
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final label in effectiveLabels)
+          _InfoPill(
+            icon: labels.isEmpty
+                ? Icons.auto_awesome_outlined
+                : Icons.auto_awesome_rounded,
+            label: label,
+          ),
+      ],
     );
   }
 }
