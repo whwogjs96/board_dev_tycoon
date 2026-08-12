@@ -15,6 +15,7 @@ import '../../domain/services/developer_trait_effect_calculator.dart';
 import '../../domain/services/game_log_service.dart';
 import '../../domain/services/welfare_effect_calculator.dart';
 import '../../domain/use_cases/write_code_use_case.dart';
+import '../core/formatters/compact_number_formatter.dart';
 import 'workspace_ui_state.dart';
 
 class WorkspaceViewModel extends ChangeNotifier {
@@ -339,12 +340,7 @@ class WorkspaceViewModel extends ChangeNotifier {
     return '$sign${_formatNumber(value.abs())}/s';
   }
 
-  String _formatNumber(int value) {
-    return value.toString().replaceAllMapped(
-      RegExp(r'\B(?=(\d{3})+(?!\d))'),
-      (_) => ',',
-    );
-  }
+  String _formatNumber(int value) => formatCompactNumber(value);
 
   @override
   void dispose() {

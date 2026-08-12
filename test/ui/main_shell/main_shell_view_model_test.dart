@@ -38,11 +38,11 @@ void main() {
 
       final settlement = viewModel.offlineSettlement!;
       expect(settlement.durationLabel, '12시간까지만 정산됨');
-      expect(settlement.moneyDeltaLabel, '+3,200');
-      expect(settlement.operatingIncomeLabel, '+5,000');
-      expect(settlement.payrollPaidLabel, '-1,200');
+      expect(settlement.moneyDeltaLabel, '+3.2K');
+      expect(settlement.operatingIncomeLabel, '+5K');
+      expect(settlement.payrollPaidLabel, '-1.2K');
       expect(settlement.welfarePaidLabel, '-600');
-      expect(settlement.producedCodeLabel, '1,200');
+      expect(settlement.producedCodeLabel, '1.2K');
       expect(settlement.appliedCodeLabel, '300');
       expect(settlement.maintainedCodeLabel, '900');
       expect(settlement.payrollUnpaidLabel, '300');

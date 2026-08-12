@@ -217,7 +217,7 @@ void main() {
         '복지/장비 +10%',
         '인센티브 +50%',
       ]);
-      expect(developer.currentSalaryLabel, '6,800');
+      expect(developer.currentSalaryLabel, '6.8K');
       expect(developer.currentPayrollCostPerSecondLabel, '113/s');
       expect(developer.currentStressLabel, '100');
       expect(developer.payrollStatusLabel, '정상 지급 중');

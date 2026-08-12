@@ -14,6 +14,7 @@ import '../../domain/services/developer_trait_effect_calculator.dart';
 import '../../domain/services/game_log_service.dart';
 import '../../domain/services/offline_settlement_service.dart';
 import '../../domain/services/welfare_effect_calculator.dart';
+import '../core/formatters/compact_number_formatter.dart';
 import 'main_shell_ui_state.dart';
 
 class MainShellViewModel extends ChangeNotifier {
@@ -355,12 +356,7 @@ class MainShellViewModel extends ChangeNotifier {
     return '$sign${_formatNumber(value.abs())}';
   }
 
-  String _formatNumber(int value) {
-    return value.toString().replaceAllMapped(
-      RegExp(r'\B(?=(\d{3})+(?!\d))'),
-      (_) => ',',
-    );
-  }
+  String _formatNumber(int value) => formatCompactNumber(value);
 
   @override
   void dispose() {

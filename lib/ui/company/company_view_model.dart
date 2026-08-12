@@ -19,6 +19,7 @@ import '../../domain/use_cases/incentive_use_case.dart';
 import '../../domain/use_cases/welfare_activation_use_case.dart';
 import '../../domain/use_cases/welfare_purchase_use_case.dart';
 import '../../domain/use_cases/welfare_shutdown_priority_use_case.dart';
+import '../core/formatters/compact_number_formatter.dart';
 import 'company_ui_state.dart';
 
 class CompanyViewModel extends ChangeNotifier {
@@ -579,12 +580,7 @@ class CompanyViewModel extends ChangeNotifier {
     _notifyListeners();
   }
 
-  String _formatNumber(int value) {
-    return value.toString().replaceAllMapped(
-      RegExp(r'\B(?=(\d{3})+(?!\d))'),
-      (_) => ',',
-    );
-  }
+  String _formatNumber(int value) => formatCompactNumber(value);
 
   String _formatDuration(int totalSeconds) {
     final minutes = totalSeconds ~/ 60;

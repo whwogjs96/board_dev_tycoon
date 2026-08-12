@@ -12,6 +12,7 @@ import '../../domain/repositories/project_repository.dart';
 import '../../domain/services/game_log_service.dart';
 import '../../domain/use_cases/start_project_use_case.dart';
 import '../../domain/use_cases/terminate_operating_project_use_case.dart';
+import '../core/formatters/compact_number_formatter.dart';
 import 'projects_ui_state.dart';
 
 class ProjectsViewModel extends ChangeNotifier {
@@ -272,10 +273,5 @@ class ProjectsViewModel extends ChangeNotifier {
     };
   }
 
-  String _formatNumber(int value) {
-    return value.toString().replaceAllMapped(
-      RegExp(r'\B(?=(\d{3})+(?!\d))'),
-      (_) => ',',
-    );
-  }
+  String _formatNumber(int value) => formatCompactNumber(value);
 }
