@@ -3,17 +3,22 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../domain/models/equipment_item.dart';
+import '../../domain/models/developer.dart';
 import '../../domain/models/game_log_entry.dart';
 import '../../domain/models/game_session_state.dart';
 import '../../domain/models/incentive_item.dart';
 import '../../domain/models/welfare_effect.dart';
 import '../../domain/models/welfare_item.dart';
 import '../../domain/models/welfare_shutdown_priority.dart';
+import '../../domain/repositories/developer_repository.dart';
 import '../../domain/repositories/equipment_repository.dart';
 import '../../domain/repositories/game_session_repository.dart';
+import '../../domain/repositories/project_repository.dart';
 import '../../domain/repositories/welfare_repository.dart';
+import '../../domain/services/developer_trait_effect_calculator.dart';
 import '../../domain/services/game_log_service.dart';
 import '../../domain/services/unlock_condition_evaluator.dart';
+import '../../domain/services/welfare_effect_calculator.dart';
 import '../../domain/use_cases/equipment_use_cases.dart';
 import '../../domain/use_cases/incentive_use_case.dart';
 import '../../domain/use_cases/welfare_activation_use_case.dart';
@@ -26,6 +31,8 @@ class CompanyViewModel extends ChangeNotifier {
   CompanyViewModel(
     this._welfareRepository,
     this._equipmentRepository,
+    this._developerRepository,
+    this._projectRepository,
     this._unlockConditionEvaluator,
     this._gameSessionRepository,
     this._purchaseWelfareUseCase,
@@ -37,8 +44,11 @@ class CompanyViewModel extends ChangeNotifier {
     this._deactivateEquipmentUseCase,
     this._upgradeEquipmentUseCase,
     this._grantIncentiveUseCase, {
+    DeveloperTraitEffectCalculator developerTraitEffectCalculator =
+        const NoDeveloperTraitEffectCalculator(),
     GameLogService? gameLogService,
-  }) : _gameLogService = gameLogService,
+  }) : _developerTraitEffectCalculator = developerTraitEffectCalculator,
+       _gameLogService = gameLogService,
        _session = _gameSessionRepository.currentState {
     _sessionSubscription = _gameSessionRepository.stateChanges.listen(
       _onSessionChanged,
@@ -47,6 +57,8 @@ class CompanyViewModel extends ChangeNotifier {
 
   final WelfareRepository _welfareRepository;
   final EquipmentRepository _equipmentRepository;
+  final DeveloperRepository _developerRepository;
+  final ProjectRepository _projectRepository;
   final UnlockConditionEvaluator _unlockConditionEvaluator;
   final GameSessionRepository _gameSessionRepository;
   final PurchaseWelfareUseCase _purchaseWelfareUseCase;
@@ -58,6 +70,7 @@ class CompanyViewModel extends ChangeNotifier {
   final DeactivateEquipmentUseCase _deactivateEquipmentUseCase;
   final UpgradeEquipmentUseCase _upgradeEquipmentUseCase;
   final GrantIncentiveUseCase _grantIncentiveUseCase;
+  final DeveloperTraitEffectCalculator _developerTraitEffectCalculator;
   final GameLogService? _gameLogService;
 
   late GameSessionState _session;
@@ -242,10 +255,15 @@ class CompanyViewModel extends ChangeNotifier {
   }
 
   Future<void> _rebuildSuccessState() async {
+    final currentNetIncome = await _netIncomeForState(_session);
     _state = CompanyUiState(
       status: CompanyStatus.success,
       welfareItems: List.unmodifiable(
-        await Future.wait(_welfareItems.map(_mapWelfareItem)),
+        await Future.wait(
+          _welfareItems.map(
+            (item) => _mapWelfareItem(item, currentNetIncome: currentNetIncome),
+          ),
+        ),
       ),
       equipmentItems: List.unmodifiable(
         await Future.wait(_equipmentItems.map(_mapEquipmentItem)),
@@ -255,6 +273,8 @@ class CompanyViewModel extends ChangeNotifier {
       ),
       activeEffectSummaryLabels: _activeEffectSummaryLabels(),
       equipmentSummaryEffectLabels: _activeEquipmentSummaryEffectLabels(),
+      currentNetIncome: currentNetIncome,
+      currentNetIncomeLabel: _formatSignedPerSecond(currentNetIncome),
       totalWelfareScoreLabel: _formatNumber(_session.welfareScore),
       totalUpkeepCostLabel: _formatNumber(_activeUpkeepCostPerSecond()),
       activeEquipmentCountLabel: _formatNumber(
@@ -324,7 +344,10 @@ class CompanyViewModel extends ChangeNotifier {
     );
   }
 
-  Future<WelfareItemUiModel> _mapWelfareItem(WelfareItem item) async {
+  Future<WelfareItemUiModel> _mapWelfareItem(
+    WelfareItem item, {
+    required int currentNetIncome,
+  }) async {
     final isOwned = _session.ownedWelfareItemIds.contains(item.id);
     final isActive = _session.activeWelfareItemIds.contains(item.id);
     final unlockResult = await _unlockConditionEvaluator.evaluate(
@@ -334,6 +357,9 @@ class CompanyViewModel extends ChangeNotifier {
     final priority =
         _session.welfareShutdownPriorities[item.id] ??
         WelfareShutdownPriority.normal;
+    final activationNetIncome = isActive || !isOwned
+        ? currentNetIncome
+        : await _activationNetIncome(item);
     return WelfareItemUiModel(
       id: item.id,
       name: item.name,
@@ -341,6 +367,9 @@ class CompanyViewModel extends ChangeNotifier {
       purchaseCostLabel: _formatNumber(item.purchaseCost),
       welfareScoreLabel: _formatNumber(item.welfareScore),
       upkeepCostLabel: _formatNumber(item.upkeepCostPerSecond),
+      activationNetIncome: activationNetIncome,
+      activationNetIncomeLabel: _formatSignedPerSecond(activationNetIncome),
+      activationMakesDeficit: !isActive && activationNetIncome < 0,
       effectLabels: List.unmodifiable(item.effects.map(_effectLabel)),
       activeEffectLabels: List.unmodifiable(
         isActive
@@ -462,6 +491,155 @@ class CompanyViewModel extends ChangeNotifier {
     );
   }
 
+  Future<int> _activationNetIncome(WelfareItem item) {
+    final nextActiveWelfareItemIds = {
+      ..._session.activeWelfareItemIds,
+      item.id,
+    };
+    final nextState = _session.copyWith(
+      activeWelfareItemIds: nextActiveWelfareItemIds,
+      welfareScore: _welfareScoreForActiveWelfare(nextActiveWelfareItemIds),
+    );
+    return _netIncomeForState(nextState);
+  }
+
+  int _welfareScoreForActiveWelfare(Set<String> activeWelfareItemIds) {
+    var total = 0;
+    for (final item in _welfareItems) {
+      if (activeWelfareItemIds.contains(item.id)) {
+        total += item.welfareScore;
+      }
+    }
+    return total;
+  }
+
+  Future<int> _netIncomeForState(GameSessionState state) async {
+    final production = await _totalCodePerSecond(state);
+    final maintenance = await _totalMaintenanceCodePerSecond(state);
+    final maintainedCode = production.clamp(0, maintenance);
+    final income = await _operatingIncome(state, maintainedCode, maintenance);
+    final payrollExpense = await _payrollExpensePerSecond(state);
+    final welfareExpense = _welfareExpensePerSecond(state);
+    return income - payrollExpense - welfareExpense;
+  }
+
+  Future<int> _totalCodePerSecond(GameSessionState state) async {
+    var total = 0;
+    for (final developer in await _hiredDevelopers(state)) {
+      total += await _developerTraitEffectCalculator.codePerSecondFor(
+        developer,
+      );
+    }
+    final bonusPercent = _effectTotal(
+      WelfareEffectType.developerCodePercent,
+      state,
+    );
+    return applyPercentBonus(total, bonusPercent);
+  }
+
+  Future<int> _totalMaintenanceCodePerSecond(GameSessionState state) async {
+    if (state.runningProductCounts.isEmpty) {
+      return 0;
+    }
+    final products = await _projectRepository.getProductProjects();
+    final hiredDevelopers = await _hiredDevelopers(state);
+    var total = 0;
+    for (final project in products) {
+      final count = state.runningProductCount(project.id);
+      if (count <= 0) {
+        continue;
+      }
+      total += project.maintenanceCodePerSecond * count;
+    }
+    final reductionPercent = await _developerTraitEffectCalculator
+        .totalMaintenanceCodeReductionPercent(hiredDevelopers);
+    return applyPercentReduction(total, reductionPercent);
+  }
+
+  Future<int> _operatingIncome(
+    GameSessionState state,
+    int maintainedCode,
+    int maintenance,
+  ) async {
+    if (state.runningProductCounts.isEmpty) {
+      return 0;
+    }
+    final products = await _projectRepository.getProductProjects();
+    final hiredDevelopers = await _hiredDevelopers(state);
+    var potentialIncome = 0;
+    for (final project in products) {
+      final count = state.runningProductCount(project.id);
+      if (count <= 0) {
+        continue;
+      }
+      potentialIncome += project.incomePerSecond * count;
+    }
+    final incomeBonusPercent = await _developerTraitEffectCalculator
+        .totalOperatingIncomePercent(hiredDevelopers);
+    potentialIncome = applyPercentBonus(potentialIncome, incomeBonusPercent);
+    if (maintenance <= 0 || maintainedCode >= maintenance) {
+      return potentialIncome;
+    }
+    return potentialIncome * maintainedCode ~/ maintenance;
+  }
+
+  Future<int> _payrollExpensePerSecond(GameSessionState state) async {
+    var totalSalary = 0;
+    for (final developer in await _hiredDevelopers(state)) {
+      totalSalary += await _developerTraitEffectCalculator.salaryFor(developer);
+    }
+    return totalSalary ~/ 60;
+  }
+
+  Future<List<Developer>> _hiredDevelopers(GameSessionState state) async {
+    final result = <Developer>[];
+    for (final developerId in state.hiredDeveloperIds) {
+      final developer =
+          state.hiredDevelopers[developerId] ??
+          await _developerRepository.getDeveloperById(developerId);
+      if (developer != null) {
+        result.add(developer);
+      }
+    }
+    return result;
+  }
+
+  int _welfareExpensePerSecond(GameSessionState state) {
+    var total = 0;
+    for (final item in _welfareItems) {
+      if (state.activeWelfareItemIds.contains(item.id)) {
+        total += item.upkeepCostPerSecond;
+      }
+    }
+    return total;
+  }
+
+  int _effectTotal(WelfareEffectType type, GameSessionState state) {
+    var total = 0;
+    for (final item in _welfareItems) {
+      if (!state.activeWelfareItemIds.contains(item.id)) {
+        continue;
+      }
+      for (final effect in item.effects) {
+        if (effect.type == type) {
+          total += effect.value;
+        }
+      }
+    }
+    for (final item in _equipmentItems) {
+      if (!state.activeEquipmentItemIds.contains(item.id)) {
+        continue;
+      }
+      final level = state.equipmentLevels[item.id] ?? 1;
+      for (final effect in item.effects) {
+        if (effect.type == type) {
+          total += effect.value * level;
+        }
+      }
+    }
+    return total;
+  }
+
   String _purchaseMessage(PurchaseWelfareResult result) {
     return switch (result.status) {
       PurchaseWelfareStatus.purchased => '${result.item?.name ?? '복지'} 구매 완료',
@@ -570,6 +748,8 @@ class CompanyViewModel extends ChangeNotifier {
       incentiveItems: _state.incentiveItems,
       activeEffectSummaryLabels: _state.activeEffectSummaryLabels,
       equipmentSummaryEffectLabels: _state.equipmentSummaryEffectLabels,
+      currentNetIncome: _state.currentNetIncome,
+      currentNetIncomeLabel: _state.currentNetIncomeLabel,
       totalWelfareScoreLabel: _state.totalWelfareScoreLabel,
       totalUpkeepCostLabel: _state.totalUpkeepCostLabel,
       activeEquipmentCountLabel: _state.activeEquipmentCountLabel,
@@ -581,6 +761,11 @@ class CompanyViewModel extends ChangeNotifier {
   }
 
   String _formatNumber(int value) => formatCompactNumber(value);
+
+  String _formatSignedPerSecond(int value) {
+    final sign = value >= 0 ? '+' : '-';
+    return '$sign${_formatNumber(value.abs())}/s';
+  }
 
   String _formatDuration(int totalSeconds) {
     final minutes = totalSeconds ~/ 60;

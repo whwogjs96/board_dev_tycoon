@@ -103,6 +103,12 @@ class _CompanyScreenState extends State<CompanyScreen> {
   }
 
   Future<void> _setWelfareActive(WelfareItemUiModel item, bool active) async {
+    if (active && item.activationMakesDeficit) {
+      final confirmed = await _confirmDeficitWelfareActivation(item);
+      if (!confirmed || !mounted) {
+        return;
+      }
+    }
     final messenger = ScaffoldMessenger.of(context);
     if (active) {
       await widget.viewModel.activateWelfare(item.id);
@@ -117,6 +123,40 @@ class _CompanyScreenState extends State<CompanyScreen> {
         content: Text(widget.viewModel.state.noticeMessage ?? '복지 상태를 변경했습니다.'),
       ),
     );
+  }
+
+  Future<bool> _confirmDeficitWelfareActivation(WelfareItemUiModel item) async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('복지 활성화'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              item.name,
+              style: const TextStyle(fontWeight: FontWeight.w900),
+            ),
+            const SizedBox(height: 8),
+            Text('활성화하면 예상 순수익이 ${item.activationNetIncomeLabel}가 됩니다.'),
+            const SizedBox(height: 8),
+            const Text('돈이 부족해지면 복지가 자동 비활성화되거나 급여 체불이 발생할 수 있습니다.'),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('취소'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('그래도 활성화'),
+          ),
+        ],
+      ),
+    );
+    return result ?? false;
   }
 
   Future<void> _purchaseEquipment(EquipmentItemUiModel item) async {

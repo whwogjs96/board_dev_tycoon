@@ -1,4 +1,5 @@
 import 'package:board_dev_tycoon/data/repositories/in_memory_game_session_repository.dart';
+import 'package:board_dev_tycoon/domain/models/developer.dart';
 import 'package:board_dev_tycoon/domain/models/equipment_item.dart';
 import 'package:board_dev_tycoon/domain/models/game_session_state.dart';
 import 'package:board_dev_tycoon/domain/models/project.dart';
@@ -6,6 +7,7 @@ import 'package:board_dev_tycoon/domain/models/project_difficulty.dart';
 import 'package:board_dev_tycoon/domain/models/project_grade.dart';
 import 'package:board_dev_tycoon/domain/models/welfare_effect.dart';
 import 'package:board_dev_tycoon/domain/models/welfare_item.dart';
+import 'package:board_dev_tycoon/domain/repositories/developer_repository.dart';
 import 'package:board_dev_tycoon/domain/repositories/equipment_repository.dart';
 import 'package:board_dev_tycoon/domain/repositories/project_repository.dart';
 import 'package:board_dev_tycoon/domain/repositories/welfare_repository.dart';
@@ -172,6 +174,26 @@ void main() {
 
       context.dispose();
     });
+
+    test('복지 활성화 후 순수익이 음수이면 적자 전환으로 표시한다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          money: 2000,
+          ownedWelfareItemIds: const {'coffee_machine'},
+        ),
+      );
+
+      await context.viewModel.loadCompany();
+
+      final welfare = context.viewModel.state.welfareItems.singleWhere(
+        (item) => item.id == 'coffee_machine',
+      );
+      expect(welfare.activationNetIncome, -1);
+      expect(welfare.activationNetIncomeLabel, '-1/s');
+      expect(welfare.activationMakesDeficit, isTrue);
+
+      context.dispose();
+    });
   });
 }
 
@@ -180,12 +202,16 @@ final class _TestContext {
     session = InMemoryGameSessionRepository(initialState: initialState);
     final welfareRepository = _FakeWelfareRepository(_welfareItems);
     final equipmentRepository = _FakeEquipmentRepository(_equipmentItems);
+    final developerRepository = _FakeDeveloperRepository();
+    final projectRepository = _FakeProjectRepository(_projects);
     final unlockConditionEvaluator = UnlockConditionEvaluator(
-      _FakeProjectRepository(_projects),
+      projectRepository,
     );
     viewModel = CompanyViewModel(
       welfareRepository,
       equipmentRepository,
+      developerRepository,
+      projectRepository,
       unlockConditionEvaluator,
       session,
       PurchaseWelfareUseCase(
@@ -294,6 +320,17 @@ final class _FakeWelfareRepository implements WelfareRepository {
     }
     return null;
   }
+}
+
+final class _FakeDeveloperRepository implements DeveloperRepository {
+  const _FakeDeveloperRepository();
+
+  @override
+  Future<Developer?> getDeveloperById(String id) async => null;
+
+  @override
+  Future<List<Developer>> getDevelopers({bool forceRefresh = false}) async =>
+      const [];
 }
 
 final class _FakeEquipmentRepository implements EquipmentRepository {

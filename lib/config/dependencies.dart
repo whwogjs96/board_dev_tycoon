@@ -192,6 +192,8 @@ class AppDependencies {
     companyViewModel = CompanyViewModel(
       welfareRepository,
       equipmentRepository,
+      developerRepository,
+      projectRepository,
       unlockConditionEvaluator,
       gameSessionRepository,
       purchaseWelfareUseCase,
@@ -203,6 +205,7 @@ class AppDependencies {
       deactivateEquipmentUseCase,
       upgradeEquipmentUseCase,
       grantIncentiveUseCase,
+      developerTraitEffectCalculator: developerTraitEffectCalculator,
       gameLogService: gameLogService,
     );
     settingsViewModel = SettingsViewModel(gameSessionRepository);

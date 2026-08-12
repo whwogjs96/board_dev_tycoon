@@ -10,6 +10,8 @@ class CompanyUiState {
     this.incentiveItems = const [],
     this.activeEffectSummaryLabels = const [],
     this.equipmentSummaryEffectLabels = const [],
+    this.currentNetIncome = 0,
+    this.currentNetIncomeLabel = '+0/s',
     this.totalWelfareScoreLabel = '0',
     this.totalUpkeepCostLabel = '0',
     this.activeEquipmentCountLabel = '0',
@@ -26,6 +28,8 @@ class CompanyUiState {
   final List<IncentiveItemUiModel> incentiveItems;
   final List<String> activeEffectSummaryLabels;
   final List<String> equipmentSummaryEffectLabels;
+  final int currentNetIncome;
+  final String currentNetIncomeLabel;
   final String totalWelfareScoreLabel;
   final String totalUpkeepCostLabel;
   final String activeEquipmentCountLabel;
@@ -112,6 +116,9 @@ class WelfareItemUiModel {
     required this.purchaseCostLabel,
     required this.welfareScoreLabel,
     required this.upkeepCostLabel,
+    required this.activationNetIncome,
+    required this.activationNetIncomeLabel,
+    required this.activationMakesDeficit,
     required this.effectLabels,
     required this.activeEffectLabels,
     required this.activationDeltaLabels,
@@ -130,6 +137,9 @@ class WelfareItemUiModel {
   final String purchaseCostLabel;
   final String welfareScoreLabel;
   final String upkeepCostLabel;
+  final int activationNetIncome;
+  final String activationNetIncomeLabel;
+  final bool activationMakesDeficit;
   final List<String> effectLabels;
   final List<String> activeEffectLabels;
   final List<String> activationDeltaLabels;
