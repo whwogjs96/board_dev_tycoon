@@ -37,6 +37,9 @@ class ProjectListItemUiModel {
     this.showAction = true,
     this.showTerminateOperation = false,
     this.secondaryRewardLabel,
+    this.efficiencyLabel,
+    this.actualRewardLabel,
+    this.maintenanceInputLabel,
   });
 
   final String id;
@@ -48,6 +51,9 @@ class ProjectListItemUiModel {
   final String requiredCodeLabel;
   final String primaryRewardLabel;
   final String? secondaryRewardLabel;
+  final String? efficiencyLabel;
+  final String? actualRewardLabel;
+  final String? maintenanceInputLabel;
   final String requirementsLabel;
   final bool requiresTeam;
   final bool canStart;

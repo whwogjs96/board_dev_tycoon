@@ -177,6 +177,9 @@ class AppDependencies {
       gameSessionRepository,
       startProjectUseCase,
       terminateOperatingProjectUseCase,
+      developerRepository: developerRepository,
+      welfareEffectCalculator: welfareEffectCalculator,
+      developerTraitEffectCalculator: developerTraitEffectCalculator,
       gameLogService: gameLogService,
     );
     workspaceViewModel = WorkspaceViewModel(

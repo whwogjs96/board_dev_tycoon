@@ -306,6 +306,35 @@ class _ProjectListItem extends StatelessWidget {
                   _MetricText(icon: Icons.sync_rounded, label: label),
               ],
             ),
+            if (project.efficiencyLabel != null ||
+                project.actualRewardLabel != null ||
+                project.maintenanceInputLabel != null) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 14,
+                runSpacing: 6,
+                children: [
+                  if (project.efficiencyLabel case final label?)
+                    _MetricText(
+                      icon: Icons.speed_rounded,
+                      label: label,
+                      color: AppColors.progress,
+                    ),
+                  if (project.actualRewardLabel case final label?)
+                    _MetricText(
+                      icon: Icons.account_balance_wallet_outlined,
+                      label: label,
+                      color: AppColors.money,
+                    ),
+                  if (project.maintenanceInputLabel case final label?)
+                    _MetricText(
+                      icon: Icons.input_rounded,
+                      label: label,
+                      color: AppColors.code,
+                    ),
+                ],
+              ),
+            ],
             const SizedBox(height: 12),
             Container(
               width: double.infinity,

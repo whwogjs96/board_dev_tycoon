@@ -1,15 +1,22 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import '../../domain/models/developer.dart';
 import '../../domain/models/developer_part.dart';
 import '../../domain/models/game_log_entry.dart';
 import '../../domain/models/game_session_state.dart';
 import '../../domain/models/project.dart';
 import '../../domain/models/project_difficulty.dart';
+import '../../domain/models/welfare_effect.dart';
+import '../../domain/repositories/developer_repository.dart';
 import '../../domain/repositories/game_session_repository.dart';
 import '../../domain/repositories/project_repository.dart';
+import '../../domain/services/developer_trait_effect_calculator.dart';
 import '../../domain/services/game_log_service.dart';
+import '../../domain/services/welfare_effect_calculator.dart';
+import '../../domain/use_cases/incentive_use_case.dart';
 import '../../domain/use_cases/start_project_use_case.dart';
 import '../../domain/use_cases/terminate_operating_project_use_case.dart';
 import '../core/formatters/compact_number_formatter.dart';
@@ -21,8 +28,16 @@ class ProjectsViewModel extends ChangeNotifier {
     this._gameSessionRepository,
     this._startProjectUseCase,
     this._terminateOperatingProjectUseCase, {
+    DeveloperRepository? developerRepository,
+    WelfareEffectCalculator welfareEffectCalculator =
+        const NoWelfareEffectCalculator(),
+    DeveloperTraitEffectCalculator developerTraitEffectCalculator =
+        const NoDeveloperTraitEffectCalculator(),
     GameLogService? gameLogService,
-  }) : _gameLogService = gameLogService {
+  }) : _developerRepository = developerRepository,
+       _welfareEffectCalculator = welfareEffectCalculator,
+       _developerTraitEffectCalculator = developerTraitEffectCalculator,
+       _gameLogService = gameLogService {
     _sessionSubscription = _gameSessionRepository.stateChanges.listen(
       _onSessionChanged,
     );
@@ -32,6 +47,9 @@ class ProjectsViewModel extends ChangeNotifier {
   final GameSessionRepository _gameSessionRepository;
   final StartProjectUseCase _startProjectUseCase;
   final TerminateOperatingProjectUseCase _terminateOperatingProjectUseCase;
+  final DeveloperRepository? _developerRepository;
+  final WelfareEffectCalculator _welfareEffectCalculator;
+  final DeveloperTraitEffectCalculator _developerTraitEffectCalculator;
   final GameLogService? _gameLogService;
 
   late final StreamSubscription<GameSessionState> _sessionSubscription;
@@ -55,7 +73,7 @@ class ProjectsViewModel extends ChangeNotifier {
       _projects = await _projectRepository.getProjects(
         forceRefresh: forceRefresh,
       );
-      _rebuildSuccessState(_gameSessionRepository.currentState);
+      await _rebuildSuccessState(_gameSessionRepository.currentState);
     } on Object {
       _state = const ProjectsUiState(
         status: ProjectsStatus.error,
@@ -101,11 +119,11 @@ class ProjectsViewModel extends ChangeNotifier {
     if (_state.status != ProjectsStatus.success) {
       return;
     }
-    _rebuildSuccessState(session);
-    _notifyListeners();
+    unawaited(_rebuildSuccessState(session));
   }
 
-  void _rebuildSuccessState(GameSessionState session) {
+  Future<void> _rebuildSuccessState(GameSessionState session) async {
+    final operatingSummary = await _operatingSummary(session);
     final outsourceProjects = _projects
         .whereType<OutsourceProject>()
         .map((project) => _mapOutsourceProject(project, session))
@@ -121,6 +139,7 @@ class ProjectsViewModel extends ChangeNotifier {
           (project) => _mapOperatingProject(
             project,
             session.runningProductCount(project.id),
+            operatingSummary,
           ),
         )
         .toList(growable: false);
@@ -131,6 +150,7 @@ class ProjectsViewModel extends ChangeNotifier {
       productProjects: List.unmodifiable(productProjects),
       operatingProjects: List.unmodifiable(operatingProjects),
     );
+    _notifyListeners();
   }
 
   @override
@@ -205,7 +225,23 @@ class ProjectsViewModel extends ChangeNotifier {
   ProjectListItemUiModel _mapOperatingProject(
     ProductProject project,
     int count,
+    _OperatingSummary summary,
   ) {
+    final baseMaintenance = project.maintenanceCodePerSecond * count;
+    final requiredMaintenance = applyPercentReduction(
+      baseMaintenance,
+      summary.maintenanceReductionPercent,
+    );
+    final potentialIncome = applyPercentBonus(
+      project.incomePerSecond * count,
+      summary.incomeBonusPercent,
+    );
+    final maintainedCode = summary.maintainedCodeFor(requiredMaintenance);
+    final actualIncome = summary.incomeFor(
+      requiredCode: requiredMaintenance,
+      potentialIncome: potentialIncome,
+      maintainedCode: maintainedCode,
+    );
     return ProjectListItemUiModel(
       id: project.id,
       name: project.name,
@@ -218,6 +254,10 @@ class ProjectsViewModel extends ChangeNotifier {
           '총 수익 +${_formatNumber(project.incomePerSecond * count)}/s',
       secondaryRewardLabel:
           '총 유지 ${_formatNumber(project.maintenanceCodePerSecond * count)} 코드/s',
+      efficiencyLabel: '수익 효율 ${summary.efficiencyPercent}%',
+      actualRewardLabel: '실제 +${_formatNumber(actualIncome)}/s',
+      maintenanceInputLabel:
+          '유지 ${_formatNumber(maintainedCode)}/${_formatNumber(requiredMaintenance)} 코드/s',
       requirementsLabel: '동일 프로젝트 $count개 운영 중',
       requiresTeam: false,
       canStart: false,
@@ -226,6 +266,87 @@ class ProjectsViewModel extends ChangeNotifier {
       showAction: false,
       showTerminateOperation: true,
     );
+  }
+
+  Future<_OperatingSummary> _operatingSummary(GameSessionState session) async {
+    if (session.runningProductCounts.isEmpty) {
+      return const _OperatingSummary.empty();
+    }
+
+    final hiredDevelopers = await _hiredDevelopers(session);
+    final maintenanceReductionPercent = await _developerTraitEffectCalculator
+        .totalMaintenanceCodeReductionPercent(hiredDevelopers);
+    final incomeBonusPercent = await _developerTraitEffectCalculator
+        .totalOperatingIncomePercent(hiredDevelopers);
+    var requiredCode = 0;
+    var potentialIncome = 0;
+    for (final project in _projects.whereType<ProductProject>()) {
+      final count = session.runningProductCount(project.id);
+      if (count <= 0) {
+        continue;
+      }
+      requiredCode += project.maintenanceCodePerSecond * count;
+      potentialIncome += project.incomePerSecond * count;
+    }
+    requiredCode = applyPercentReduction(
+      requiredCode,
+      maintenanceReductionPercent,
+    );
+    potentialIncome = applyPercentBonus(potentialIncome, incomeBonusPercent);
+
+    final producedCode = await _totalCodePerSecond(session, hiredDevelopers);
+    return _OperatingSummary(
+      requiredCode: requiredCode,
+      potentialIncome: potentialIncome,
+      producedCode: producedCode,
+      maintenanceReductionPercent: maintenanceReductionPercent,
+      incomeBonusPercent: incomeBonusPercent,
+    );
+  }
+
+  Future<int> _totalCodePerSecond(
+    GameSessionState session,
+    List<Developer> hiredDevelopers,
+  ) async {
+    var total = 0;
+    for (final developer in hiredDevelopers) {
+      total += await _developerTraitEffectCalculator.codePerSecondFor(
+        developer,
+      );
+    }
+    final welfarePercent = await _welfareEffectCalculator.totalPercent(
+      WelfareEffectType.developerCodePercent,
+    );
+    final welfareAdjusted = applyPercentBonus(total, welfarePercent);
+    return applyPercentBonus(
+      welfareAdjusted,
+      _activeDeveloperCodePercent(session),
+    );
+  }
+
+  Future<List<Developer>> _hiredDevelopers(GameSessionState session) async {
+    final result = <Developer>[];
+    for (final developerId in session.hiredDeveloperIds) {
+      final developer =
+          session.hiredDevelopers[developerId] ??
+          await _developerRepository?.getDeveloperById(developerId);
+      if (developer != null) {
+        result.add(developer);
+      }
+    }
+    return result;
+  }
+
+  int _activeDeveloperCodePercent(GameSessionState session) {
+    var percent = 0;
+    for (final activeIncentive in session.activeIncentives.values) {
+      final item = incentiveItemById(activeIncentive.id);
+      if (item == null) {
+        continue;
+      }
+      percent = max(percent, item.developerCodePercent);
+    }
+    return percent;
   }
 
   String _requiredPartsLabel(Map<DeveloperPart, int> requiredParts) {
@@ -274,4 +395,57 @@ class ProjectsViewModel extends ChangeNotifier {
   }
 
   String _formatNumber(int value) => formatCompactNumber(value);
+}
+
+class _OperatingSummary {
+  const _OperatingSummary({
+    required this.requiredCode,
+    required this.potentialIncome,
+    required this.producedCode,
+    required this.maintenanceReductionPercent,
+    required this.incomeBonusPercent,
+  });
+
+  const _OperatingSummary.empty()
+    : requiredCode = 0,
+      potentialIncome = 0,
+      producedCode = 0,
+      maintenanceReductionPercent = 0,
+      incomeBonusPercent = 0;
+
+  final int requiredCode;
+  final int potentialIncome;
+  final int producedCode;
+  final int maintenanceReductionPercent;
+  final int incomeBonusPercent;
+
+  int get maintainedCode => producedCode.clamp(0, requiredCode);
+
+  int get efficiencyPercent {
+    if (requiredCode <= 0) {
+      return 100;
+    }
+    return (maintainedCode * 100) ~/ requiredCode;
+  }
+
+  int maintainedCodeFor(int projectRequiredCode) {
+    if (requiredCode <= 0 || projectRequiredCode <= 0) {
+      return 0;
+    }
+    if (maintainedCode >= requiredCode) {
+      return projectRequiredCode;
+    }
+    return projectRequiredCode * maintainedCode ~/ requiredCode;
+  }
+
+  int incomeFor({
+    required int requiredCode,
+    required int potentialIncome,
+    required int maintainedCode,
+  }) {
+    if (requiredCode <= 0 || maintainedCode >= requiredCode) {
+      return potentialIncome;
+    }
+    return potentialIncome * maintainedCode ~/ requiredCode;
+  }
 }

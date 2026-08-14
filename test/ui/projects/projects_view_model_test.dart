@@ -56,6 +56,7 @@ void main() {
           runningProductCounts: const {'todo_saas': 3},
         ),
       );
+      await Future<void>.delayed(Duration.zero);
 
       expect(viewModel.state.outsourceProjects, hasLength(1));
       expect(viewModel.state.outsourceProjects.single.actionLabel, '다시 수주');
@@ -69,6 +70,18 @@ void main() {
       expect(
         viewModel.state.operatingProjects.single.primaryRewardLabel,
         '총 수익 +75/s',
+      );
+      expect(
+        viewModel.state.operatingProjects.single.efficiencyLabel,
+        '수익 효율 0%',
+      );
+      expect(
+        viewModel.state.operatingProjects.single.actualRewardLabel,
+        '실제 +0/s',
+      );
+      expect(
+        viewModel.state.operatingProjects.single.maintenanceInputLabel,
+        '유지 0/75 코드/s',
       );
 
       viewModel.dispose();
@@ -88,6 +101,7 @@ void main() {
       await viewModel.loadProjects();
 
       final terminated = await viewModel.terminateOperatingProject('todo_saas');
+      await Future<void>.delayed(Duration.zero);
 
       expect(terminated, isTrue);
       expect(
@@ -120,10 +134,35 @@ void main() {
           },
         ),
       );
+      await Future<void>.delayed(Duration.zero);
 
       final product = viewModel.state.productProjects.single;
       expect(product.canStart, isTrue);
       expect(product.actionLabel, '개발 시작');
+
+      viewModel.dispose();
+      context.gameSessionRepository.dispose();
+    });
+
+    test('운영 프로젝트에 실제 코드 투입 기준 효율과 수익을 표시한다', () async {
+      final repository = _FakeProjectRepository(
+        onGetProjects: (_) async => _projects,
+      );
+      final context = _TestContext(repository);
+      final viewModel = context.viewModel;
+
+      context.gameSessionRepository.save(
+        GameSessionState(
+          runningProductCounts: const {'todo_saas': 3},
+          hiredDevelopers: {_efficientDeveloper.id: _efficientDeveloper},
+        ),
+      );
+      await viewModel.loadProjects();
+
+      final operatingProject = viewModel.state.operatingProjects.single;
+      expect(operatingProject.efficiencyLabel, '수익 효율 66%');
+      expect(operatingProject.actualRewardLabel, '실제 +50/s');
+      expect(operatingProject.maintenanceInputLabel, '유지 50/75 코드/s');
 
       viewModel.dispose();
       context.gameSessionRepository.dispose();
@@ -182,6 +221,11 @@ final class _TestContext {
         projectRepository,
         gameSessionRepository,
       ),
+      developerRepository: _FakeDeveloperRepository([
+        _webDeveloper,
+        _serverDeveloper,
+        _efficientDeveloper,
+      ]),
     );
   }
 
@@ -251,6 +295,17 @@ final _serverDeveloper = Developer(
   salary: 120,
   stress: 0,
   hireCost: 360,
+);
+
+final _efficientDeveloper = Developer(
+  id: 'efficient_developer',
+  name: '박효율',
+  grade: DeveloperGrade.c,
+  parts: const {DeveloperPart.web, DeveloperPart.server},
+  codePerSecond: 50,
+  salary: 600,
+  stress: 10,
+  hireCost: 1200,
 );
 
 final class _FakeProjectRepository implements ProjectRepository {
