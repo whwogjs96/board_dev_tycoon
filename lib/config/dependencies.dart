@@ -252,6 +252,15 @@ class AppDependencies {
     return const OfflineSettlementResult.skipped();
   }
 
+  Future<void> restoreGameSessionAndStartRuntime() async {
+    try {
+      final result = await restoreGameSession();
+      mainShellViewModel.showOfflineSettlement(result);
+    } finally {
+      startRuntimeServices();
+    }
+  }
+
   void startRuntimeServices() {
     autoCodeProductionService.start();
     economyExpenseSettlementService.start();
