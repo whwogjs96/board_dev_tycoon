@@ -95,6 +95,7 @@ void main() {
       await _pumpAsync();
 
       expect(context.viewModel.riskLevel, HeaderRiskLevel.danger);
+      expect(context.viewModel.riskType, HeaderRiskType.resignation);
       expect(context.viewModel.riskLabel, '퇴사 위험 1명');
       expect(context.viewModel.riskDetailLabel, '최단 45초');
       expect(context.viewModel.riskTargetTabIndex, 2);

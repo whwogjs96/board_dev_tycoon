@@ -144,7 +144,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
                   riskDetailLabel: widget.viewModel.riskDetailLabel,
                   onRiskPressed: riskTargetTabIndex == null
                       ? null
-                      : () => widget.viewModel.selectTab(riskTargetTabIndex),
+                      : _showRiskDetailsDialog,
                   logs: widget.viewModel.logs,
                 ),
                 Expanded(
@@ -217,6 +217,92 @@ class _MainShellScreenState extends State<MainShellScreen> {
       3 => CompanyScreen(viewModel: widget.companyViewModel),
       4 => SettingsScreen(viewModel: widget.settingsViewModel),
       _ => const SizedBox.shrink(),
+    };
+  }
+
+  Future<void> _showRiskDetailsDialog() async {
+    final targetTabIndex = widget.viewModel.riskTargetTabIndex;
+    if (targetTabIndex == null) {
+      return;
+    }
+
+    final riskType = widget.viewModel.riskType;
+    final color = _riskDialogColor(widget.viewModel.riskLevel);
+    final shouldMove = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(_riskDialogIcon(widget.viewModel.riskLevel), color: color),
+            const SizedBox(width: 8),
+            Expanded(child: Text(widget.viewModel.riskLabel)),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              widget.viewModel.riskDetailLabel,
+              style: TextStyle(color: color, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 12),
+            Text(_riskDialogMessage(riskType)),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('닫기'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(_riskActionLabel(riskType)),
+          ),
+        ],
+      ),
+    );
+
+    if (shouldMove == true && mounted) {
+      widget.viewModel.selectTab(targetTabIndex);
+    }
+  }
+
+  String _riskDialogMessage(HeaderRiskType type) {
+    return switch (type) {
+      HeaderRiskType.resignation =>
+        '체불이 오래 이어져 직원 퇴사 카운트다운이 진행 중입니다. 밀린 월급을 지급하거나 인건비 구조를 확인하세요.',
+      HeaderRiskType.payrollDebt =>
+        '일부 직원에게 월급이 밀리고 있습니다. 체불이 커지면 퇴사 위험으로 이어질 수 있습니다.',
+      HeaderRiskType.deficit => '초당 순수익이 음수입니다. 운영 수익보다 인건비나 복지 유지비 지출이 더 큽니다.',
+      HeaderRiskType.maintenanceShortage =>
+        '운영 프로젝트 유지에 필요한 코드가 부족합니다. 유지 코드가 부족하면 운영 수익이 비율대로 줄어듭니다.',
+      HeaderRiskType.stable => '현재 즉시 대응해야 할 위험이 없습니다.',
+    };
+  }
+
+  String _riskActionLabel(HeaderRiskType type) {
+    return switch (type) {
+      HeaderRiskType.resignation || HeaderRiskType.payrollDebt => '개발자 보기',
+      HeaderRiskType.deficit => '회사 보기',
+      HeaderRiskType.maintenanceShortage => '작업실 보기',
+      HeaderRiskType.stable => '확인',
+    };
+  }
+
+  IconData _riskDialogIcon(HeaderRiskLevel level) {
+    return switch (level) {
+      HeaderRiskLevel.danger => Icons.error_outline_rounded,
+      HeaderRiskLevel.warning => Icons.warning_amber_rounded,
+      HeaderRiskLevel.stable => Icons.check_circle_outline_rounded,
+    };
+  }
+
+  Color _riskDialogColor(HeaderRiskLevel level) {
+    return switch (level) {
+      HeaderRiskLevel.danger => AppColors.danger,
+      HeaderRiskLevel.warning => AppColors.warning,
+      HeaderRiskLevel.stable => AppColors.code,
     };
   }
 

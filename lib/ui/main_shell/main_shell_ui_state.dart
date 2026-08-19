@@ -2,6 +2,14 @@ import '../../domain/models/game_log_entry.dart';
 
 enum HeaderRiskLevel { stable, warning, danger }
 
+enum HeaderRiskType {
+  stable,
+  resignation,
+  payrollDebt,
+  deficit,
+  maintenanceShortage,
+}
+
 class OfflineSettlementUiModel {
   const OfflineSettlementUiModel({
     required this.id,

@@ -54,6 +54,7 @@ class MainShellViewModel extends ChangeNotifier {
   int _welfareScore = 0;
   int _payrollExpense = 0;
   HeaderRiskLevel _riskLevel = HeaderRiskLevel.stable;
+  HeaderRiskType _riskType = HeaderRiskType.stable;
   String _riskLabel = '안정';
   String _riskDetailLabel = '위험 없음';
   int? _riskTargetTabIndex;
@@ -69,6 +70,7 @@ class MainShellViewModel extends ChangeNotifier {
   String get welfareScoreLabel => _formatNumber(_welfareScore);
   String get payrollExpenseLabel => '-${_formatNumber(_payrollExpense)}/s';
   HeaderRiskLevel get riskLevel => _riskLevel;
+  HeaderRiskType get riskType => _riskType;
   String get riskLabel => _riskLabel;
   String get riskDetailLabel => _riskDetailLabel;
   int? get riskTargetTabIndex => _riskTargetTabIndex;
@@ -146,6 +148,7 @@ class MainShellViewModel extends ChangeNotifier {
         _welfareScore != session.welfareScore ||
         _payrollExpense != payrollExpense ||
         _riskLevel != risk.level ||
+        _riskType != risk.type ||
         _riskLabel != risk.label ||
         _riskDetailLabel != risk.detailLabel ||
         _riskTargetTabIndex != risk.targetTabIndex ||
@@ -160,6 +163,7 @@ class MainShellViewModel extends ChangeNotifier {
     _welfareScore = session.welfareScore;
     _payrollExpense = payrollExpense;
     _riskLevel = risk.level;
+    _riskType = risk.type;
     _riskLabel = risk.label;
     _riskDetailLabel = risk.detailLabel;
     _riskTargetTabIndex = risk.targetTabIndex;
@@ -320,6 +324,7 @@ class MainShellViewModel extends ChangeNotifier {
           .reduce((a, b) => a < b ? a : b);
       return _HeaderRiskSummary(
         level: HeaderRiskLevel.danger,
+        type: HeaderRiskType.resignation,
         label: '퇴사 위험 $resignationRiskCount명',
         detailLabel: '최단 ${_formatDuration(shortestCountdown)}',
         targetTabIndex: 2,
@@ -336,6 +341,7 @@ class MainShellViewModel extends ChangeNotifier {
       );
       return _HeaderRiskSummary(
         level: HeaderRiskLevel.warning,
+        type: HeaderRiskType.payrollDebt,
         label: '체불 $payrollDebtCount명',
         detailLabel: '${_formatNumber(totalDebt)}원 밀림',
         targetTabIndex: 2,
@@ -345,6 +351,7 @@ class MainShellViewModel extends ChangeNotifier {
     if (netIncome < 0) {
       return _HeaderRiskSummary(
         level: HeaderRiskLevel.danger,
+        type: HeaderRiskType.deficit,
         label: '적자 ${_formatNumber(netIncome.abs())}/s',
         detailLabel: '자금 감소 중',
         targetTabIndex: 3,
@@ -355,6 +362,7 @@ class MainShellViewModel extends ChangeNotifier {
       final shortage = maintenance - production;
       return _HeaderRiskSummary(
         level: HeaderRiskLevel.warning,
+        type: HeaderRiskType.maintenanceShortage,
         label: '유지 부족 ${_formatNumber(shortage)}/s',
         detailLabel: '운영 수익 감소',
         targetTabIndex: 0,
@@ -363,6 +371,7 @@ class MainShellViewModel extends ChangeNotifier {
 
     return const _HeaderRiskSummary(
       level: HeaderRiskLevel.stable,
+      type: HeaderRiskType.stable,
       label: '안정',
       detailLabel: '위험 없음',
       targetTabIndex: null,
@@ -468,12 +477,14 @@ class MainShellViewModel extends ChangeNotifier {
 class _HeaderRiskSummary {
   const _HeaderRiskSummary({
     required this.level,
+    required this.type,
     required this.label,
     required this.detailLabel,
     required this.targetTabIndex,
   });
 
   final HeaderRiskLevel level;
+  final HeaderRiskType type;
   final String label;
   final String detailLabel;
   final int? targetTabIndex;

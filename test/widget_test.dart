@@ -1,5 +1,10 @@
 import 'package:board_dev_tycoon/main.dart';
 import 'package:board_dev_tycoon/config/dependencies.dart';
+import 'package:board_dev_tycoon/domain/models/developer.dart';
+import 'package:board_dev_tycoon/domain/models/developer_grade.dart';
+import 'package:board_dev_tycoon/domain/models/developer_part.dart';
+import 'package:board_dev_tycoon/domain/models/game_session_state.dart';
+import 'package:board_dev_tycoon/domain/models/payroll_debt_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -65,7 +70,49 @@ void main() {
 
     await _disposeApp(tester);
   });
+
+  testWidgets('위험 배너는 상세 다이얼로그를 띄우고 관련 탭으로 이동한다', (tester) async {
+    final dependencies = await _pumpApp(tester);
+
+    dependencies.gameSessionRepository.save(
+      GameSessionState(
+        money: 1000,
+        hiredDevelopers: {_riskDeveloper.id: _riskDeveloper},
+        payrollDebts: const {
+          'risk_developer': PayrollDebtState(
+            unpaidAmount: 500,
+            resignationCountdownSeconds: 45,
+          ),
+        },
+      ),
+    );
+    await _pumpUntilFound(tester, find.text('퇴사 위험 1명'));
+
+    await tester.tap(find.text('퇴사 위험 1명'));
+    await _pumpUntilFound(tester, find.text('최단 45초'));
+
+    expect(find.textContaining('퇴사 카운트다운'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, '개발자 보기'));
+    await _pumpFrames(tester);
+    await _pumpUntilFound(tester, find.text('재직자 1'));
+
+    expect(find.text('재직자 1'), findsOneWidget);
+
+    await _disposeApp(tester);
+  });
 }
+
+final _riskDeveloper = Developer(
+  id: 'risk_developer',
+  name: '김위험',
+  grade: DeveloperGrade.d,
+  parts: const {DeveloperPart.web},
+  codePerSecond: 5,
+  salary: 600,
+  stress: 0,
+  hireCost: 300,
+);
 
 Future<AppDependencies> _pumpApp(WidgetTester tester) async {
   await tester.pumpWidget(const SizedBox.shrink());
