@@ -11,6 +11,10 @@ class CompanyHeader extends StatelessWidget {
     required this.netIncomeLabel,
     required this.welfareScoreLabel,
     required this.payrollExpenseLabel,
+    required this.riskLevel,
+    required this.riskLabel,
+    required this.riskDetailLabel,
+    this.onRiskPressed,
     required this.logs,
   });
 
@@ -18,6 +22,10 @@ class CompanyHeader extends StatelessWidget {
   final String netIncomeLabel;
   final String welfareScoreLabel;
   final String payrollExpenseLabel;
+  final HeaderRiskLevel riskLevel;
+  final String riskLabel;
+  final String riskDetailLabel;
+  final VoidCallback? onRiskPressed;
   final List<GameLogUiModel> logs;
 
   @override
@@ -85,6 +93,10 @@ class CompanyHeader extends StatelessWidget {
               netIncomeLabel: netIncomeLabel,
               welfareScoreLabel: welfareScoreLabel,
               payrollExpenseLabel: payrollExpenseLabel,
+              riskLevel: riskLevel,
+              riskLabel: riskLabel,
+              riskDetailLabel: riskDetailLabel,
+              onRiskPressed: onRiskPressed,
             ),
           ),
           const Divider(),
@@ -245,57 +257,190 @@ class _StatusStrip extends StatelessWidget {
     required this.netIncomeLabel,
     required this.welfareScoreLabel,
     required this.payrollExpenseLabel,
+    required this.riskLevel,
+    required this.riskLabel,
+    required this.riskDetailLabel,
+    required this.onRiskPressed,
   });
 
   final String moneyLabel;
   final String netIncomeLabel;
   final String welfareScoreLabel;
   final String payrollExpenseLabel;
+  final HeaderRiskLevel riskLevel;
+  final String riskLabel;
+  final String riskDetailLabel;
+  final VoidCallback? onRiskPressed;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return Column(
       children: [
-        Expanded(
-          child: _StatusItem(
-            icon: Icons.paid_outlined,
-            label: '보유 자금',
-            value: moneyLabel,
-            color: AppColors.money,
-          ),
+        _RiskBanner(
+          level: riskLevel,
+          label: riskLabel,
+          detailLabel: riskDetailLabel,
+          onPressed: onRiskPressed,
         ),
-        _StatusDivider(),
-        Expanded(
-          child: _StatusItem(
-            icon: Icons.trending_up_rounded,
-            label: '순수익',
-            value: netIncomeLabel,
-            color: netIncomeLabel.startsWith('-')
-                ? AppColors.danger
-                : AppColors.code,
-          ),
-        ),
-        _StatusDivider(),
-        Expanded(
-          child: _StatusItem(
-            icon: Icons.sentiment_satisfied_alt_rounded,
-            label: '복지',
-            value: welfareScoreLabel,
-            color: AppColors.welfare,
-          ),
-        ),
-        _StatusDivider(),
-        Expanded(
-          child: _StatusItem(
-            icon: Icons.schedule_rounded,
-            label: '월급',
-            value: payrollExpenseLabel,
-            color: AppColors.warning,
-          ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: _StatusItem(
+                icon: Icons.paid_outlined,
+                label: '보유 자금',
+                value: moneyLabel,
+                color: AppColors.money,
+              ),
+            ),
+            _StatusDivider(),
+            Expanded(
+              child: _StatusItem(
+                icon: Icons.trending_up_rounded,
+                label: '순수익',
+                value: netIncomeLabel,
+                color: netIncomeLabel.startsWith('-')
+                    ? AppColors.danger
+                    : AppColors.code,
+              ),
+            ),
+            _StatusDivider(),
+            Expanded(
+              child: _StatusItem(
+                icon: Icons.sentiment_satisfied_alt_rounded,
+                label: '복지',
+                value: welfareScoreLabel,
+                color: AppColors.welfare,
+              ),
+            ),
+            _StatusDivider(),
+            Expanded(
+              child: _StatusItem(
+                icon: Icons.schedule_rounded,
+                label: '월급',
+                value: payrollExpenseLabel,
+                color: AppColors.warning,
+              ),
+            ),
+          ],
         ),
       ],
     );
   }
+}
+
+class _RiskBanner extends StatelessWidget {
+  const _RiskBanner({
+    required this.level,
+    required this.label,
+    required this.detailLabel,
+    required this.onPressed,
+  });
+
+  final HeaderRiskLevel level;
+  final String label;
+  final String detailLabel;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = _riskStyle(level);
+    return Semantics(
+      button: onPressed != null,
+      label: '위험 상태 $label $detailLabel',
+      child: Material(
+        color: style.backgroundColor,
+        borderRadius: BorderRadius.circular(8),
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: style.borderColor),
+            ),
+            child: Row(
+              children: [
+                Icon(style.icon, size: 18, color: style.foregroundColor),
+                const SizedBox(width: 8),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: style.foregroundColor,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    detailLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                if (onPressed != null) ...[
+                  const SizedBox(width: 6),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: AppColors.textSecondary,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  _RiskStyle _riskStyle(HeaderRiskLevel level) {
+    return switch (level) {
+      HeaderRiskLevel.danger => const _RiskStyle(
+        icon: Icons.error_outline_rounded,
+        foregroundColor: AppColors.danger,
+        backgroundColor: Color(0xFFFFEEEE),
+        borderColor: Color(0xFFF4C3C5),
+      ),
+      HeaderRiskLevel.warning => const _RiskStyle(
+        icon: Icons.warning_amber_rounded,
+        foregroundColor: AppColors.warning,
+        backgroundColor: Color(0xFFFFF3E8),
+        borderColor: Color(0xFFF7D3B8),
+      ),
+      HeaderRiskLevel.stable => const _RiskStyle(
+        icon: Icons.check_circle_outline_rounded,
+        foregroundColor: AppColors.code,
+        backgroundColor: Color(0xFFEAF7F3),
+        borderColor: Color(0xFFC5E8DC),
+      ),
+    };
+  }
+}
+
+class _RiskStyle {
+  const _RiskStyle({
+    required this.icon,
+    required this.foregroundColor,
+    required this.backgroundColor,
+    required this.borderColor,
+  });
+
+  final IconData icon;
+  final Color foregroundColor;
+  final Color backgroundColor;
+  final Color borderColor;
 }
 
 class _StatusItem extends StatelessWidget {

@@ -1,5 +1,7 @@
 import '../../domain/models/game_log_entry.dart';
 
+enum HeaderRiskLevel { stable, warning, danger }
+
 class OfflineSettlementUiModel {
   const OfflineSettlementUiModel({
     required this.id,

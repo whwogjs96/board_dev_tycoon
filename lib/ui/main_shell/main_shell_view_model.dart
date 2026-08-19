@@ -53,6 +53,10 @@ class MainShellViewModel extends ChangeNotifier {
   int _netIncome = 0;
   int _welfareScore = 0;
   int _payrollExpense = 0;
+  HeaderRiskLevel _riskLevel = HeaderRiskLevel.stable;
+  String _riskLabel = '안정';
+  String _riskDetailLabel = '위험 없음';
+  int? _riskTargetTabIndex;
   List<GameLogUiModel> _logs = const [];
   OfflineSettlementUiModel? _offlineSettlement;
   bool _welfareAutoDisableNotificationsEnabled = true;
@@ -64,6 +68,10 @@ class MainShellViewModel extends ChangeNotifier {
   String get netIncomeLabel => _formatSignedPerSecond(_netIncome);
   String get welfareScoreLabel => _formatNumber(_welfareScore);
   String get payrollExpenseLabel => '-${_formatNumber(_payrollExpense)}/s';
+  HeaderRiskLevel get riskLevel => _riskLevel;
+  String get riskLabel => _riskLabel;
+  String get riskDetailLabel => _riskDetailLabel;
+  int? get riskTargetTabIndex => _riskTargetTabIndex;
   List<GameLogUiModel> get logs => _logs;
   int get logCount => _logs.length;
   OfflineSettlementUiModel? get offlineSettlement => _offlineSettlement;
@@ -122,6 +130,12 @@ class MainShellViewModel extends ChangeNotifier {
     final payrollExpense = await _payrollExpensePerSecond(session);
     final welfareExpense = await _welfareExpensePerSecond(session);
     final netIncome = income - payrollExpense - welfareExpense;
+    final risk = _riskSummary(
+      session,
+      production: production,
+      maintenance: maintenance,
+      netIncome: netIncome,
+    );
 
     if (_isDisposed || refreshVersion != _refreshVersion) {
       return;
@@ -131,6 +145,10 @@ class MainShellViewModel extends ChangeNotifier {
         _netIncome != netIncome ||
         _welfareScore != session.welfareScore ||
         _payrollExpense != payrollExpense ||
+        _riskLevel != risk.level ||
+        _riskLabel != risk.label ||
+        _riskDetailLabel != risk.detailLabel ||
+        _riskTargetTabIndex != risk.targetTabIndex ||
         !_sameLogs(_logs, session.gameLogs) ||
         _welfareAutoDisableNotificationsEnabled !=
             session.welfareAutoDisableNotificationsEnabled;
@@ -141,6 +159,10 @@ class MainShellViewModel extends ChangeNotifier {
     _netIncome = netIncome;
     _welfareScore = session.welfareScore;
     _payrollExpense = payrollExpense;
+    _riskLevel = risk.level;
+    _riskLabel = risk.label;
+    _riskDetailLabel = risk.detailLabel;
+    _riskTargetTabIndex = risk.targetTabIndex;
     _logs = List.unmodifiable(session.gameLogs.map(_mapLog));
     _welfareAutoDisableNotificationsEnabled =
         session.welfareAutoDisableNotificationsEnabled;
@@ -282,9 +304,86 @@ class MainShellViewModel extends ChangeNotifier {
     return total;
   }
 
+  _HeaderRiskSummary _riskSummary(
+    GameSessionState session, {
+    required int production,
+    required int maintenance,
+    required int netIncome,
+  }) {
+    final resignationRiskDebts = session.payrollDebts.values.where(
+      (debt) => debt.resignationCountdownSeconds > 0,
+    );
+    final resignationRiskCount = resignationRiskDebts.length;
+    if (resignationRiskCount > 0) {
+      final shortestCountdown = resignationRiskDebts
+          .map((debt) => debt.resignationCountdownSeconds)
+          .reduce((a, b) => a < b ? a : b);
+      return _HeaderRiskSummary(
+        level: HeaderRiskLevel.danger,
+        label: '퇴사 위험 $resignationRiskCount명',
+        detailLabel: '최단 ${_formatDuration(shortestCountdown)}',
+        targetTabIndex: 2,
+      );
+    }
+
+    final payrollDebtCount = session.payrollDebts.values
+        .where((debt) => debt.unpaidAmount > 0)
+        .length;
+    if (payrollDebtCount > 0) {
+      final totalDebt = session.payrollDebts.values.fold<int>(
+        0,
+        (total, debt) => total + debt.unpaidAmount,
+      );
+      return _HeaderRiskSummary(
+        level: HeaderRiskLevel.warning,
+        label: '체불 $payrollDebtCount명',
+        detailLabel: '${_formatNumber(totalDebt)}원 밀림',
+        targetTabIndex: 2,
+      );
+    }
+
+    if (netIncome < 0) {
+      return _HeaderRiskSummary(
+        level: HeaderRiskLevel.danger,
+        label: '적자 ${_formatNumber(netIncome.abs())}/s',
+        detailLabel: '자금 감소 중',
+        targetTabIndex: 3,
+      );
+    }
+
+    if (maintenance > production) {
+      final shortage = maintenance - production;
+      return _HeaderRiskSummary(
+        level: HeaderRiskLevel.warning,
+        label: '유지 부족 ${_formatNumber(shortage)}/s',
+        detailLabel: '운영 수익 감소',
+        targetTabIndex: 0,
+      );
+    }
+
+    return const _HeaderRiskSummary(
+      level: HeaderRiskLevel.stable,
+      label: '안정',
+      detailLabel: '위험 없음',
+      targetTabIndex: null,
+    );
+  }
+
   String _formatSignedPerSecond(int value) {
     final sign = value >= 0 ? '+' : '-';
     return '$sign${_formatNumber(value.abs())}/s';
+  }
+
+  String _formatDuration(int seconds) {
+    if (seconds < 60) {
+      return '$seconds초';
+    }
+    final minutes = seconds ~/ 60;
+    final remainingSeconds = seconds % 60;
+    if (remainingSeconds == 0) {
+      return '$minutes분';
+    }
+    return '$minutes분 $remainingSeconds초';
   }
 
   bool _shouldShowOfflineSettlement(OfflineSettlementResult result) {
@@ -364,4 +463,18 @@ class MainShellViewModel extends ChangeNotifier {
     _sessionSubscription.cancel();
     super.dispose();
   }
+}
+
+class _HeaderRiskSummary {
+  const _HeaderRiskSummary({
+    required this.level,
+    required this.label,
+    required this.detailLabel,
+    required this.targetTabIndex,
+  });
+
+  final HeaderRiskLevel level;
+  final String label;
+  final String detailLabel;
+  final int? targetTabIndex;
 }

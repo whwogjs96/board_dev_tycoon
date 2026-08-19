@@ -125,6 +125,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
       listenable: widget.viewModel,
       builder: (context, _) {
         final selectedIndex = widget.viewModel.selectedIndex;
+        final riskTargetTabIndex = widget.viewModel.riskTargetTabIndex;
         _scheduleOfflineSettlementSheet(widget.viewModel.offlineSettlement);
         _visitedTabIndexes.add(selectedIndex);
 
@@ -138,6 +139,12 @@ class _MainShellScreenState extends State<MainShellScreen> {
                   netIncomeLabel: widget.viewModel.netIncomeLabel,
                   welfareScoreLabel: widget.viewModel.welfareScoreLabel,
                   payrollExpenseLabel: widget.viewModel.payrollExpenseLabel,
+                  riskLevel: widget.viewModel.riskLevel,
+                  riskLabel: widget.viewModel.riskLabel,
+                  riskDetailLabel: widget.viewModel.riskDetailLabel,
+                  onRiskPressed: riskTargetTabIndex == null
+                      ? null
+                      : () => widget.viewModel.selectTab(riskTargetTabIndex),
                   logs: widget.viewModel.logs,
                 ),
                 Expanded(

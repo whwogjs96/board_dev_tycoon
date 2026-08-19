@@ -21,6 +21,8 @@ void main() {
     expect(find.text('랜딩 페이지 제작'), findsOneWidget);
 
     final startButton = find.byKey(const Key('start-project-landing_page'));
+    await tester.drag(find.byType(ListView).first, const Offset(0, -180));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(startButton);
     await tester.tap(startButton);
     await _pumpFrames(tester);

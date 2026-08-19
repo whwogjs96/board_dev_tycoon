@@ -1,5 +1,9 @@
 import 'package:board_dev_tycoon/data/repositories/in_memory_game_session_repository.dart';
 import 'package:board_dev_tycoon/domain/models/developer.dart';
+import 'package:board_dev_tycoon/domain/models/developer_grade.dart';
+import 'package:board_dev_tycoon/domain/models/developer_part.dart';
+import 'package:board_dev_tycoon/domain/models/game_session_state.dart';
+import 'package:board_dev_tycoon/domain/models/payroll_debt_state.dart';
 import 'package:board_dev_tycoon/domain/models/project.dart';
 import 'package:board_dev_tycoon/domain/models/welfare_item.dart';
 import 'package:board_dev_tycoon/domain/repositories/developer_repository.dart';
@@ -9,6 +13,7 @@ import 'package:board_dev_tycoon/domain/services/developer_trait_effect_calculat
 import 'package:board_dev_tycoon/domain/services/game_log_service.dart';
 import 'package:board_dev_tycoon/domain/services/offline_settlement_service.dart';
 import 'package:board_dev_tycoon/domain/services/welfare_effect_calculator.dart';
+import 'package:board_dev_tycoon/ui/main_shell/main_shell_ui_state.dart';
 import 'package:board_dev_tycoon/ui/main_shell/main_shell_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -71,6 +76,31 @@ void main() {
 
       context.dispose();
     });
+
+    test('상단 위험 상태는 퇴사 위험을 최우선으로 표시한다', () async {
+      final context = _TestContext(developers: [_developer]);
+
+      context.session.save(
+        GameSessionState(
+          money: 1000,
+          hiredDevelopers: {_developer.id: _developer},
+          payrollDebts: const {
+            'dev_1': PayrollDebtState(
+              unpaidAmount: 500,
+              resignationCountdownSeconds: 45,
+            ),
+          },
+        ),
+      );
+      await _pumpAsync();
+
+      expect(context.viewModel.riskLevel, HeaderRiskLevel.danger);
+      expect(context.viewModel.riskLabel, '퇴사 위험 1명');
+      expect(context.viewModel.riskDetailLabel, '최단 45초');
+      expect(context.viewModel.riskTargetTabIndex, 2);
+
+      context.dispose();
+    });
   });
 }
 
@@ -81,11 +111,11 @@ Future<void> _pumpAsync() async {
 }
 
 final class _TestContext {
-  _TestContext() {
+  _TestContext({List<Developer> developers = const []}) {
     session = InMemoryGameSessionRepository();
     viewModel = MainShellViewModel(
       session,
-      const _FakeDeveloperRepository(),
+      _FakeDeveloperRepository(developers),
       const _FakeProjectRepository(),
       const _FakeWelfareRepository(),
       const NoWelfareEffectCalculator(),
@@ -104,15 +134,35 @@ final class _TestContext {
 }
 
 final class _FakeDeveloperRepository implements DeveloperRepository {
-  const _FakeDeveloperRepository();
+  const _FakeDeveloperRepository(this.developers);
+
+  final List<Developer> developers;
 
   @override
-  Future<Developer?> getDeveloperById(String id) async => null;
+  Future<Developer?> getDeveloperById(String id) async {
+    for (final developer in developers) {
+      if (developer.id == id) {
+        return developer;
+      }
+    }
+    return null;
+  }
 
   @override
   Future<List<Developer>> getDevelopers({bool forceRefresh = false}) async =>
-      const [];
+      developers;
 }
+
+final _developer = Developer(
+  id: 'dev_1',
+  name: '김위험',
+  grade: DeveloperGrade.d,
+  parts: const {DeveloperPart.web},
+  codePerSecond: 5,
+  salary: 600,
+  stress: 0,
+  hireCost: 300,
+);
 
 final class _FakeProjectRepository implements ProjectRepository {
   const _FakeProjectRepository();
