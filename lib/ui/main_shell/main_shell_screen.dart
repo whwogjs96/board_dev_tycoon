@@ -146,6 +146,8 @@ class _MainShellScreenState extends State<MainShellScreen> {
                       ? null
                       : _showRiskDetailsDialog,
                   logs: widget.viewModel.logs,
+                  hasUnreadLogs: widget.viewModel.hasUnreadLogs,
+                  onNotificationsOpened: widget.viewModel.markLogsAsRead,
                 ),
                 Expanded(
                   child: IndexedStack(

@@ -59,6 +59,7 @@ class MainShellViewModel extends ChangeNotifier {
   String _riskDetailLabel = '위험 없음';
   int? _riskTargetTabIndex;
   List<GameLogUiModel> _logs = const [];
+  String? _lastReadLogId;
   OfflineSettlementUiModel? _offlineSettlement;
   bool _welfareAutoDisableNotificationsEnabled = true;
   int _refreshVersion = 0;
@@ -76,6 +77,8 @@ class MainShellViewModel extends ChangeNotifier {
   int? get riskTargetTabIndex => _riskTargetTabIndex;
   List<GameLogUiModel> get logs => _logs;
   int get logCount => _logs.length;
+  bool get hasUnreadLogs =>
+      _logs.isNotEmpty && _logs.first.id != _lastReadLogId;
   OfflineSettlementUiModel? get offlineSettlement => _offlineSettlement;
   bool get welfareAutoDisableNotificationsEnabled =>
       _welfareAutoDisableNotificationsEnabled;
@@ -108,6 +111,14 @@ class MainShellViewModel extends ChangeNotifier {
       return;
     }
     _offlineSettlement = null;
+    notifyListeners();
+  }
+
+  void markLogsAsRead() {
+    if (_logs.isEmpty || _lastReadLogId == _logs.first.id) {
+      return;
+    }
+    _lastReadLogId = _logs.first.id;
     notifyListeners();
   }
 

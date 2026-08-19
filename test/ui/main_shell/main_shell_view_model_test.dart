@@ -2,6 +2,7 @@ import 'package:board_dev_tycoon/data/repositories/in_memory_game_session_reposi
 import 'package:board_dev_tycoon/domain/models/developer.dart';
 import 'package:board_dev_tycoon/domain/models/developer_grade.dart';
 import 'package:board_dev_tycoon/domain/models/developer_part.dart';
+import 'package:board_dev_tycoon/domain/models/game_log_entry.dart';
 import 'package:board_dev_tycoon/domain/models/game_session_state.dart';
 import 'package:board_dev_tycoon/domain/models/payroll_debt_state.dart';
 import 'package:board_dev_tycoon/domain/models/project.dart';
@@ -73,6 +74,33 @@ void main() {
       );
 
       expect(context.viewModel.offlineSettlement, isNull);
+
+      context.dispose();
+    });
+
+    test('알림을 읽으면 배지를 숨기고 새 로그가 생기면 다시 표시한다', () async {
+      final context = _TestContext();
+
+      context.viewModel.addLog(
+        category: GameLogCategory.system,
+        title: '첫 로그',
+        message: '첫 메시지',
+      );
+      await _pumpAsync();
+
+      expect(context.viewModel.hasUnreadLogs, isTrue);
+
+      context.viewModel.markLogsAsRead();
+      expect(context.viewModel.hasUnreadLogs, isFalse);
+
+      context.viewModel.addLog(
+        category: GameLogCategory.project,
+        title: '새 로그',
+        message: '새 메시지',
+      );
+      await _pumpAsync();
+
+      expect(context.viewModel.hasUnreadLogs, isTrue);
 
       context.dispose();
     });

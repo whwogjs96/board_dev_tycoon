@@ -16,6 +16,8 @@ class CompanyHeader extends StatelessWidget {
     required this.riskDetailLabel,
     this.onRiskPressed,
     required this.logs,
+    this.hasUnreadLogs = false,
+    this.onNotificationsOpened,
   });
 
   final String moneyLabel;
@@ -27,6 +29,8 @@ class CompanyHeader extends StatelessWidget {
   final String riskDetailLabel;
   final VoidCallback? onRiskPressed;
   final List<GameLogUiModel> logs;
+  final bool hasUnreadLogs;
+  final VoidCallback? onNotificationsOpened;
 
   @override
   Widget build(BuildContext context) {
@@ -77,7 +81,7 @@ class CompanyHeader extends StatelessWidget {
                   tooltip: '알림',
                   onPressed: () => _showNotifications(context),
                   icon: Badge(
-                    isLabelVisible: logs.isNotEmpty,
+                    isLabelVisible: hasUnreadLogs,
                     smallSize: 7,
                     backgroundColor: AppColors.warning,
                     child: const Icon(Icons.notifications_none_rounded),
@@ -106,6 +110,7 @@ class CompanyHeader extends StatelessWidget {
   }
 
   void _showNotifications(BuildContext context) {
+    onNotificationsOpened?.call();
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
