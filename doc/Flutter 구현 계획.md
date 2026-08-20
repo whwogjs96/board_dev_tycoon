@@ -99,7 +99,7 @@ MVP는 Flutter SDK의 `ChangeNotifier`와 `ListenableBuilder`를 사용합니다
 5. 운영 프로젝트 수익 지급
 6. 직원 인건비와 지속 비용 차감
 7. 돈 부족 시 복지 자동 비활성화와 직원별 체불 누적
-8. 이벤트 확률 체크
+8. 앱 실행 중이면 액티브 이벤트 발생 조건 체크
 ```
 
 ## 클릭 처리
@@ -136,7 +136,8 @@ MVP는 Flutter SDK의 `ChangeNotifier`와 `ListenableBuilder`를 사용합니다
 앱 시작
 -> LocalSaveService에서 JSON 조회
 -> GameSaveDto 검증 및 GameSessionState 복원
--> 복원 완료 후 ViewModel 생성과 runApp 실행
+-> runApp 이후 내부 시작 화면 표시
+-> 복원 완료 후 실제 게임 화면으로 전환
 
 게임 상태 변경
 -> PersistentGameSessionRepository 상태 갱신
@@ -178,7 +179,7 @@ MVP는 Flutter SDK의 `ChangeNotifier`와 `ListenableBuilder`를 사용합니다
 
 ## 이후 확장
 
-- 랜덤 이벤트
+- 액티브 이벤트
 - 개발자 특성
 - 인센티브 종류 확장
 - 오프라인 정산 고도화
