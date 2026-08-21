@@ -5,6 +5,8 @@ class WorkspaceUiState {
     required this.status,
     this.codeFlow = const CodeFlowUiModel.empty(),
     this.activeProject,
+    this.pendingEvent,
+    this.activeEventLabels = const [],
     this.noticeMessage,
     this.errorMessage,
   });
@@ -14,8 +16,26 @@ class WorkspaceUiState {
   final WorkspaceStatus status;
   final CodeFlowUiModel codeFlow;
   final ActiveProjectUiModel? activeProject;
+  final ActiveEventUiModel? pendingEvent;
+  final List<String> activeEventLabels;
   final String? noticeMessage;
   final String? errorMessage;
+}
+
+class ActiveEventUiModel {
+  const ActiveEventUiModel({
+    required this.id,
+    required this.name,
+    required this.description,
+    required this.effectLabel,
+    required this.remainingLabel,
+  });
+
+  final String id;
+  final String name;
+  final String description;
+  final String effectLabel;
+  final String remainingLabel;
 }
 
 class CodeFlowUiModel {

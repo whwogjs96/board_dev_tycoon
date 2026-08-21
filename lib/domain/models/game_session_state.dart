@@ -1,4 +1,5 @@
 import 'active_incentive.dart';
+import 'active_event.dart';
 import 'developer.dart';
 import 'game_log_entry.dart';
 import 'payroll_debt_state.dart';
@@ -25,6 +26,9 @@ class GameSessionState {
     Set<String> activeEquipmentItemIds = const {},
     Map<String, int> equipmentLevels = const {},
     Map<String, ActiveIncentive> activeIncentives = const {},
+    this.pendingActiveEvent,
+    Map<String, ActiveEvent> activeEvents = const {},
+    this.activePlayStats = const ActivePlayStats(),
     List<GameLogEntry> gameLogs = const [],
     Map<String, PayrollPriority> payrollPriorities = const {},
     Map<String, PayrollDebtState> payrollDebts = const {},
@@ -44,6 +48,7 @@ class GameSessionState {
        activeEquipmentItemIds = Set.unmodifiable(activeEquipmentItemIds),
        equipmentLevels = Map.unmodifiable(equipmentLevels),
        activeIncentives = Map.unmodifiable(activeIncentives),
+       activeEvents = Map.unmodifiable(activeEvents),
        gameLogs = List.unmodifiable(gameLogs),
        payrollPriorities = Map.unmodifiable(payrollPriorities),
        payrollDebts = Map.unmodifiable(payrollDebts) {
@@ -104,6 +109,9 @@ class GameSessionState {
     );
     _validateEquipmentLevels(this.ownedEquipmentItemIds, this.equipmentLevels);
     _validateActiveIncentives(this.activeIncentives);
+    _validatePendingActiveEvent(pendingActiveEvent);
+    _validateActiveEvents(this.activeEvents);
+    _validateActivePlayStats(activePlayStats);
     _validateGameLogs(this.gameLogs);
     _validatePayrollPriorities(this.payrollPriorities);
     _validatePayrollDebts(this.payrollDebts);
@@ -127,6 +135,9 @@ class GameSessionState {
   final Set<String> activeEquipmentItemIds;
   final Map<String, int> equipmentLevels;
   final Map<String, ActiveIncentive> activeIncentives;
+  final PendingActiveEvent? pendingActiveEvent;
+  final Map<String, ActiveEvent> activeEvents;
+  final ActivePlayStats activePlayStats;
   final List<GameLogEntry> gameLogs;
   final Map<String, PayrollPriority> payrollPriorities;
   final Map<String, PayrollDebtState> payrollDebts;
@@ -158,6 +169,9 @@ class GameSessionState {
     Set<String>? activeEquipmentItemIds,
     Map<String, int>? equipmentLevels,
     Map<String, ActiveIncentive>? activeIncentives,
+    Object? pendingActiveEvent = _notProvided,
+    Map<String, ActiveEvent>? activeEvents,
+    ActivePlayStats? activePlayStats,
     List<GameLogEntry>? gameLogs,
     Map<String, PayrollPriority>? payrollPriorities,
     Map<String, PayrollDebtState>? payrollDebts,
@@ -190,6 +204,11 @@ class GameSessionState {
           activeEquipmentItemIds ?? this.activeEquipmentItemIds,
       equipmentLevels: equipmentLevels ?? this.equipmentLevels,
       activeIncentives: activeIncentives ?? this.activeIncentives,
+      pendingActiveEvent: identical(pendingActiveEvent, _notProvided)
+          ? this.pendingActiveEvent
+          : pendingActiveEvent as PendingActiveEvent?,
+      activeEvents: activeEvents ?? this.activeEvents,
+      activePlayStats: activePlayStats ?? this.activePlayStats,
       gameLogs: gameLogs ?? this.gameLogs,
       payrollPriorities: payrollPriorities ?? this.payrollPriorities,
       payrollDebts: payrollDebts ?? this.payrollDebts,
@@ -333,6 +352,43 @@ class GameSessionState {
           '활성 인센티브 Map의 key와 인센티브 ID가 일치해야 합니다: ${entry.key}',
         );
       }
+    }
+  }
+
+  static void _validatePendingActiveEvent(PendingActiveEvent? event) {
+    if (event == null) {
+      return;
+    }
+    if (event.definitionId.trim().isEmpty ||
+        event.expiresAt.isBefore(event.createdAt)) {
+      throw ArgumentError.value(
+        event,
+        'pendingActiveEvent',
+        '대기 이벤트 ID는 비어 있을 수 없고 만료 시각은 생성 시각보다 빠를 수 없습니다.',
+      );
+    }
+  }
+
+  static void _validateActiveEvents(Map<String, ActiveEvent> events) {
+    for (final entry in events.entries) {
+      if (entry.key != entry.value.definitionId ||
+          entry.value.endsAt.isBefore(entry.value.startedAt)) {
+        throw ArgumentError.value(
+          events,
+          'activeEvents',
+          '활성 이벤트 Map의 key와 이벤트 ID가 일치해야 하며 종료 시각은 시작 시각보다 빠를 수 없습니다: ${entry.key}',
+        );
+      }
+    }
+  }
+
+  static void _validateActivePlayStats(ActivePlayStats stats) {
+    if (stats.recentClickCount < 0) {
+      throw ArgumentError.value(
+        stats,
+        'activePlayStats',
+        '최근 클릭 수는 음수일 수 없습니다.',
+      );
     }
   }
 

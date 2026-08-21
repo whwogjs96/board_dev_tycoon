@@ -2,18 +2,23 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../domain/models/active_event_definition.dart';
+import '../../domain/models/active_event_effect.dart';
 import '../../domain/models/developer.dart';
 import '../../domain/models/game_log_entry.dart';
 import '../../domain/models/game_session_state.dart';
 import '../../domain/models/project.dart';
 import '../../domain/models/welfare_effect.dart';
+import '../../domain/repositories/active_event_repository.dart';
 import '../../domain/repositories/developer_repository.dart';
 import '../../domain/repositories/game_session_repository.dart';
 import '../../domain/repositories/project_repository.dart';
 import '../../domain/repositories/welfare_repository.dart';
+import '../../domain/services/active_event_effect_calculator.dart';
 import '../../domain/services/developer_trait_effect_calculator.dart';
 import '../../domain/services/game_log_service.dart';
 import '../../domain/services/welfare_effect_calculator.dart';
+import '../../domain/use_cases/active_event_use_cases.dart';
 import '../../domain/use_cases/write_code_use_case.dart';
 import '../core/formatters/compact_number_formatter.dart';
 import 'workspace_ui_state.dart';
@@ -25,12 +30,23 @@ class WorkspaceViewModel extends ChangeNotifier {
     this._welfareRepository,
     this._gameSessionRepository,
     this._writeCodeUseCase, {
+    ActiveEventRepository? activeEventRepository,
+    AcceptActiveEventUseCase? acceptActiveEventUseCase,
+    DismissActiveEventUseCase? dismissActiveEventUseCase,
+    RecordActivePlayUseCase? recordActivePlayUseCase,
+    ActiveEventEffectCalculator activeEventEffectCalculator =
+        const NoActiveEventEffectCalculator(),
     WelfareEffectCalculator welfareEffectCalculator =
         const NoWelfareEffectCalculator(),
     DeveloperTraitEffectCalculator developerTraitEffectCalculator =
         const NoDeveloperTraitEffectCalculator(),
     GameLogService? gameLogService,
-  }) : _welfareEffectCalculator = welfareEffectCalculator,
+  }) : _activeEventRepository = activeEventRepository,
+       _acceptActiveEventUseCase = acceptActiveEventUseCase,
+       _dismissActiveEventUseCase = dismissActiveEventUseCase,
+       _recordActivePlayUseCase = recordActivePlayUseCase,
+       _activeEventEffectCalculator = activeEventEffectCalculator,
+       _welfareEffectCalculator = welfareEffectCalculator,
        _developerTraitEffectCalculator = developerTraitEffectCalculator,
        _gameLogService = gameLogService {
     _sessionSubscription = _gameSessionRepository.stateChanges.listen(
@@ -44,6 +60,11 @@ class WorkspaceViewModel extends ChangeNotifier {
   final WelfareRepository _welfareRepository;
   final GameSessionRepository _gameSessionRepository;
   final WriteCodeUseCase _writeCodeUseCase;
+  final ActiveEventRepository? _activeEventRepository;
+  final AcceptActiveEventUseCase? _acceptActiveEventUseCase;
+  final DismissActiveEventUseCase? _dismissActiveEventUseCase;
+  final RecordActivePlayUseCase? _recordActivePlayUseCase;
+  final ActiveEventEffectCalculator _activeEventEffectCalculator;
   final WelfareEffectCalculator _welfareEffectCalculator;
   final DeveloperTraitEffectCalculator _developerTraitEffectCalculator;
   final GameLogService? _gameLogService;
@@ -63,6 +84,7 @@ class WorkspaceViewModel extends ChangeNotifier {
     if (_state.activeProject == null) {
       return;
     }
+    _recordActivePlayUseCase?.recordClick();
     _pendingClicks += 1;
     if (!_isProcessingWrites) {
       unawaited(_processPendingCode());
@@ -78,9 +100,35 @@ class WorkspaceViewModel extends ChangeNotifier {
       status: _state.status,
       codeFlow: _state.codeFlow,
       activeProject: _state.activeProject,
+      pendingEvent: _state.pendingEvent,
+      activeEventLabels: _state.activeEventLabels,
       errorMessage: _state.errorMessage,
     );
     _notifyListeners();
+  }
+
+  Future<void> acceptActiveEvent() async {
+    final result = await _acceptActiveEventUseCase?.execute();
+    if (result == null) {
+      return;
+    }
+
+    if (result.isAccepted && result.event != null) {
+      _noticeMessage = '${result.event!.name} 효과가 시작되었습니다.';
+      _gameLogService?.add(
+        category: GameLogCategory.company,
+        title: '활동 이벤트 수락',
+        message: '${result.event!.name} 효과가 적용되었습니다.',
+      );
+    } else if (result.status == AcceptActiveEventStatus.expired) {
+      _noticeMessage = '이벤트 기회가 지나갔습니다.';
+    }
+    await _refresh(_gameSessionRepository.currentState);
+  }
+
+  void dismissActiveEvent() {
+    _dismissActiveEventUseCase?.execute();
+    unawaited(_refresh(_gameSessionRepository.currentState));
   }
 
   Future<void> _processPendingCode() async {
@@ -116,7 +164,10 @@ class WorkspaceViewModel extends ChangeNotifier {
     );
     final traitBonusPercent = await _developerTraitEffectCalculator
         .totalClickCodePercent(await _hiredDevelopers(session: null));
-    final totalPercent = bonusPercent + traitBonusPercent;
+    final eventBonusPercent = await _activeEventEffectCalculator.totalPercent(
+      ActiveEventEffectType.clickCodePercent,
+    );
+    final totalPercent = bonusPercent + traitBonusPercent + eventBonusPercent;
     if (totalPercent <= 0) {
       return clicks;
     }
@@ -136,6 +187,8 @@ class WorkspaceViewModel extends ChangeNotifier {
     final refreshVersion = ++_refreshVersion;
     final activeProjectId = session.activeProjectId;
     final codeFlow = await _mapCodeFlow(session);
+    final pendingEvent = await _mapPendingEvent(session);
+    final activeEventLabels = await _mapActiveEventLabels(session);
     if (_isDisposed || refreshVersion != _refreshVersion) {
       return;
     }
@@ -144,6 +197,8 @@ class WorkspaceViewModel extends ChangeNotifier {
       _state = WorkspaceUiState(
         status: WorkspaceStatus.success,
         codeFlow: codeFlow,
+        pendingEvent: pendingEvent,
+        activeEventLabels: activeEventLabels,
         noticeMessage: _noticeMessage,
       );
       _notifyListeners();
@@ -165,6 +220,8 @@ class WorkspaceViewModel extends ChangeNotifier {
           status: WorkspaceStatus.success,
           codeFlow: codeFlow,
           activeProject: _mapActiveProject(project, session),
+          pendingEvent: pendingEvent,
+          activeEventLabels: activeEventLabels,
           noticeMessage: _noticeMessage,
         );
       }
@@ -242,7 +299,76 @@ class WorkspaceViewModel extends ChangeNotifier {
     final bonusPercent = await _welfareEffectCalculator.totalPercent(
       WelfareEffectType.developerCodePercent,
     );
-    return applyPercentBonus(total, bonusPercent);
+    final eventBonusPercent = await _activeEventEffectCalculator.totalPercent(
+      ActiveEventEffectType.developerCodePercent,
+    );
+    return applyPercentBonus(total, bonusPercent + eventBonusPercent);
+  }
+
+  Future<ActiveEventUiModel?> _mapPendingEvent(GameSessionState session) async {
+    final repository = _activeEventRepository;
+    final pending = session.pendingActiveEvent;
+    if (repository == null || pending == null) {
+      return null;
+    }
+
+    final definition = await repository.getActiveEventById(
+      pending.definitionId,
+    );
+    if (definition == null) {
+      return null;
+    }
+    final remainingSeconds = pending.expiresAt
+        .difference(DateTime.now().toUtc())
+        .inSeconds
+        .clamp(0, 999);
+    return ActiveEventUiModel(
+      id: definition.id,
+      name: definition.name,
+      description: definition.description,
+      effectLabel: _effectLabel(definition),
+      remainingLabel: '${remainingSeconds}s',
+    );
+  }
+
+  Future<List<String>> _mapActiveEventLabels(GameSessionState session) async {
+    final repository = _activeEventRepository;
+    if (repository == null || session.activeEvents.isEmpty) {
+      return const [];
+    }
+
+    final now = DateTime.now().toUtc();
+    final labels = <String>[];
+    for (final event in session.activeEvents.values) {
+      if (event.isExpiredAt(now)) {
+        continue;
+      }
+      final definition = await repository.getActiveEventById(
+        event.definitionId,
+      );
+      if (definition == null) {
+        continue;
+      }
+      final remainingSeconds = event.endsAt
+          .difference(now)
+          .inSeconds
+          .clamp(0, 999);
+      labels.add('${definition.name} ${remainingSeconds}s');
+    }
+    return List.unmodifiable(labels);
+  }
+
+  String _effectLabel(ActiveEventDefinition definition) {
+    return definition.effects
+        .map((effect) {
+          final sign = effect.value >= 0 ? '+' : '';
+          final label = switch (effect.type) {
+            ActiveEventEffectType.clickCodePercent => '클릭 코드',
+            ActiveEventEffectType.developerCodePercent => '개발자 코드',
+          };
+          return '$label $sign${effect.value}%';
+        })
+        .join(' · ');
   }
 
   Future<int> _totalMaintenanceCodePerSecond(GameSessionState session) async {

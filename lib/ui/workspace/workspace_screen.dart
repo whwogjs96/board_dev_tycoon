@@ -41,6 +41,18 @@ class WorkspaceScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 12),
                   ],
+                  if (state.pendingEvent case final event?) ...[
+                    _ActiveEventCard(
+                      event: event,
+                      onAccept: viewModel.acceptActiveEvent,
+                      onDismiss: viewModel.dismissActiveEvent,
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  if (state.activeEventLabels.isNotEmpty) ...[
+                    _ActiveEventBuffRow(labels: state.activeEventLabels),
+                    const SizedBox(height: 12),
+                  ],
                   _CodeFlowPanel(codeFlow: state.codeFlow),
                   const SizedBox(height: 12),
                   _WorkspaceBody(
@@ -56,6 +68,102 @@ class WorkspaceScreen extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+class _ActiveEventCard extends StatelessWidget {
+  const _ActiveEventCard({
+    required this.event,
+    required this.onAccept,
+    required this.onDismiss,
+  });
+
+  final ActiveEventUiModel event;
+  final VoidCallback onAccept;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: const Color(0xFFFFFBED),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(
+                  Icons.bolt_rounded,
+                  color: AppColors.warning,
+                  size: 21,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    event.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w900),
+                  ),
+                ),
+                Pill(label: event.remainingLabel, color: AppColors.warning),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              event.description,
+              style: const TextStyle(color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              event.effectLabel,
+              style: const TextStyle(
+                color: AppColors.code,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: onDismiss,
+                    icon: const Icon(Icons.close_rounded),
+                    label: const Text('넘기기'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: onAccept,
+                    icon: const Icon(Icons.flash_on_rounded),
+                    label: const Text('수락'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ActiveEventBuffRow extends StatelessWidget {
+  const _ActiveEventBuffRow({required this.labels});
+
+  final List<String> labels;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: labels
+          .map((label) => Pill(label: label, color: AppColors.code))
+          .toList(growable: false),
     );
   }
 }

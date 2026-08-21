@@ -1,3 +1,4 @@
+import '../data/repositories/active_event_repository.dart';
 import '../data/repositories/developer_repository.dart';
 import '../data/repositories/developer_trait_repository.dart';
 import '../data/repositories/equipment_repository.dart';
@@ -9,12 +10,15 @@ import '../data/services/background_json_codec.dart';
 import '../data/services/json_asset_service.dart';
 import '../data/services/local_save_service.dart';
 import '../data/services/string_key_value_store.dart';
+import '../domain/repositories/active_event_repository.dart';
 import '../domain/repositories/developer_repository.dart';
 import '../domain/repositories/developer_trait_repository.dart';
 import '../domain/repositories/equipment_repository.dart';
 import '../domain/repositories/game_session_repository.dart';
 import '../domain/repositories/project_repository.dart';
 import '../domain/repositories/welfare_repository.dart';
+import '../domain/services/active_event_effect_calculator.dart';
+import '../domain/services/active_event_spawn_service.dart';
 import '../domain/services/auto_code_production_service.dart';
 import '../domain/services/developer_trait_effect_calculator.dart';
 import '../domain/services/economy_expense_settlement_service.dart';
@@ -24,6 +28,7 @@ import '../domain/services/payroll_expense_service.dart';
 import '../domain/services/unlock_condition_evaluator.dart';
 import '../domain/services/welfare_effect_calculator.dart';
 import '../domain/services/welfare_expense_service.dart';
+import '../domain/use_cases/active_event_use_cases.dart';
 import '../domain/use_cases/developer_employment_use_cases.dart';
 import '../domain/use_cases/equipment_use_cases.dart';
 import '../domain/use_cases/generate_developer_candidates_use_case.dart';
@@ -48,6 +53,7 @@ class AppDependencies {
     required this.developerRepository,
     required this.developerTraitRepository,
     required this.projectRepository,
+    required this.activeEventRepository,
     required this.welfareRepository,
     required this.equipmentRepository,
     required this.gameSessionRepository,
@@ -60,6 +66,22 @@ class AppDependencies {
     writeCodeUseCase = WriteCodeUseCase(
       projectRepository,
       gameSessionRepository,
+    );
+    activeEventEffectCalculator = RuntimeActiveEventEffectCalculator(
+      gameSessionRepository,
+      activeEventRepository,
+    );
+    acceptActiveEventUseCase = AcceptActiveEventUseCase(
+      gameSessionRepository,
+      activeEventRepository,
+    );
+    dismissActiveEventUseCase = DismissActiveEventUseCase(
+      gameSessionRepository,
+    );
+    recordActivePlayUseCase = RecordActivePlayUseCase(gameSessionRepository);
+    activeEventSpawnService = ActiveEventSpawnService(
+      gameSessionRepository,
+      activeEventRepository,
     );
     welfareEffectCalculator = ActiveWelfareEffectCalculator(
       gameSessionRepository,
@@ -81,6 +103,7 @@ class AppDependencies {
       writeCodeUseCase,
       welfareEffectCalculator: welfareEffectCalculator,
       developerTraitEffectCalculator: developerTraitEffectCalculator,
+      activeEventEffectCalculator: activeEventEffectCalculator,
     );
     payrollExpenseService = PayrollExpenseService(
       gameSessionRepository,
@@ -188,6 +211,11 @@ class AppDependencies {
       welfareRepository,
       gameSessionRepository,
       writeCodeUseCase,
+      activeEventRepository: activeEventRepository,
+      acceptActiveEventUseCase: acceptActiveEventUseCase,
+      dismissActiveEventUseCase: dismissActiveEventUseCase,
+      recordActivePlayUseCase: recordActivePlayUseCase,
+      activeEventEffectCalculator: activeEventEffectCalculator,
       welfareEffectCalculator: welfareEffectCalculator,
       developerTraitEffectCalculator: developerTraitEffectCalculator,
       gameLogService: gameLogService,
@@ -221,6 +249,7 @@ class AppDependencies {
       jsonAssetService,
     );
     final projectRepository = AssetProjectRepository(jsonAssetService);
+    final activeEventRepository = AssetActiveEventRepository(jsonAssetService);
     final welfareRepository = AssetWelfareRepository(jsonAssetService);
     final equipmentRepository = AssetEquipmentRepository(jsonAssetService);
     final keyValueStore = SharedPreferencesAsyncStore();
@@ -233,6 +262,7 @@ class AppDependencies {
       developerRepository: developerRepository,
       developerTraitRepository: developerTraitRepository,
       projectRepository: projectRepository,
+      activeEventRepository: activeEventRepository,
       welfareRepository: welfareRepository,
       equipmentRepository: equipmentRepository,
       gameSessionRepository: gameSessionRepository,
@@ -264,6 +294,7 @@ class AppDependencies {
   void startRuntimeServices() {
     autoCodeProductionService.start();
     economyExpenseSettlementService.start();
+    activeEventSpawnService.start();
   }
 
   factory AppDependencies.inMemory() {
@@ -275,6 +306,7 @@ class AppDependencies {
       developerRepository: AssetDeveloperRepository(jsonAssetService),
       developerTraitRepository: AssetDeveloperTraitRepository(jsonAssetService),
       projectRepository: AssetProjectRepository(jsonAssetService),
+      activeEventRepository: AssetActiveEventRepository(jsonAssetService),
       welfareRepository: AssetWelfareRepository(jsonAssetService),
       equipmentRepository: AssetEquipmentRepository(jsonAssetService),
       gameSessionRepository: InMemoryGameSessionRepository(),
@@ -285,11 +317,17 @@ class AppDependencies {
   final DeveloperRepository developerRepository;
   final DeveloperTraitRepository developerTraitRepository;
   final ProjectRepository projectRepository;
+  final ActiveEventRepository activeEventRepository;
   final WelfareRepository welfareRepository;
   final EquipmentRepository equipmentRepository;
   final GameSessionRepository gameSessionRepository;
   late final StartProjectUseCase startProjectUseCase;
   late final WriteCodeUseCase writeCodeUseCase;
+  late final RuntimeActiveEventEffectCalculator activeEventEffectCalculator;
+  late final AcceptActiveEventUseCase acceptActiveEventUseCase;
+  late final DismissActiveEventUseCase dismissActiveEventUseCase;
+  late final RecordActivePlayUseCase recordActivePlayUseCase;
+  late final ActiveEventSpawnService activeEventSpawnService;
   late final TerminateOperatingProjectUseCase terminateOperatingProjectUseCase;
   late final ActiveWelfareEffectCalculator welfareEffectCalculator;
   late final ActiveDeveloperTraitEffectCalculator
@@ -328,6 +366,7 @@ class AppDependencies {
   void dispose() {
     autoCodeProductionService.dispose();
     economyExpenseSettlementService.dispose();
+    activeEventSpawnService.dispose();
     payrollExpenseService.dispose();
     welfareExpenseService.dispose();
     mainShellViewModel.dispose();

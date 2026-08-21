@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "events": [
+    {
+      "id": "flow_state",
+      "name": "몰입 코딩",
+      "description": "잠깐 집중력이 올라가 클릭으로 입력하는 코드가 늘어납니다.",
+      "trigger": "recentClicks",
+      "acceptLimitSeconds": 20,
+      "durationSeconds": 45,
+      "weight": 40,
+      "effects": [
+        {
+          "type": "clickCodePercent",
+          "value": 50
+        }
+      ]
+    },
+    {
+      "id": "quick_sync",
+      "name": "빠른 싱크업",
+      "description": "팀이 같은 방향으로 움직이며 개발자 코드 생산량이 잠시 증가합니다.",
+      "trigger": "projectInProgress",
+      "acceptLimitSeconds": 20,
+      "durationSeconds": 60,
+      "weight": 30,
+      "effects": [
+        {
+          "type": "developerCodePercent",
+          "value": 15
+        }
+      ]
+    },
+    {
+      "id": "quiet_morning",
+      "name": "조용한 오전",
+      "description": "방해가 적은 시간대라 클릭과 자동 코드 생산이 모두 조금 좋아집니다.",
+      "trigger": "always",
+      "acceptLimitSeconds": 20,
+      "durationSeconds": 50,
+      "weight": 20,
+      "effects": [
+        {
+          "type": "clickCodePercent",
+          "value": 20
+        },
+        {
+          "type": "developerCodePercent",
+          "value": 10
+        }
+      ]
+    }
+  ]
+}

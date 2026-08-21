@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import '../models/active_event_effect.dart';
 import '../models/active_incentive.dart';
 import '../models/developer.dart';
 import '../models/game_session_state.dart';
@@ -9,6 +10,7 @@ import '../repositories/developer_repository.dart';
 import '../repositories/game_session_repository.dart';
 import '../repositories/project_repository.dart';
 import 'developer_trait_effect_calculator.dart';
+import 'active_event_effect_calculator.dart';
 import 'welfare_effect_calculator.dart';
 import '../use_cases/incentive_use_case.dart';
 import '../use_cases/write_code_use_case.dart';
@@ -23,9 +25,12 @@ class AutoCodeProductionService {
         const NoWelfareEffectCalculator(),
     DeveloperTraitEffectCalculator developerTraitEffectCalculator =
         const NoDeveloperTraitEffectCalculator(),
+    ActiveEventEffectCalculator activeEventEffectCalculator =
+        const NoActiveEventEffectCalculator(),
     this.tickInterval = const Duration(seconds: 1),
   }) : _welfareEffectCalculator = welfareEffectCalculator,
-       _developerTraitEffectCalculator = developerTraitEffectCalculator;
+       _developerTraitEffectCalculator = developerTraitEffectCalculator,
+       _activeEventEffectCalculator = activeEventEffectCalculator;
 
   final GameSessionRepository _gameSessionRepository;
   final DeveloperRepository _developerRepository;
@@ -33,6 +38,7 @@ class AutoCodeProductionService {
   final WriteCodeUseCase _writeCodeUseCase;
   final WelfareEffectCalculator _welfareEffectCalculator;
   final DeveloperTraitEffectCalculator _developerTraitEffectCalculator;
+  final ActiveEventEffectCalculator _activeEventEffectCalculator;
   final Duration tickInterval;
 
   Timer? _timer;
@@ -218,7 +224,13 @@ class AutoCodeProductionService {
     final bonusPercent = await _welfareEffectCalculator.totalPercent(
       WelfareEffectType.developerCodePercent,
     );
-    final welfareAdjusted = applyPercentBonus(total, bonusPercent);
+    final eventBonusPercent = await _activeEventEffectCalculator.totalPercent(
+      ActiveEventEffectType.developerCodePercent,
+    );
+    final welfareAdjusted = applyPercentBonus(
+      total,
+      bonusPercent + eventBonusPercent,
+    );
     return applyPercentBonus(
       welfareAdjusted,
       _activeDeveloperCodePercent(state),

@@ -1,3 +1,4 @@
+import '../../domain/models/active_event.dart';
 import '../../domain/models/active_incentive.dart';
 import '../../domain/models/game_log_entry.dart';
 import '../../domain/models/game_session_state.dart';
@@ -27,6 +28,9 @@ class GameSaveDto {
     Set<String> activeEquipmentItemIds = const {},
     Map<String, int> equipmentLevels = const {},
     Map<String, ActiveIncentive> activeIncentives = const {},
+    this.pendingActiveEvent,
+    Map<String, ActiveEvent> activeEvents = const {},
+    this.activePlayStats = const ActivePlayStats(),
     List<GameLogEntry> gameLogs = const [],
     Map<String, PayrollPriority> payrollPriorities = const {},
     Map<String, PayrollDebtState> payrollDebts = const {},
@@ -44,6 +48,7 @@ class GameSaveDto {
        activeEquipmentItemIds = Set.unmodifiable(activeEquipmentItemIds),
        equipmentLevels = Map.unmodifiable(equipmentLevels),
        activeIncentives = Map.unmodifiable(activeIncentives),
+       activeEvents = Map.unmodifiable(activeEvents),
        gameLogs = List.unmodifiable(gameLogs),
        payrollPriorities = Map.unmodifiable(payrollPriorities),
        payrollDebts = Map.unmodifiable(payrollDebts) {
@@ -74,6 +79,9 @@ class GameSaveDto {
       activeEquipmentItemIds: this.activeEquipmentItemIds,
       equipmentLevels: this.equipmentLevels,
       activeIncentives: this.activeIncentives,
+      pendingActiveEvent: pendingActiveEvent,
+      activeEvents: this.activeEvents,
+      activePlayStats: activePlayStats,
       gameLogs: this.gameLogs,
       payrollPriorities: this.payrollPriorities,
       payrollDebts: this.payrollDebts,
@@ -109,6 +117,9 @@ class GameSaveDto {
       activeEquipmentItemIds: state.activeEquipmentItemIds,
       equipmentLevels: state.equipmentLevels,
       activeIncentives: state.activeIncentives,
+      pendingActiveEvent: state.pendingActiveEvent,
+      activeEvents: state.activeEvents,
+      activePlayStats: state.activePlayStats,
       gameLogs: state.gameLogs,
       payrollPriorities: state.payrollPriorities,
       payrollDebts: state.payrollDebts,
@@ -161,6 +172,12 @@ class GameSaveDto {
       ),
       equipmentLevels: _readOptionalIntMap(json, 'equipmentLevels'),
       activeIncentives: _readOptionalActiveIncentives(json, 'activeIncentives'),
+      pendingActiveEvent: _readOptionalPendingActiveEvent(
+        json,
+        'pendingActiveEvent',
+      ),
+      activeEvents: _readOptionalActiveEvents(json, 'activeEvents'),
+      activePlayStats: _readOptionalActivePlayStats(json, 'activePlayStats'),
       gameLogs: _readOptionalGameLogs(json, 'gameLogs'),
       payrollPriorities: _readOptionalPayrollPriorities(
         json,
@@ -192,6 +209,9 @@ class GameSaveDto {
   final Set<String> activeEquipmentItemIds;
   final Map<String, int> equipmentLevels;
   final Map<String, ActiveIncentive> activeIncentives;
+  final PendingActiveEvent? pendingActiveEvent;
+  final Map<String, ActiveEvent> activeEvents;
+  final ActivePlayStats activePlayStats;
   final List<GameLogEntry> gameLogs;
   final Map<String, PayrollPriority> payrollPriorities;
   final Map<String, PayrollDebtState> payrollDebts;
@@ -227,6 +247,30 @@ class GameSaveDto {
       'activeIncentives': activeIncentives.map(
         (id, incentive) => MapEntry(id, incentive.remainingSeconds),
       ),
+      'pendingActiveEvent': pendingActiveEvent == null
+          ? null
+          : {
+              'definitionId': pendingActiveEvent!.definitionId,
+              'createdAt': pendingActiveEvent!.createdAt
+                  .toUtc()
+                  .toIso8601String(),
+              'expiresAt': pendingActiveEvent!.expiresAt
+                  .toUtc()
+                  .toIso8601String(),
+            },
+      'activeEvents': activeEvents.map(
+        (id, event) => MapEntry(id, {
+          'definitionId': event.definitionId,
+          'startedAt': event.startedAt.toUtc().toIso8601String(),
+          'endsAt': event.endsAt.toUtc().toIso8601String(),
+        }),
+      ),
+      'activePlayStats': {
+        'recentClickCount': activePlayStats.recentClickCount,
+        'lastClickedAt': activePlayStats.lastClickedAt
+            ?.toUtc()
+            .toIso8601String(),
+      },
       'gameLogs': gameLogs
           .map(
             (log) => {
@@ -276,6 +320,9 @@ class GameSaveDto {
       activeEquipmentItemIds: activeEquipmentItemIds,
       equipmentLevels: equipmentLevels,
       activeIncentives: activeIncentives,
+      pendingActiveEvent: pendingActiveEvent,
+      activeEvents: activeEvents,
+      activePlayStats: activePlayStats,
       gameLogs: gameLogs,
       payrollPriorities: payrollPriorities,
       payrollDebts: payrollDebts,
@@ -371,6 +418,83 @@ Map<String, ActiveIncentive> _readOptionalActiveIncentives(
     );
   }
   return Map.unmodifiable(result);
+}
+
+PendingActiveEvent? _readOptionalPendingActiveEvent(
+  Map<String, Object?> json,
+  String key,
+) {
+  if (!json.containsKey(key) || json[key] == null) {
+    return null;
+  }
+  final value = json[key];
+  if (value is! Map<String, Object?>) {
+    throw FormatException('"$key"는 객체 또는 null이어야 합니다.');
+  }
+  return PendingActiveEvent(
+    definitionId: _readStringValue(value, 'definitionId', context: key),
+    createdAt: _readDateTime(value, 'createdAt'),
+    expiresAt: _readDateTime(value, 'expiresAt'),
+  );
+}
+
+Map<String, ActiveEvent> _readOptionalActiveEvents(
+  Map<String, Object?> json,
+  String key,
+) {
+  if (!json.containsKey(key)) {
+    return const {};
+  }
+  final value = json[key];
+  if (value is! Map<String, Object?>) {
+    throw FormatException('"$key"는 객체여야 합니다.');
+  }
+
+  final result = <String, ActiveEvent>{};
+  for (final entry in value.entries) {
+    final rawEvent = entry.value;
+    if (rawEvent is! Map<String, Object?>) {
+      throw FormatException('"$key.${entry.key}"는 객체여야 합니다.');
+    }
+    final event = ActiveEvent(
+      definitionId: _readStringValue(
+        rawEvent,
+        'definitionId',
+        context: '$key.${entry.key}',
+      ),
+      startedAt: _readDateTime(rawEvent, 'startedAt'),
+      endsAt: _readDateTime(rawEvent, 'endsAt'),
+    );
+    if (event.definitionId != entry.key) {
+      throw FormatException('"$key.${entry.key}"의 key와 이벤트 ID가 일치해야 합니다.');
+    }
+    result[entry.key] = event;
+  }
+  return Map.unmodifiable(result);
+}
+
+ActivePlayStats _readOptionalActivePlayStats(
+  Map<String, Object?> json,
+  String key,
+) {
+  if (!json.containsKey(key)) {
+    return const ActivePlayStats();
+  }
+  final value = json[key];
+  if (value is! Map<String, Object?>) {
+    throw FormatException('"$key"는 객체여야 합니다.');
+  }
+  final lastClickedAt = value['lastClickedAt'] == null
+      ? null
+      : _readDateTime(value, 'lastClickedAt');
+  return ActivePlayStats(
+    recentClickCount: _readOptionalInt(
+      value,
+      'recentClickCount',
+      defaultValue: 0,
+    ),
+    lastClickedAt: lastClickedAt,
+  );
 }
 
 List<GameLogEntry> _readOptionalGameLogs(

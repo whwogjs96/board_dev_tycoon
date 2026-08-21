@@ -61,6 +61,7 @@ flutter:
   assets:
     - assets/data/developers.json
     - assets/data/projects.json
+    - assets/data/active_events.json
     - assets/data/welfare_items.json
     - assets/data/equipment_items.json
     - assets/data/traits.json

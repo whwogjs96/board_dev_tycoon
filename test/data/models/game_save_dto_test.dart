@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:board_dev_tycoon/data/models/game_save_dto.dart';
+import 'package:board_dev_tycoon/domain/models/active_event.dart';
 import 'package:board_dev_tycoon/domain/models/active_incentive.dart';
 import 'package:board_dev_tycoon/domain/models/developer.dart';
 import 'package:board_dev_tycoon/domain/models/developer_grade.dart';
@@ -176,6 +177,45 @@ void main() {
       );
     });
 
+    test('활동 이벤트 상태를 저장하고 복원한다', () {
+      final state = GameSessionState(
+        pendingActiveEvent: PendingActiveEvent(
+          definitionId: 'flow_state',
+          createdAt: DateTime.utc(2026, 8, 1, 10),
+          expiresAt: DateTime.utc(2026, 8, 1, 10, 0, 20),
+        ),
+        activeEvents: {
+          'quick_sync': ActiveEvent(
+            definitionId: 'quick_sync',
+            startedAt: DateTime.utc(2026, 8, 1, 10, 1),
+            endsAt: DateTime.utc(2026, 8, 1, 10, 2),
+          ),
+        },
+        activePlayStats: ActivePlayStats(
+          recentClickCount: 12,
+          lastClickedAt: DateTime.utc(2026, 8, 1, 10, 1, 5),
+        ),
+      );
+
+      final dto = GameSaveDto.fromDomain(
+        state,
+        savedAt: DateTime.utc(2026, 8, 1, 10, 3),
+      );
+      final restored = GameSaveDto.fromJson(dto.toJson()).toDomain();
+
+      expect(restored.pendingActiveEvent?.definitionId, 'flow_state');
+      expect(restored.activeEvents.keys, {'quick_sync'});
+      expect(
+        restored.activeEvents['quick_sync']?.endsAt,
+        DateTime.utc(2026, 8, 1, 10, 2),
+      );
+      expect(restored.activePlayStats.recentClickCount, 12);
+      expect(
+        restored.activePlayStats.lastClickedAt,
+        DateTime.utc(2026, 8, 1, 10, 1, 5),
+      );
+    });
+
     test('활성 프로젝트가 없는 상태를 복원한다', () {
       final dto = GameSaveDto.fromDomain(
         GameSessionState(),
@@ -222,6 +262,9 @@ void main() {
       expect(restored.activeEquipmentItemIds, isEmpty);
       expect(restored.equipmentLevels, isEmpty);
       expect(restored.activeIncentives, isEmpty);
+      expect(restored.pendingActiveEvent, isNull);
+      expect(restored.activeEvents, isEmpty);
+      expect(restored.activePlayStats.recentClickCount, 0);
       expect(restored.gameLogs, isEmpty);
       expect(restored.payrollPriorities, isEmpty);
       expect(restored.payrollDebts, isEmpty);
