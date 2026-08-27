@@ -49,9 +49,23 @@ class _BoardDevTycoonAppState extends State<BoardDevTycoonApp>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    unawaited(_flushGameSession());
-    widget.dependencies.dispose();
+    final dependencies = widget.dependencies;
+    unawaited(_shutdownDependencies(dependencies));
     super.dispose();
+  }
+
+  Future<void> _shutdownDependencies(AppDependencies dependencies) async {
+    try {
+      await dependencies.shutdown();
+    } on Object catch (error, stackTrace) {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stackTrace,
+          context: ErrorDescription('앱을 종료하는 중 오류가 발생했습니다.'),
+        ),
+      );
+    }
   }
 
   @override

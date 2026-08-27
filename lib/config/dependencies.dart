@@ -362,19 +362,56 @@ class AppDependencies {
   late final WorkspaceViewModel workspaceViewModel;
   late final CompanyViewModel companyViewModel;
   late final SettingsViewModel settingsViewModel;
+  bool _runtimeServicesDisposed = false;
+  bool _viewModelsDisposed = false;
+  bool _repositoryDisposed = false;
 
-  void dispose() {
+  void stopRuntimeServices() {
+    if (_runtimeServicesDisposed) {
+      return;
+    }
+    _runtimeServicesDisposed = true;
     autoCodeProductionService.dispose();
     economyExpenseSettlementService.dispose();
     activeEventSpawnService.dispose();
     payrollExpenseService.dispose();
     welfareExpenseService.dispose();
+  }
+
+  Future<void> shutdown() async {
+    stopRuntimeServices();
+    _disposeViewModels();
+    try {
+      await gameSessionRepository.flush();
+    } finally {
+      _disposeRepository();
+    }
+  }
+
+  void dispose() {
+    stopRuntimeServices();
+    _disposeViewModels();
+    _disposeRepository();
+  }
+
+  void _disposeViewModels() {
+    if (_viewModelsDisposed) {
+      return;
+    }
+    _viewModelsDisposed = true;
     mainShellViewModel.dispose();
     developersViewModel.dispose();
     projectsViewModel.dispose();
     workspaceViewModel.dispose();
     companyViewModel.dispose();
     settingsViewModel.dispose();
+  }
+
+  void _disposeRepository() {
+    if (_repositoryDisposed) {
+      return;
+    }
+    _repositoryDisposed = true;
     gameSessionRepository.dispose();
   }
 }
