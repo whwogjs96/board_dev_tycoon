@@ -15,6 +15,7 @@ import '../../domain/repositories/game_session_repository.dart';
 import '../../domain/repositories/project_repository.dart';
 import '../../domain/services/developer_trait_effect_calculator.dart';
 import '../../domain/services/game_log_service.dart';
+import '../../domain/services/production_flow_calculator.dart';
 import '../../domain/services/welfare_effect_calculator.dart';
 import '../../domain/use_cases/incentive_use_case.dart';
 import '../../domain/use_cases/start_project_use_case.dart';
@@ -34,10 +35,12 @@ class ProjectsViewModel extends ChangeNotifier {
     DeveloperTraitEffectCalculator developerTraitEffectCalculator =
         const NoDeveloperTraitEffectCalculator(),
     GameLogService? gameLogService,
+    ProductionFlowCalculator? productionFlowCalculator,
   }) : _developerRepository = developerRepository,
        _welfareEffectCalculator = welfareEffectCalculator,
        _developerTraitEffectCalculator = developerTraitEffectCalculator,
-       _gameLogService = gameLogService {
+       _gameLogService = gameLogService,
+       _productionFlowCalculator = productionFlowCalculator {
     _sessionSubscription = _gameSessionRepository.stateChanges.listen(
       _onSessionChanged,
     );
@@ -51,6 +54,7 @@ class ProjectsViewModel extends ChangeNotifier {
   final WelfareEffectCalculator _welfareEffectCalculator;
   final DeveloperTraitEffectCalculator _developerTraitEffectCalculator;
   final GameLogService? _gameLogService;
+  final ProductionFlowCalculator? _productionFlowCalculator;
 
   late final StreamSubscription<GameSessionState> _sessionSubscription;
   ProjectsUiState _state = const ProjectsUiState.initial();
@@ -132,17 +136,19 @@ class ProjectsViewModel extends ChangeNotifier {
         .whereType<ProductProject>()
         .map((project) => _mapProductProject(project, session))
         .toList(growable: false);
-    final operatingProjects = _projects
-        .whereType<ProductProject>()
-        .where((project) => session.runningProductCount(project.id) > 0)
-        .map(
-          (project) => _mapOperatingProject(
-            project,
-            session.runningProductCount(project.id),
-            operatingSummary,
+    final operatingProjects = await Future.wait(
+      _projects
+          .whereType<ProductProject>()
+          .where((project) => session.runningProductCount(project.id) > 0)
+          .map(
+            (project) => _mapOperatingProject(
+              project,
+              session,
+              session.runningProductCount(project.id),
+              operatingSummary,
+            ),
           ),
-        )
-        .toList(growable: false);
+    );
 
     _state = ProjectsUiState(
       status: ProjectsStatus.success,
@@ -151,6 +157,65 @@ class ProjectsViewModel extends ChangeNotifier {
       operatingProjects: List.unmodifiable(operatingProjects),
     );
     _notifyListeners();
+  }
+
+  Future<ProjectListItemUiModel> _mapOperatingProject(
+    ProductProject project,
+    GameSessionState session,
+    int count,
+    _OperatingSummary summary,
+  ) async {
+    final calculator = _productionFlowCalculator;
+    final flow = calculator == null
+        ? null
+        : await calculator.calculateOperatingProject(
+            session,
+            project,
+            count,
+            summary.flowSummary ?? await calculator.calculate(session),
+          );
+    final requiredMaintenance =
+        flow?.requiredCode ??
+        applyPercentReduction(
+          project.maintenanceCodePerSecond * count,
+          summary.maintenanceReductionPercent,
+        );
+    final actualIncome =
+        flow?.operatingIncome ??
+        summary.incomeFor(
+          requiredCode: requiredMaintenance,
+          potentialIncome: applyPercentBonus(
+            project.incomePerSecond * count,
+            summary.incomeBonusPercent,
+          ),
+          maintainedCode: summary.maintainedCodeFor(requiredMaintenance),
+        );
+    final maintainedCode =
+        flow?.maintainedCode ?? summary.maintainedCodeFor(requiredMaintenance);
+    return ProjectListItemUiModel(
+      id: project.id,
+      name: project.name,
+      description: project.description,
+      gradeLabel: project.grade.name.toUpperCase(),
+      categoryLabel: '운영',
+      badgeLabel: '$count개 운영',
+      requiredCodeLabel: '개별 수익 +${_formatNumber(project.incomePerSecond)}/s',
+      primaryRewardLabel:
+          '총 수익 +${_formatNumber(project.incomePerSecond * count)}/s',
+      secondaryRewardLabel:
+          '총 유지 ${_formatNumber(project.maintenanceCodePerSecond * count)} 코드/s',
+      efficiencyLabel: '수익 효율 ${summary.efficiencyPercent}%',
+      actualRewardLabel: '실제 +${_formatNumber(actualIncome)}/s',
+      maintenanceInputLabel:
+          '유지 ${_formatNumber(maintainedCode)}/${_formatNumber(requiredMaintenance)} 코드/s',
+      requirementsLabel: '동일 프로젝트 $count개 운영 중',
+      requiresTeam: false,
+      canStart: false,
+      actionLabel: '운영 중',
+      isActive: false,
+      showAction: false,
+      showTerminateOperation: true,
+    );
   }
 
   @override
@@ -222,53 +287,11 @@ class ProjectsViewModel extends ChangeNotifier {
     );
   }
 
-  ProjectListItemUiModel _mapOperatingProject(
-    ProductProject project,
-    int count,
-    _OperatingSummary summary,
-  ) {
-    final baseMaintenance = project.maintenanceCodePerSecond * count;
-    final requiredMaintenance = applyPercentReduction(
-      baseMaintenance,
-      summary.maintenanceReductionPercent,
-    );
-    final potentialIncome = applyPercentBonus(
-      project.incomePerSecond * count,
-      summary.incomeBonusPercent,
-    );
-    final maintainedCode = summary.maintainedCodeFor(requiredMaintenance);
-    final actualIncome = summary.incomeFor(
-      requiredCode: requiredMaintenance,
-      potentialIncome: potentialIncome,
-      maintainedCode: maintainedCode,
-    );
-    return ProjectListItemUiModel(
-      id: project.id,
-      name: project.name,
-      description: project.description,
-      gradeLabel: project.grade.name.toUpperCase(),
-      categoryLabel: '운영',
-      badgeLabel: '$count개 운영',
-      requiredCodeLabel: '개별 수익 +${_formatNumber(project.incomePerSecond)}/s',
-      primaryRewardLabel:
-          '총 수익 +${_formatNumber(project.incomePerSecond * count)}/s',
-      secondaryRewardLabel:
-          '총 유지 ${_formatNumber(project.maintenanceCodePerSecond * count)} 코드/s',
-      efficiencyLabel: '수익 효율 ${summary.efficiencyPercent}%',
-      actualRewardLabel: '실제 +${_formatNumber(actualIncome)}/s',
-      maintenanceInputLabel:
-          '유지 ${_formatNumber(maintainedCode)}/${_formatNumber(requiredMaintenance)} 코드/s',
-      requirementsLabel: '동일 프로젝트 $count개 운영 중',
-      requiresTeam: false,
-      canStart: false,
-      actionLabel: '운영 중',
-      isActive: false,
-      showAction: false,
-      showTerminateOperation: true,
-    );
-  }
-
   Future<_OperatingSummary> _operatingSummary(GameSessionState session) async {
+    final calculator = _productionFlowCalculator;
+    if (calculator != null) {
+      return _OperatingSummary.fromFlow(await calculator.calculate(session));
+    }
     if (session.runningProductCounts.isEmpty) {
       return const _OperatingSummary.empty();
     }
@@ -404,20 +427,30 @@ class _OperatingSummary {
     required this.producedCode,
     required this.maintenanceReductionPercent,
     required this.incomeBonusPercent,
-  });
+  }) : flowSummary = null;
 
   const _OperatingSummary.empty()
     : requiredCode = 0,
       potentialIncome = 0,
       producedCode = 0,
       maintenanceReductionPercent = 0,
-      incomeBonusPercent = 0;
+      incomeBonusPercent = 0,
+      flowSummary = null;
+
+  _OperatingSummary.fromFlow(ProductionFlowSummary flow)
+    : requiredCode = flow.maintenanceRequiredCode,
+      potentialIncome = flow.potentialIncome,
+      producedCode = flow.producedCode,
+      maintenanceReductionPercent = 0,
+      incomeBonusPercent = 0,
+      flowSummary = flow;
 
   final int requiredCode;
   final int potentialIncome;
   final int producedCode;
   final int maintenanceReductionPercent;
   final int incomeBonusPercent;
+  final ProductionFlowSummary? flowSummary;
 
   int get maintainedCode => producedCode.clamp(0, requiredCode);
 

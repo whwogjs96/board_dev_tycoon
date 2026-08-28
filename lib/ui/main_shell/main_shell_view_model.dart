@@ -13,6 +13,7 @@ import '../../domain/repositories/welfare_repository.dart';
 import '../../domain/services/developer_trait_effect_calculator.dart';
 import '../../domain/services/game_log_service.dart';
 import '../../domain/services/offline_settlement_service.dart';
+import '../../domain/services/production_flow_calculator.dart';
 import '../../domain/services/welfare_effect_calculator.dart';
 import '../core/formatters/compact_number_formatter.dart';
 import 'main_shell_ui_state.dart';
@@ -25,8 +26,9 @@ class MainShellViewModel extends ChangeNotifier {
     this._welfareRepository,
     this._welfareEffectCalculator,
     this._developerTraitEffectCalculator,
-    this._gameLogService,
-  ) {
+    this._gameLogService, {
+    ProductionFlowCalculator? productionFlowCalculator,
+  }) : _productionFlowCalculator = productionFlowCalculator {
     final session = _gameSessionRepository.currentState;
     _money = session.money;
     _welfareScore = session.welfareScore;
@@ -46,6 +48,7 @@ class MainShellViewModel extends ChangeNotifier {
   final WelfareEffectCalculator _welfareEffectCalculator;
   final DeveloperTraitEffectCalculator _developerTraitEffectCalculator;
   final GameLogService _gameLogService;
+  final ProductionFlowCalculator? _productionFlowCalculator;
 
   late final StreamSubscription<GameSessionState> _sessionSubscription;
   int _selectedIndex = 0;
@@ -136,13 +139,11 @@ class MainShellViewModel extends ChangeNotifier {
 
   Future<void> _refreshEconomy(GameSessionState session) async {
     final refreshVersion = ++_refreshVersion;
-    final production = await _totalCodePerSecond(session);
-    final maintenance = await _totalMaintenanceCodePerSecond(session);
-    final maintainedCode = production.clamp(0, maintenance);
-    final income = await _operatingIncome(session, maintainedCode, maintenance);
-    final payrollExpense = await _payrollExpensePerSecond(session);
-    final welfareExpense = await _welfareExpensePerSecond(session);
-    final netIncome = income - payrollExpense - welfareExpense;
+    final flow = await _productionFlow(session);
+    final production = flow.producedCode;
+    final maintenance = flow.maintenanceRequiredCode;
+    final payrollExpense = flow.payrollExpense;
+    final netIncome = flow.netIncome;
     final risk = _riskSummary(
       session,
       production: production,
@@ -182,6 +183,31 @@ class MainShellViewModel extends ChangeNotifier {
     _welfareAutoDisableNotificationsEnabled =
         session.welfareAutoDisableNotificationsEnabled;
     notifyListeners();
+  }
+
+  Future<ProductionFlowSummary> _productionFlow(
+    GameSessionState session,
+  ) async {
+    final calculator = _productionFlowCalculator;
+    if (calculator != null) {
+      return calculator.calculate(session);
+    }
+    final production = await _totalCodePerSecond(session);
+    final maintenance = await _totalMaintenanceCodePerSecond(session);
+    final maintainedCode = production.clamp(0, maintenance);
+    final income = await _operatingIncome(session, maintainedCode, maintenance);
+    final payrollExpense = await _payrollExpensePerSecond(session);
+    final welfareExpense = await _welfareExpensePerSecond(session);
+    return ProductionFlowSummary(
+      producedCode: production,
+      maintenanceRequiredCode: maintenance,
+      maintainedCode: maintainedCode,
+      projectInputCode: production - maintainedCode,
+      potentialIncome: income,
+      operatingIncome: income,
+      payrollExpense: payrollExpense,
+      welfareExpense: welfareExpense,
+    );
   }
 
   bool _sameLogs(List<GameLogUiModel> logs, List<GameLogEntry> entries) {

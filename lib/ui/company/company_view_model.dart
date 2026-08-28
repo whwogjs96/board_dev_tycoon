@@ -17,6 +17,7 @@ import '../../domain/repositories/project_repository.dart';
 import '../../domain/repositories/welfare_repository.dart';
 import '../../domain/services/developer_trait_effect_calculator.dart';
 import '../../domain/services/game_log_service.dart';
+import '../../domain/services/production_flow_calculator.dart';
 import '../../domain/services/unlock_condition_evaluator.dart';
 import '../../domain/services/welfare_effect_calculator.dart';
 import '../../domain/use_cases/equipment_use_cases.dart';
@@ -47,8 +48,10 @@ class CompanyViewModel extends ChangeNotifier {
     DeveloperTraitEffectCalculator developerTraitEffectCalculator =
         const NoDeveloperTraitEffectCalculator(),
     GameLogService? gameLogService,
+    ProductionFlowCalculator? productionFlowCalculator,
   }) : _developerTraitEffectCalculator = developerTraitEffectCalculator,
        _gameLogService = gameLogService,
+       _productionFlowCalculator = productionFlowCalculator,
        _session = _gameSessionRepository.currentState {
     _sessionSubscription = _gameSessionRepository.stateChanges.listen(
       _onSessionChanged,
@@ -72,6 +75,7 @@ class CompanyViewModel extends ChangeNotifier {
   final GrantIncentiveUseCase _grantIncentiveUseCase;
   final DeveloperTraitEffectCalculator _developerTraitEffectCalculator;
   final GameLogService? _gameLogService;
+  final ProductionFlowCalculator? _productionFlowCalculator;
 
   late GameSessionState _session;
   late final StreamSubscription<GameSessionState> _sessionSubscription;
@@ -514,6 +518,10 @@ class CompanyViewModel extends ChangeNotifier {
   }
 
   Future<int> _netIncomeForState(GameSessionState state) async {
+    final calculator = _productionFlowCalculator;
+    if (calculator != null) {
+      return (await calculator.calculate(state)).netIncome;
+    }
     final production = await _totalCodePerSecond(state);
     final maintenance = await _totalMaintenanceCodePerSecond(state);
     final maintainedCode = production.clamp(0, maintenance);

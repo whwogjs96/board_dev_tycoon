@@ -17,6 +17,7 @@ import '../../domain/repositories/welfare_repository.dart';
 import '../../domain/services/active_event_effect_calculator.dart';
 import '../../domain/services/developer_trait_effect_calculator.dart';
 import '../../domain/services/game_log_service.dart';
+import '../../domain/services/production_flow_calculator.dart';
 import '../../domain/services/welfare_effect_calculator.dart';
 import '../../domain/use_cases/active_event_use_cases.dart';
 import '../../domain/use_cases/write_code_use_case.dart';
@@ -41,6 +42,7 @@ class WorkspaceViewModel extends ChangeNotifier {
     DeveloperTraitEffectCalculator developerTraitEffectCalculator =
         const NoDeveloperTraitEffectCalculator(),
     GameLogService? gameLogService,
+    ProductionFlowCalculator? productionFlowCalculator,
   }) : _activeEventRepository = activeEventRepository,
        _acceptActiveEventUseCase = acceptActiveEventUseCase,
        _dismissActiveEventUseCase = dismissActiveEventUseCase,
@@ -48,7 +50,8 @@ class WorkspaceViewModel extends ChangeNotifier {
        _activeEventEffectCalculator = activeEventEffectCalculator,
        _welfareEffectCalculator = welfareEffectCalculator,
        _developerTraitEffectCalculator = developerTraitEffectCalculator,
-       _gameLogService = gameLogService {
+       _gameLogService = gameLogService,
+       _productionFlowCalculator = productionFlowCalculator {
     _sessionSubscription = _gameSessionRepository.stateChanges.listen(
       _onSessionChanged,
     );
@@ -68,6 +71,7 @@ class WorkspaceViewModel extends ChangeNotifier {
   final WelfareEffectCalculator _welfareEffectCalculator;
   final DeveloperTraitEffectCalculator _developerTraitEffectCalculator;
   final GameLogService? _gameLogService;
+  final ProductionFlowCalculator? _productionFlowCalculator;
 
   late final StreamSubscription<GameSessionState> _sessionSubscription;
   WorkspaceUiState _state = const WorkspaceUiState.loading();
@@ -257,29 +261,46 @@ class WorkspaceViewModel extends ChangeNotifier {
   }
 
   Future<CodeFlowUiModel> _mapCodeFlow(GameSessionState session) async {
+    final flow = await _productionFlow(session);
+    final shortage = flow.maintenanceShortageCode;
+
+    return CodeFlowUiModel(
+      productionLabel: '${_formatNumber(flow.producedCode)}/s',
+      maintenanceLabel: flow.maintenanceRequiredCode > 0
+          ? '${_formatNumber(flow.maintainedCode)}/${_formatNumber(flow.maintenanceRequiredCode)}/s'
+          : '0/s',
+      projectInputLabel: '${_formatNumber(flow.projectInputCode)}/s',
+      incomeLabel: '+${_formatNumber(flow.operatingIncome)}/s',
+      payrollExpenseLabel: '-${_formatNumber(flow.payrollExpense)}/s',
+      welfareExpenseLabel: '-${_formatNumber(flow.welfareExpense)}/s',
+      netIncomeLabel: _formatSignedPerSecond(flow.netIncome),
+      statusLabel: shortage > 0 ? '부족 ${_formatNumber(shortage)}/s' : '안정',
+      isStable: shortage <= 0,
+    );
+  }
+
+  Future<ProductionFlowSummary> _productionFlow(
+    GameSessionState session,
+  ) async {
+    final calculator = _productionFlowCalculator;
+    if (calculator != null) {
+      return calculator.calculate(session);
+    }
     final production = await _totalCodePerSecond(session);
     final maintenance = await _totalMaintenanceCodePerSecond(session);
     final maintainedCode = production.clamp(0, maintenance);
-    final projectInput = production - maintainedCode;
     final income = await _operatingIncome(session, maintainedCode, maintenance);
     final payrollExpense = await _payrollExpensePerSecond(session);
     final welfareExpense = await _welfareExpensePerSecond(session);
-    final totalExpense = payrollExpense + welfareExpense;
-    final netIncome = income - totalExpense;
-    final shortage = maintenance - maintainedCode;
-
-    return CodeFlowUiModel(
-      productionLabel: '${_formatNumber(production)}/s',
-      maintenanceLabel: maintenance > 0
-          ? '${_formatNumber(maintainedCode)}/${_formatNumber(maintenance)}/s'
-          : '0/s',
-      projectInputLabel: '${_formatNumber(projectInput)}/s',
-      incomeLabel: '+${_formatNumber(income)}/s',
-      payrollExpenseLabel: '-${_formatNumber(payrollExpense)}/s',
-      welfareExpenseLabel: '-${_formatNumber(welfareExpense)}/s',
-      netIncomeLabel: _formatSignedPerSecond(netIncome),
-      statusLabel: shortage > 0 ? '부족 ${_formatNumber(shortage)}/s' : '안정',
-      isStable: shortage <= 0,
+    return ProductionFlowSummary(
+      producedCode: production,
+      maintenanceRequiredCode: maintenance,
+      maintainedCode: maintainedCode,
+      projectInputCode: production - maintainedCode,
+      potentialIncome: income,
+      operatingIncome: income,
+      payrollExpense: payrollExpense,
+      welfareExpense: welfareExpense,
     );
   }
 

@@ -11,6 +11,7 @@ import '../repositories/game_session_repository.dart';
 import '../repositories/project_repository.dart';
 import 'developer_trait_effect_calculator.dart';
 import 'active_event_effect_calculator.dart';
+import 'production_flow_calculator.dart';
 import 'welfare_effect_calculator.dart';
 import '../use_cases/incentive_use_case.dart';
 import '../use_cases/write_code_use_case.dart';
@@ -27,10 +28,12 @@ class AutoCodeProductionService {
         const NoDeveloperTraitEffectCalculator(),
     ActiveEventEffectCalculator activeEventEffectCalculator =
         const NoActiveEventEffectCalculator(),
+    ProductionFlowCalculator? productionFlowCalculator,
     this.tickInterval = const Duration(seconds: 1),
   }) : _welfareEffectCalculator = welfareEffectCalculator,
        _developerTraitEffectCalculator = developerTraitEffectCalculator,
-       _activeEventEffectCalculator = activeEventEffectCalculator;
+       _activeEventEffectCalculator = activeEventEffectCalculator,
+       _productionFlowCalculator = productionFlowCalculator;
 
   final GameSessionRepository _gameSessionRepository;
   final DeveloperRepository _developerRepository;
@@ -39,6 +42,7 @@ class AutoCodeProductionService {
   final WelfareEffectCalculator _welfareEffectCalculator;
   final DeveloperTraitEffectCalculator _developerTraitEffectCalculator;
   final ActiveEventEffectCalculator _activeEventEffectCalculator;
+  final ProductionFlowCalculator? _productionFlowCalculator;
   final Duration tickInterval;
 
   Timer? _timer;
@@ -94,19 +98,19 @@ class AutoCodeProductionService {
   }
 
   Future<AutoCodeProductionResult> _apply({required int elapsedSeconds}) async {
-    final codePerSecond = await _totalCodePerSecond();
+    final state = _gameSessionRepository.currentState;
+    final flow = await _calculateFlow(state);
+    final codePerSecond = flow.producedCode;
     if (codePerSecond <= 0 || elapsedSeconds <= 0) {
       return const AutoCodeProductionResult.skipped();
     }
 
-    final state = _gameSessionRepository.currentState;
-    final maintenance = await _calculateMaintenance(state);
     final totalProducedCode = codePerSecond * elapsedSeconds;
-    final totalRequiredCode = maintenance.requiredCode * elapsedSeconds;
-    final totalPotentialIncome = maintenance.potentialIncome * elapsedSeconds;
+    final totalRequiredCode = flow.maintenanceRequiredCode * elapsedSeconds;
+    final totalPotentialIncome = flow.potentialIncome * elapsedSeconds;
     final totalMaintainedCode = totalProducedCode.clamp(0, totalRequiredCode);
     final totalRemainingCode = totalProducedCode - totalMaintainedCode;
-    final income = _incomeFor(
+    final income = incomeFor(
       requiredCode: totalRequiredCode,
       potentialIncome: totalPotentialIncome,
       maintainedCode: totalMaintainedCode,
@@ -157,6 +161,30 @@ class AutoCodeProductionService {
       operatingIncome: income,
       appliedCode: appliedCode,
       completedProject: completedProject,
+    );
+  }
+
+  Future<ProductionFlowSummary> _calculateFlow(GameSessionState state) async {
+    final calculator = _productionFlowCalculator;
+    if (calculator != null) {
+      return calculator.calculate(state);
+    }
+    final codePerSecond = await _totalCodePerSecond();
+    final maintenance = await _calculateMaintenance(state);
+    final maintainedCode = codePerSecond.clamp(0, maintenance.requiredCode);
+    return ProductionFlowSummary(
+      producedCode: codePerSecond,
+      maintenanceRequiredCode: maintenance.requiredCode,
+      maintainedCode: maintainedCode,
+      projectInputCode: codePerSecond - maintainedCode,
+      potentialIncome: maintenance.potentialIncome,
+      operatingIncome: incomeFor(
+        requiredCode: maintenance.requiredCode,
+        potentialIncome: maintenance.potentialIncome,
+        maintainedCode: maintainedCode,
+      ),
+      payrollExpense: 0,
+      welfareExpense: 0,
     );
   }
 
@@ -291,20 +319,6 @@ class AutoCodeProductionService {
     _timer?.cancel();
     _timer = null;
   }
-}
-
-int _incomeFor({
-  required int requiredCode,
-  required int potentialIncome,
-  required int maintainedCode,
-}) {
-  if (requiredCode <= 0) {
-    return potentialIncome;
-  }
-  if (maintainedCode >= requiredCode) {
-    return potentialIncome;
-  }
-  return potentialIncome * maintainedCode ~/ requiredCode;
 }
 
 class AutoCodeProductionResult {

@@ -25,6 +25,7 @@ import '../domain/services/economy_expense_settlement_service.dart';
 import '../domain/services/game_log_service.dart';
 import '../domain/services/offline_settlement_service.dart';
 import '../domain/services/payroll_expense_service.dart';
+import '../domain/services/production_flow_calculator.dart';
 import '../domain/services/unlock_condition_evaluator.dart';
 import '../domain/services/welfare_effect_calculator.dart';
 import '../domain/services/welfare_expense_service.dart';
@@ -92,6 +93,14 @@ class AppDependencies {
     developerTraitEffectCalculator = ActiveDeveloperTraitEffectCalculator(
       developerTraitRepository,
     );
+    productionFlowCalculator = ProductionFlowCalculator(
+      developerRepository,
+      projectRepository,
+      welfareRepository,
+      equipmentRepository,
+      activeEventRepository,
+      developerTraitEffectCalculator,
+    );
     terminateOperatingProjectUseCase = TerminateOperatingProjectUseCase(
       projectRepository,
       gameSessionRepository,
@@ -104,6 +113,7 @@ class AppDependencies {
       welfareEffectCalculator: welfareEffectCalculator,
       developerTraitEffectCalculator: developerTraitEffectCalculator,
       activeEventEffectCalculator: activeEventEffectCalculator,
+      productionFlowCalculator: productionFlowCalculator,
     );
     payrollExpenseService = PayrollExpenseService(
       gameSessionRepository,
@@ -183,6 +193,7 @@ class AppDependencies {
       welfareEffectCalculator,
       developerTraitEffectCalculator,
       gameLogService,
+      productionFlowCalculator: productionFlowCalculator,
     );
     developersViewModel = DevelopersViewModel(
       generateDeveloperCandidatesUseCase,
@@ -204,6 +215,7 @@ class AppDependencies {
       welfareEffectCalculator: welfareEffectCalculator,
       developerTraitEffectCalculator: developerTraitEffectCalculator,
       gameLogService: gameLogService,
+      productionFlowCalculator: productionFlowCalculator,
     );
     workspaceViewModel = WorkspaceViewModel(
       projectRepository,
@@ -219,6 +231,7 @@ class AppDependencies {
       welfareEffectCalculator: welfareEffectCalculator,
       developerTraitEffectCalculator: developerTraitEffectCalculator,
       gameLogService: gameLogService,
+      productionFlowCalculator: productionFlowCalculator,
     );
     companyViewModel = CompanyViewModel(
       welfareRepository,
@@ -238,6 +251,7 @@ class AppDependencies {
       grantIncentiveUseCase,
       developerTraitEffectCalculator: developerTraitEffectCalculator,
       gameLogService: gameLogService,
+      productionFlowCalculator: productionFlowCalculator,
     );
     settingsViewModel = SettingsViewModel(gameSessionRepository);
   }
@@ -332,6 +346,7 @@ class AppDependencies {
   late final ActiveWelfareEffectCalculator welfareEffectCalculator;
   late final ActiveDeveloperTraitEffectCalculator
   developerTraitEffectCalculator;
+  late final ProductionFlowCalculator productionFlowCalculator;
   late final UnlockConditionEvaluator unlockConditionEvaluator;
   late final AutoCodeProductionService autoCodeProductionService;
   late final PayrollExpenseService payrollExpenseService;
