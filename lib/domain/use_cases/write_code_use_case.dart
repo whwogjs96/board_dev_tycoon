@@ -42,15 +42,22 @@ class WriteCodeUseCase {
       return const WriteCodeResult(status: WriteCodeStatus.projectNotFound);
     }
 
-    final currentProgress = state.progressFor(project.id);
+    final latestState = _gameSessionRepository.currentState;
+    if (latestState.activeProjectId != project.id) {
+      return const WriteCodeResult(status: WriteCodeStatus.noActiveProject);
+    }
+
+    final currentProgress = latestState.progressFor(project.id);
     final remainingCode = project.requiredCode - currentProgress;
     final appliedCode = amount.clamp(0, remainingCode);
     final nextProgress = currentProgress + appliedCode;
-    final progress = Map<String, int>.of(state.projectProgress)
+    final progress = Map<String, int>.of(latestState.projectProgress)
       ..[project.id] = nextProgress;
 
     if (nextProgress < project.requiredCode) {
-      _gameSessionRepository.save(state.copyWith(projectProgress: progress));
+      _gameSessionRepository.save(
+        latestState.copyWith(projectProgress: progress),
+      );
       return WriteCodeResult(
         status: WriteCodeStatus.applied,
         project: project,
@@ -59,12 +66,12 @@ class WriteCodeUseCase {
     }
 
     var rewardMoney = 0;
-    var money = state.money;
+    var money = latestState.money;
     final outsourceCompletionCounts = Map<String, int>.of(
-      state.outsourceCompletionCounts,
+      latestState.outsourceCompletionCounts,
     );
     final runningProductCounts = Map<String, int>.of(
-      state.runningProductCounts,
+      latestState.runningProductCounts,
     );
 
     switch (project) {
@@ -86,7 +93,7 @@ class WriteCodeUseCase {
     progress.remove(project.id);
 
     _gameSessionRepository.save(
-      state.copyWith(
+      latestState.copyWith(
         money: money,
         activeProjectId: null,
         projectProgress: progress,

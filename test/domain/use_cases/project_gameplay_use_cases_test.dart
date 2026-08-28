@@ -132,6 +132,28 @@ void main() {
       context.dispose();
     });
 
+    test('프로젝트 조회 중 바뀐 최신 세션을 보존하며 진행도를 저장한다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          money: 100,
+          activeProjectId: 'landing_page',
+          projectProgress: const {'landing_page': 10},
+        ),
+        onGetProjectById: (session, _) {
+          session.save(session.currentState.copyWith(money: 250));
+        },
+      );
+
+      final result = await context.writeCode.execute(amount: 5);
+      final state = context.session.currentState;
+
+      expect(result.status, WriteCodeStatus.applied);
+      expect(state.money, 250);
+      expect(state.progressFor('landing_page'), 15);
+
+      context.dispose();
+    });
+
     test('외주 완료 시 보상을 지급하고 활성 프로젝트를 해제한다', () async {
       final context = _TestContext(
         initialState: GameSessionState(
@@ -149,6 +171,28 @@ void main() {
       expect(state.activeProjectId, isNull);
       expect(state.outsourceCompletionCount('landing_page'), 1);
       expect(state.progressFor('landing_page'), 0);
+
+      context.dispose();
+    });
+
+    test('프로젝트 완료 시 보상은 조회 중 바뀐 최신 자금에 더한다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          money: 100,
+          activeProjectId: 'landing_page',
+          projectProgress: const {'landing_page': 99},
+        ),
+        onGetProjectById: (session, _) {
+          session.save(session.currentState.copyWith(money: 250));
+        },
+      );
+
+      final result = await context.writeCode.execute();
+      final state = context.session.currentState;
+
+      expect(result.status, WriteCodeStatus.completed);
+      expect(state.money, 550);
+      expect(state.outsourceCompletionCount('landing_page'), 1);
 
       context.dispose();
     });
@@ -284,10 +328,18 @@ void main() {
 }
 
 final class _TestContext {
-  _TestContext({GameSessionState? initialState}) {
-    projectRepository = _FakeProjectRepository(_projects);
-    developerRepository = _FakeDeveloperRepository(_developers);
+  _TestContext({
+    GameSessionState? initialState,
+    _ProjectLookupHook? onGetProjectById,
+  }) {
     session = InMemoryGameSessionRepository(initialState: initialState);
+    projectRepository = _FakeProjectRepository(
+      _projects,
+      onGetProjectById: onGetProjectById == null
+          ? null
+          : (projectId) => onGetProjectById(session, projectId),
+    );
+    developerRepository = _FakeDeveloperRepository(_developers);
     startProject = StartProjectUseCase(
       projectRepository,
       developerRepository,
@@ -309,6 +361,9 @@ final class _TestContext {
 
   void dispose() => session.dispose();
 }
+
+typedef _ProjectLookupHook =
+    void Function(InMemoryGameSessionRepository session, String projectId);
 
 final _projects = <Project>[
   OutsourceProject(
@@ -375,9 +430,10 @@ final _developers = <Developer>[
 ];
 
 final class _FakeProjectRepository implements ProjectRepository {
-  const _FakeProjectRepository(this.projects);
+  const _FakeProjectRepository(this.projects, {this.onGetProjectById});
 
   final List<Project> projects;
+  final void Function(String projectId)? onGetProjectById;
 
   @override
   Future<List<Project>> getProjects({bool forceRefresh = false}) async =>
@@ -385,6 +441,7 @@ final class _FakeProjectRepository implements ProjectRepository {
 
   @override
   Future<Project?> getProjectById(String id) async {
+    onGetProjectById?.call(id);
     for (final project in projects) {
       if (project.id == id) {
         return project;
