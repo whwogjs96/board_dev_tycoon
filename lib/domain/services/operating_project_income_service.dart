@@ -1,17 +1,17 @@
 import 'dart:async';
 
 import '../repositories/game_session_repository.dart';
-import '../repositories/project_repository.dart';
+import 'production_flow_calculator.dart';
 
 class OperatingProjectIncomeService {
   OperatingProjectIncomeService(
     this._gameSessionRepository,
-    this._projectRepository, {
+    this._productionFlowCalculator, {
     this.tickInterval = const Duration(seconds: 1),
   });
 
   final GameSessionRepository _gameSessionRepository;
-  final ProjectRepository _projectRepository;
+  final ProductionFlowCalculator _productionFlowCalculator;
   final Duration tickInterval;
 
   Timer? _timer;
@@ -41,15 +41,8 @@ class OperatingProjectIncomeService {
         return const OperatingProjectIncomeResult.skipped();
       }
 
-      final products = await _projectRepository.getProductProjects();
-      var income = 0;
-      for (final project in products) {
-        final count = state.runningProductCount(project.id);
-        if (count <= 0) {
-          continue;
-        }
-        income += project.incomePerSecond * count;
-      }
+      final flow = await _productionFlowCalculator.calculate(state);
+      final income = flow.operatingIncome;
 
       if (income <= 0) {
         return const OperatingProjectIncomeResult.skipped();
