@@ -1,18 +1,24 @@
 import 'package:board_dev_tycoon/data/repositories/in_memory_game_session_repository.dart';
+import 'package:board_dev_tycoon/domain/models/active_event_definition.dart';
 import 'package:board_dev_tycoon/domain/models/active_incentive.dart';
 import 'package:board_dev_tycoon/domain/models/developer.dart';
 import 'package:board_dev_tycoon/domain/models/developer_grade.dart';
 import 'package:board_dev_tycoon/domain/models/developer_part.dart';
+import 'package:board_dev_tycoon/domain/models/equipment_item.dart';
 import 'package:board_dev_tycoon/domain/models/game_session_state.dart';
 import 'package:board_dev_tycoon/domain/models/project.dart';
 import 'package:board_dev_tycoon/domain/models/project_difficulty.dart';
 import 'package:board_dev_tycoon/domain/models/project_grade.dart';
 import 'package:board_dev_tycoon/domain/models/welfare_effect.dart';
+import 'package:board_dev_tycoon/domain/models/welfare_item.dart';
+import 'package:board_dev_tycoon/domain/repositories/active_event_repository.dart';
 import 'package:board_dev_tycoon/domain/repositories/developer_repository.dart';
+import 'package:board_dev_tycoon/domain/repositories/equipment_repository.dart';
 import 'package:board_dev_tycoon/domain/repositories/project_repository.dart';
+import 'package:board_dev_tycoon/domain/repositories/welfare_repository.dart';
 import 'package:board_dev_tycoon/domain/services/auto_code_production_service.dart';
 import 'package:board_dev_tycoon/domain/services/developer_trait_effect_calculator.dart';
-import 'package:board_dev_tycoon/domain/services/welfare_effect_calculator.dart';
+import 'package:board_dev_tycoon/domain/services/production_flow_calculator.dart';
 import 'package:board_dev_tycoon/domain/use_cases/write_code_use_case.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -114,10 +120,10 @@ void main() {
         initialState: GameSessionState(
           activeProjectId: 'landing_page',
           hiredDeveloperIds: const {'web_dev', 'server_dev'},
+          ownedWelfareItemIds: const {'team_snack'},
+          activeWelfareItemIds: const {'team_snack'},
         ),
-        welfareEffectCalculator: const _FixedWelfareEffectCalculator({
-          WelfareEffectType.developerCodePercent: 100,
-        }),
+        welfareItems: [_teamSnack],
       );
 
       final result = await context.service.tick();
@@ -226,19 +232,26 @@ void main() {
 final class _TestContext {
   _TestContext({
     required GameSessionState initialState,
-    WelfareEffectCalculator welfareEffectCalculator =
-        const NoWelfareEffectCalculator(),
     DeveloperTraitEffectCalculator developerTraitEffectCalculator =
         const NoDeveloperTraitEffectCalculator(),
+    List<WelfareItem> welfareItems = const [],
+    List<EquipmentItem> equipmentItems = const [],
+    List<ActiveEventDefinition> activeEvents = const [],
   }) {
     session = InMemoryGameSessionRepository(initialState: initialState);
+    final developerRepository = _FakeDeveloperRepository(_developers);
+    final projectRepository = _FakeProjectRepository(_projects);
     service = AutoCodeProductionService(
       session,
-      _FakeDeveloperRepository(_developers),
-      _FakeProjectRepository(_projects),
-      WriteCodeUseCase(_FakeProjectRepository(_projects), session),
-      welfareEffectCalculator: welfareEffectCalculator,
-      developerTraitEffectCalculator: developerTraitEffectCalculator,
+      WriteCodeUseCase(projectRepository, session),
+      productionFlowCalculator: ProductionFlowCalculator(
+        developerRepository,
+        projectRepository,
+        _FakeWelfareRepository(welfareItems),
+        _FakeEquipmentRepository(equipmentItems),
+        _FakeActiveEventRepository(activeEvents),
+        developerTraitEffectCalculator,
+      ),
     );
   }
 
@@ -298,15 +311,6 @@ final class _FixedDeveloperTraitCalculator
   }
 }
 
-final class _FixedWelfareEffectCalculator implements WelfareEffectCalculator {
-  const _FixedWelfareEffectCalculator(this.values);
-
-  final Map<WelfareEffectType, int> values;
-
-  @override
-  Future<int> totalPercent(WelfareEffectType type) async => values[type] ?? 0;
-}
-
 final _developers = <Developer>[
   Developer(
     id: 'web_dev',
@@ -329,6 +333,18 @@ final _developers = <Developer>[
     hireCost: 180,
   ),
 ];
+
+final _teamSnack = WelfareItem(
+  id: 'team_snack',
+  name: '간식 창고',
+  description: '',
+  purchaseCost: 100,
+  welfareScore: 1,
+  upkeepCostPerSecond: 1,
+  effects: [
+    WelfareEffect(type: WelfareEffectType.developerCodePercent, value: 100),
+  ],
+);
 
 final _projects = <Project>[
   OutsourceProject(
@@ -411,5 +427,72 @@ final class _FakeProjectRepository implements ProjectRepository {
   @override
   Future<List<ProductProject>> getProductProjects() async {
     return projects.whereType<ProductProject>().toList(growable: false);
+  }
+}
+
+final class _FakeWelfareRepository implements WelfareRepository {
+  const _FakeWelfareRepository(this.items);
+
+  final List<WelfareItem> items;
+
+  @override
+  Future<WelfareItem?> getWelfareItemById(String id) async {
+    for (final item in items) {
+      if (item.id == id) {
+        return item;
+      }
+    }
+    return null;
+  }
+
+  @override
+  Future<List<WelfareItem>> getWelfareItems({bool forceRefresh = false}) async {
+    return items;
+  }
+}
+
+final class _FakeEquipmentRepository implements EquipmentRepository {
+  const _FakeEquipmentRepository(this.items);
+
+  final List<EquipmentItem> items;
+
+  @override
+  Future<EquipmentItem?> getEquipmentItemById(String id) async {
+    for (final item in items) {
+      if (item.id == id) {
+        return item;
+      }
+    }
+    return null;
+  }
+
+  @override
+  Future<List<EquipmentItem>> getEquipmentItems({
+    bool forceRefresh = false,
+  }) async {
+    return items;
+  }
+}
+
+final class _FakeActiveEventRepository implements ActiveEventRepository {
+  const _FakeActiveEventRepository(this.events);
+
+  final List<ActiveEventDefinition> events;
+
+  @override
+  Future<ActiveEventDefinition?> getActiveEventById(String id) async {
+    for (final event in events) {
+      if (event.id == id) {
+        return event;
+      }
+    }
+    return null;
+  }
+
+  @override
+  Future<List<ActiveEventDefinition>> getActiveEvents({
+    bool forceRefresh = false,
+  }) async {
+    return events;
   }
 }

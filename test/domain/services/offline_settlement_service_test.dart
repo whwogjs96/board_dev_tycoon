@@ -1,19 +1,25 @@
 import 'package:board_dev_tycoon/data/repositories/in_memory_game_session_repository.dart';
+import 'package:board_dev_tycoon/domain/models/active_event_definition.dart';
 import 'package:board_dev_tycoon/domain/models/developer.dart';
 import 'package:board_dev_tycoon/domain/models/developer_grade.dart';
 import 'package:board_dev_tycoon/domain/models/developer_part.dart';
+import 'package:board_dev_tycoon/domain/models/equipment_item.dart';
 import 'package:board_dev_tycoon/domain/models/game_session_state.dart';
 import 'package:board_dev_tycoon/domain/models/project.dart';
 import 'package:board_dev_tycoon/domain/models/project_difficulty.dart';
 import 'package:board_dev_tycoon/domain/models/project_grade.dart';
 import 'package:board_dev_tycoon/domain/models/welfare_item.dart';
+import 'package:board_dev_tycoon/domain/repositories/active_event_repository.dart';
 import 'package:board_dev_tycoon/domain/repositories/developer_repository.dart';
+import 'package:board_dev_tycoon/domain/repositories/equipment_repository.dart';
 import 'package:board_dev_tycoon/domain/repositories/project_repository.dart';
 import 'package:board_dev_tycoon/domain/repositories/welfare_repository.dart';
 import 'package:board_dev_tycoon/domain/services/auto_code_production_service.dart';
+import 'package:board_dev_tycoon/domain/services/developer_trait_effect_calculator.dart';
 import 'package:board_dev_tycoon/domain/services/economy_expense_settlement_service.dart';
 import 'package:board_dev_tycoon/domain/services/offline_settlement_service.dart';
 import 'package:board_dev_tycoon/domain/services/payroll_expense_service.dart';
+import 'package:board_dev_tycoon/domain/services/production_flow_calculator.dart';
 import 'package:board_dev_tycoon/domain/services/welfare_expense_service.dart';
 import 'package:board_dev_tycoon/domain/use_cases/write_code_use_case.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -99,9 +105,15 @@ final class _TestContext {
     final writeCodeUseCase = WriteCodeUseCase(projectRepository, session);
     final autoCodeProductionService = AutoCodeProductionService(
       session,
-      developerRepository,
-      projectRepository,
       writeCodeUseCase,
+      productionFlowCalculator: ProductionFlowCalculator(
+        developerRepository,
+        projectRepository,
+        const _FakeWelfareRepository([]),
+        const _FakeEquipmentRepository([]),
+        const _FakeActiveEventRepository([]),
+        const NoDeveloperTraitEffectCalculator(),
+      ),
     );
     final payrollExpenseService = PayrollExpenseService(
       session,
@@ -224,5 +236,51 @@ final class _FakeWelfareRepository implements WelfareRepository {
       }
     }
     return null;
+  }
+}
+
+final class _FakeEquipmentRepository implements EquipmentRepository {
+  const _FakeEquipmentRepository(this.items);
+
+  final List<EquipmentItem> items;
+
+  @override
+  Future<EquipmentItem?> getEquipmentItemById(String id) async {
+    for (final item in items) {
+      if (item.id == id) {
+        return item;
+      }
+    }
+    return null;
+  }
+
+  @override
+  Future<List<EquipmentItem>> getEquipmentItems({
+    bool forceRefresh = false,
+  }) async {
+    return items;
+  }
+}
+
+final class _FakeActiveEventRepository implements ActiveEventRepository {
+  const _FakeActiveEventRepository(this.events);
+
+  final List<ActiveEventDefinition> events;
+
+  @override
+  Future<ActiveEventDefinition?> getActiveEventById(String id) async {
+    for (final event in events) {
+      if (event.id == id) {
+        return event;
+      }
+    }
+    return null;
+  }
+
+  @override
+  Future<List<ActiveEventDefinition>> getActiveEvents({
+    bool forceRefresh = false,
+  }) async {
+    return events;
   }
 }

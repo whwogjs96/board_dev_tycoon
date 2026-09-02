@@ -107,12 +107,7 @@ class AppDependencies {
     );
     autoCodeProductionService = AutoCodeProductionService(
       gameSessionRepository,
-      developerRepository,
-      projectRepository,
       writeCodeUseCase,
-      welfareEffectCalculator: welfareEffectCalculator,
-      developerTraitEffectCalculator: developerTraitEffectCalculator,
-      activeEventEffectCalculator: activeEventEffectCalculator,
       productionFlowCalculator: productionFlowCalculator,
     );
     payrollExpenseService = PayrollExpenseService(
