@@ -489,7 +489,7 @@ class DevelopersViewModel extends ChangeNotifier {
     if (_session.money < developer.hireCost) {
       return '고용 비용이 부족합니다.';
     }
-    if (_session.welfareScore < developer.stress) {
+    if (_session.welfareScore < _currentStress(developer)) {
       return '복지 점수가 부족합니다.';
     }
     return null;

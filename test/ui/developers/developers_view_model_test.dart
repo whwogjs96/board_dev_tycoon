@@ -14,6 +14,7 @@ import 'package:board_dev_tycoon/domain/models/welfare_effect.dart';
 import 'package:board_dev_tycoon/domain/repositories/developer_repository.dart';
 import 'package:board_dev_tycoon/domain/repositories/developer_trait_repository.dart';
 import 'package:board_dev_tycoon/domain/repositories/project_repository.dart';
+import 'package:board_dev_tycoon/domain/services/developer_trait_effect_calculator.dart';
 import 'package:board_dev_tycoon/domain/services/welfare_effect_calculator.dart';
 import 'package:board_dev_tycoon/domain/use_cases/developer_employment_use_cases.dart';
 import 'package:board_dev_tycoon/domain/use_cases/generate_developer_candidates_use_case.dart';
@@ -224,6 +225,35 @@ void main() {
       expect(developer.payrollStatusDescription, '현재 밀린 월급이 없습니다.');
       expect(developer.welfareComparison.isEnough, isFalse);
       expect(developer.welfareComparison.message, '복지 5 부족');
+
+      context.dispose();
+    });
+
+    test('고용 버튼은 특성 보정 스트레스를 기준으로 비활성화한다', () async {
+      final context = _TestContext(
+        developerRepository: _FakeDeveloperRepository(
+          onGetDevelopers: (_) async => [_developers[2]],
+        ),
+        initialState: GameSessionState(
+          money: 50000,
+          welfareScore: 95,
+          developerCandidates: [_developers[2]],
+        ),
+      );
+      final viewModel = context.viewModel;
+
+      await viewModel.loadDevelopers();
+      final candidate = viewModel.state.candidates.single;
+
+      expect(candidate.stressLabel, '95');
+      expect(candidate.currentStressLabel, '100');
+      expect(candidate.canHire, isFalse);
+      expect(candidate.disabledReason, '복지 점수가 부족합니다.');
+
+      final result = await viewModel.hireDeveloper(candidate.id);
+
+      expect(result.status, HireDeveloperStatus.insufficientWelfare);
+      expect(context.session.currentState.hiredDeveloperIds, isEmpty);
 
       context.dispose();
     });
@@ -505,6 +535,9 @@ final class _TestContext {
       HireDeveloperUseCase(
         developerRepository,
         session,
+        developerTraitEffectCalculator: ActiveDeveloperTraitEffectCalculator(
+          _FakeDeveloperTraitRepository(_traits),
+        ),
         welfareEffectCalculator: welfareEffectCalculator,
       ),
       FireDeveloperUseCase(session),
