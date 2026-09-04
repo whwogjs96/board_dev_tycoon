@@ -198,6 +198,7 @@ class AppDependencies {
       repayPayrollDebtUseCase,
       gameSessionRepository,
       developerTraitRepository: developerTraitRepository,
+      developerRepository: developerRepository,
       gameLogService: gameLogService,
       welfareEffectCalculator: welfareEffectCalculator,
     );

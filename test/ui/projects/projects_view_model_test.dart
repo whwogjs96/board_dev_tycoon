@@ -144,6 +144,28 @@ void main() {
       context.gameSessionRepository.dispose();
     });
 
+    test('고용자 ID만 저장된 과거 세션도 프로젝트 조건에 반영한다', () async {
+      final repository = _FakeProjectRepository(
+        onGetProjects: (_) async => _projects,
+      );
+      final context = _TestContext(repository);
+      final viewModel = context.viewModel;
+
+      context.gameSessionRepository.save(
+        GameSessionState(
+          hiredDeveloperIds: const {'web_developer', 'server_developer'},
+        ),
+      );
+      await viewModel.loadProjects();
+
+      final product = viewModel.state.productProjects.single;
+      expect(product.canStart, isTrue);
+      expect(product.actionLabel, '개발 시작');
+
+      viewModel.dispose();
+      context.gameSessionRepository.dispose();
+    });
+
     test('운영 프로젝트에 실제 코드 투입 기준 효율과 수익을 표시한다', () async {
       final repository = _FakeProjectRepository(
         onGetProjects: (_) async => _projects,

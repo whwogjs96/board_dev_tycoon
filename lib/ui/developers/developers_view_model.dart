@@ -11,6 +11,7 @@ import '../../domain/models/game_session_state.dart';
 import '../../domain/models/payroll_priority.dart';
 import '../../domain/models/welfare_effect.dart';
 import '../../domain/repositories/developer_trait_repository.dart';
+import '../../domain/repositories/developer_repository.dart';
 import '../../domain/repositories/game_session_repository.dart';
 import '../../domain/services/welfare_effect_calculator.dart';
 import '../../domain/services/game_log_service.dart';
@@ -30,10 +31,12 @@ class DevelopersViewModel extends ChangeNotifier {
     this._repayPayrollDebtUseCase,
     this._gameSessionRepository, {
     DeveloperTraitRepository? developerTraitRepository,
+    DeveloperRepository? developerRepository,
     GameLogService? gameLogService,
     WelfareEffectCalculator welfareEffectCalculator =
         const NoWelfareEffectCalculator(),
   }) : _developerTraitRepository = developerTraitRepository,
+       _developerRepository = developerRepository,
        _gameLogService = gameLogService,
        _welfareEffectCalculator = welfareEffectCalculator,
        _session = _gameSessionRepository.currentState {
@@ -49,11 +52,13 @@ class DevelopersViewModel extends ChangeNotifier {
   final RepayPayrollDebtUseCase _repayPayrollDebtUseCase;
   final GameSessionRepository _gameSessionRepository;
   final DeveloperTraitRepository? _developerTraitRepository;
+  final DeveloperRepository? _developerRepository;
   final GameLogService? _gameLogService;
   final WelfareEffectCalculator _welfareEffectCalculator;
 
   DevelopersUiState _state = const DevelopersUiState.initial();
   List<Developer> _candidates = const [];
+  Map<String, Developer> _hiredDeveloperSnapshots = const {};
   Map<String, DeveloperTrait> _traitMap = const {};
   late GameSessionState _session;
   late final StreamSubscription<GameSessionState> _sessionSubscription;
@@ -114,6 +119,7 @@ class DevelopersViewModel extends ChangeNotifier {
         forceRefresh: forceRefresh,
       );
       await _refreshTraits(forceRefresh: forceRefresh);
+      await _refreshHiredDeveloperSnapshots();
       await _refreshEffectSummaries();
       _isLoading = false;
       _rebuildSuccessState();
@@ -358,6 +364,26 @@ class DevelopersViewModel extends ChangeNotifier {
     _traitMap = Map.unmodifiable({for (final trait in traits) trait.id: trait});
   }
 
+  Future<void> _refreshHiredDeveloperSnapshots() async {
+    final repository = _developerRepository;
+    if (repository == null || _session.hiredDeveloperIds.isEmpty) {
+      _hiredDeveloperSnapshots = _session.hiredDevelopers;
+      return;
+    }
+
+    final snapshots = Map<String, Developer>.of(_session.hiredDevelopers);
+    for (final developerId in _session.hiredDeveloperIds) {
+      if (snapshots.containsKey(developerId)) {
+        continue;
+      }
+      final developer = await repository.getDeveloperById(developerId);
+      if (developer != null) {
+        snapshots[developerId] = developer;
+      }
+    }
+    _hiredDeveloperSnapshots = Map.unmodifiable(snapshots);
+  }
+
   void _rebuildSuccessState() {
     final grade = _state.selectedGrade;
     final part = _state.selectedPart;
@@ -462,7 +488,11 @@ class DevelopersViewModel extends ChangeNotifier {
   }
 
   List<DeveloperListItemUiModel> _mapHiredDevelopers() {
-    final developers = _session.hiredDevelopers.values
+    final developers = _session.hiredDeveloperIds
+        .map(
+          (id) => _session.hiredDevelopers[id] ?? _hiredDeveloperSnapshots[id],
+        )
+        .whereType<Developer>()
         .map(_mapDeveloper)
         .toList(growable: false);
     developers.sort(_compareHiredDeveloperRisk);
@@ -548,6 +578,7 @@ class DevelopersViewModel extends ChangeNotifier {
 
   void _onSessionChanged(GameSessionState session) {
     _session = session;
+    _syncAvailableHiredDeveloperSnapshots();
     if (_state.status == DevelopersStatus.success) {
       _rebuildSuccessState();
     } else {
@@ -570,10 +601,21 @@ class DevelopersViewModel extends ChangeNotifier {
       );
     }
     _notifyListeners();
-    unawaited(_refreshHireCapacityAndRebuild());
+    unawaited(_refreshAsyncStateAndRebuild());
   }
 
-  Future<void> _refreshHireCapacityAndRebuild() async {
+  void _syncAvailableHiredDeveloperSnapshots() {
+    if (_session.hiredDevelopers.isEmpty) {
+      return;
+    }
+    _hiredDeveloperSnapshots = Map.unmodifiable({
+      ..._hiredDeveloperSnapshots,
+      ..._session.hiredDevelopers,
+    });
+  }
+
+  Future<void> _refreshAsyncStateAndRebuild() async {
+    await _refreshHiredDeveloperSnapshots();
     await _refreshEffectSummaries();
     if (_isDisposed) {
       return;

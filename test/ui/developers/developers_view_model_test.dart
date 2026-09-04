@@ -185,6 +185,28 @@ void main() {
       context.dispose();
     });
 
+    test('고용자 ID만 저장된 과거 세션도 재직자 목록으로 복원한다', () async {
+      final context = _TestContext(
+        developerRepository: _FakeDeveloperRepository(
+          onGetDevelopers: (_) async => _developers,
+        ),
+        initialState: GameSessionState(
+          money: 5000,
+          welfareScore: 60,
+          hiredDeveloperIds: const {'kim_minjun'},
+        ),
+      );
+      final viewModel = context.viewModel;
+
+      await viewModel.loadDevelopers();
+
+      expect(viewModel.state.hiredDevelopers, hasLength(1));
+      expect(viewModel.state.hiredDevelopers.single.id, 'kim_minjun');
+      expect(viewModel.state.hiredDevelopers.single.name, '김민준');
+
+      context.dispose();
+    });
+
     test('개발자 상세용 현재 보정 수치를 계산한다', () async {
       final hiredDeveloper = _developers[2];
       final context = _TestContext(
@@ -545,6 +567,7 @@ final class _TestContext {
       RepayPayrollDebtUseCase(session),
       session,
       developerTraitRepository: _FakeDeveloperTraitRepository(_traits),
+      developerRepository: developerRepository,
       welfareEffectCalculator: welfareEffectCalculator,
     );
   }
@@ -651,7 +674,15 @@ final class _FakeDeveloperRepository implements DeveloperRepository {
   }
 
   @override
-  Future<Developer?> getDeveloperById(String id) => throw UnimplementedError();
+  Future<Developer?> getDeveloperById(String id) async {
+    final developers = await onGetDevelopers(false);
+    for (final developer in developers) {
+      if (developer.id == id) {
+        return developer;
+      }
+    }
+    return null;
+  }
 }
 
 final class _FakeProjectRepository implements ProjectRepository {

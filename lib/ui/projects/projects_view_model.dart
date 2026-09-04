@@ -128,14 +128,16 @@ class ProjectsViewModel extends ChangeNotifier {
 
   Future<void> _rebuildSuccessState(GameSessionState session) async {
     final operatingSummary = await _operatingSummary(session);
-    final outsourceProjects = _projects
-        .whereType<OutsourceProject>()
-        .map((project) => _mapOutsourceProject(project, session))
-        .toList(growable: false);
-    final productProjects = _projects
-        .whereType<ProductProject>()
-        .map((project) => _mapProductProject(project, session))
-        .toList(growable: false);
+    final outsourceProjects = await Future.wait(
+      _projects.whereType<OutsourceProject>().map(
+        (project) => _mapOutsourceProject(project, session),
+      ),
+    );
+    final productProjects = await Future.wait(
+      _projects.whereType<ProductProject>().map(
+        (project) => _mapProductProject(project, session),
+      ),
+    );
     final operatingProjects = await Future.wait(
       _projects
           .whereType<ProductProject>()
@@ -231,13 +233,13 @@ class ProjectsViewModel extends ChangeNotifier {
     }
   }
 
-  ProjectListItemUiModel _mapOutsourceProject(
+  Future<ProjectListItemUiModel> _mapOutsourceProject(
     OutsourceProject project,
     GameSessionState session,
-  ) {
+  ) async {
     final isBeginner = project.difficulty == ProjectDifficulty.beginner;
     final isActive = session.activeProjectId == project.id;
-    final hasRequiredTeam = _hasRequiredParts(project, session);
+    final hasRequiredTeam = await _hasRequiredParts(project, session);
     final canStart = !isActive && (isBeginner || hasRequiredTeam);
     final completionCount = session.outsourceCompletionCount(project.id);
     return ProjectListItemUiModel(
@@ -262,12 +264,12 @@ class ProjectsViewModel extends ChangeNotifier {
     );
   }
 
-  ProjectListItemUiModel _mapProductProject(
+  Future<ProjectListItemUiModel> _mapProductProject(
     ProductProject project,
     GameSessionState session,
-  ) {
+  ) async {
     final isActive = session.activeProjectId == project.id;
-    final canStart = !isActive && _hasRequiredParts(project, session);
+    final canStart = !isActive && await _hasRequiredParts(project, session);
     return ProjectListItemUiModel(
       id: project.id,
       name: project.name,
@@ -378,13 +380,22 @@ class ProjectsViewModel extends ChangeNotifier {
         .join(' · ');
   }
 
-  bool _hasRequiredParts(Project project, GameSessionState session) {
+  Future<bool> _hasRequiredParts(
+    Project project,
+    GameSessionState session,
+  ) async {
     if (project.requiredParts.isEmpty) {
       return true;
     }
 
     final availableParts = <DeveloperPart, int>{};
-    for (final developer in session.hiredDevelopers.values) {
+    for (final developerId in session.hiredDeveloperIds) {
+      final developer =
+          session.hiredDevelopers[developerId] ??
+          await _developerRepository?.getDeveloperById(developerId);
+      if (developer == null) {
+        continue;
+      }
       for (final part in developer.parts) {
         availableParts.update(part, (count) => count + 1, ifAbsent: () => 1);
       }
