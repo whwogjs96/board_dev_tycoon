@@ -36,23 +36,26 @@ class OperatingProjectIncomeService {
 
     _isTicking = true;
     try {
-      final state = _gameSessionRepository.currentState;
-      if (state.runningProductCounts.isEmpty) {
-        return const OperatingProjectIncomeResult.skipped();
-      }
+      return await _gameSessionRepository.transact(
+        (session) async {
+          final state = session.currentState;
+          if (state.runningProductCounts.isEmpty) {
+            return const OperatingProjectIncomeResult.skipped();
+          }
 
-      final flow = await _productionFlowCalculator.calculate(state);
-      final income = flow.operatingIncome;
+          final flow = await _productionFlowCalculator.calculate(state);
+          final income = flow.operatingIncome;
 
-      if (income <= 0) {
-        return const OperatingProjectIncomeResult.skipped();
-      }
+          if (income <= 0) {
+            return const OperatingProjectIncomeResult.skipped();
+          }
 
-      final latestState = _gameSessionRepository.currentState;
-      _gameSessionRepository.save(
-        latestState.copyWith(money: latestState.money + income),
+          session.save(state.copyWith(money: state.money + income));
+          return OperatingProjectIncomeResult(income: income);
+        },
+        isCancelled: () => _isDisposed,
+        onCancelled: () => const OperatingProjectIncomeResult.skipped(),
       );
-      return OperatingProjectIncomeResult(income: income);
     } finally {
       _isTicking = false;
     }

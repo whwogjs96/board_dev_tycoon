@@ -28,9 +28,13 @@ class SettingsViewModel extends ChangeNotifier {
     if (_session.welfareAutoDisableNotificationsEnabled == enabled) {
       return;
     }
-    _gameSessionRepository.save(
-      _session.copyWith(welfareAutoDisableNotificationsEnabled: enabled),
-    );
+    _gameSessionRepository.transactSync((session) {
+      session.save(
+        session.currentState.copyWith(
+          welfareAutoDisableNotificationsEnabled: enabled,
+        ),
+      );
+    });
     _setNotice(enabled ? '복지 자동 비활성화 알림을 켰습니다.' : '복지 자동 비활성화 알림을 껐습니다.');
   }
 

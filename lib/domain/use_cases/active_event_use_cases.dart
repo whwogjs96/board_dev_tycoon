@@ -25,8 +25,10 @@ final class AcceptActiveEventUseCase {
   final ActiveEventRepository _activeEventRepository;
   final DateTime Function()? _now;
 
-  Future<AcceptActiveEventResult> execute() async {
-    final state = _gameSessionRepository.currentState;
+  Future<AcceptActiveEventResult> execute() => _gameSessionRepository.transact((
+    session,
+  ) async {
+    final state = session.currentState;
     final pending = state.pendingActiveEvent;
     if (pending == null) {
       return const AcceptActiveEventResult(
@@ -36,32 +38,37 @@ final class AcceptActiveEventUseCase {
 
     final now = (_now?.call() ?? DateTime.now()).toUtc();
     if (pending.isExpiredAt(now)) {
-      _gameSessionRepository.save(state.copyWith(pendingActiveEvent: null));
+      session.save(state.copyWith(pendingActiveEvent: null));
       return const AcceptActiveEventResult(AcceptActiveEventStatus.expired);
     }
 
     final definition = await _activeEventRepository.getActiveEventById(
       pending.definitionId,
     );
+    final acceptedAt = (_now?.call() ?? DateTime.now()).toUtc();
+    if (pending.isExpiredAt(acceptedAt)) {
+      session.save(state.copyWith(pendingActiveEvent: null));
+      return const AcceptActiveEventResult(AcceptActiveEventStatus.expired);
+    }
     if (definition == null) {
-      _gameSessionRepository.save(state.copyWith(pendingActiveEvent: null));
+      session.save(state.copyWith(pendingActiveEvent: null));
       return const AcceptActiveEventResult(AcceptActiveEventStatus.notFound);
     }
 
     final activeEvents = Map<String, ActiveEvent>.of(state.activeEvents)
       ..[definition.id] = ActiveEvent(
         definitionId: definition.id,
-        startedAt: now,
-        endsAt: now.add(definition.duration),
+        startedAt: acceptedAt,
+        endsAt: acceptedAt.add(definition.duration),
       );
-    _gameSessionRepository.save(
+    session.save(
       state.copyWith(pendingActiveEvent: null, activeEvents: activeEvents),
     );
     return AcceptActiveEventResult(
       AcceptActiveEventStatus.accepted,
       event: definition,
     );
-  }
+  });
 }
 
 final class DismissActiveEventUseCase {
@@ -69,13 +76,13 @@ final class DismissActiveEventUseCase {
 
   final GameSessionRepository _gameSessionRepository;
 
-  void execute() {
-    final state = _gameSessionRepository.currentState;
+  void execute() => _gameSessionRepository.transactSync((session) {
+    final state = session.currentState;
     if (state.pendingActiveEvent == null) {
       return;
     }
-    _gameSessionRepository.save(state.copyWith(pendingActiveEvent: null));
-  }
+    session.save(state.copyWith(pendingActiveEvent: null));
+  });
 }
 
 final class RecordActivePlayUseCase {
@@ -87,11 +94,11 @@ final class RecordActivePlayUseCase {
   final GameSessionRepository _gameSessionRepository;
   final DateTime Function()? _now;
 
-  void recordClick() {
-    final state = _gameSessionRepository.currentState;
+  void recordClick() => _gameSessionRepository.transactSync((session) {
+    final state = session.currentState;
     final now = (_now?.call() ?? DateTime.now()).toUtc();
-    _gameSessionRepository.save(
+    session.save(
       state.copyWith(activePlayStats: state.activePlayStats.recordClick(now)),
     );
-  }
+  });
 }

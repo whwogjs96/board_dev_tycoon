@@ -8,6 +8,16 @@ abstract interface class WelfareEffectCalculator {
   Future<int> totalPercent(WelfareEffectType type);
 }
 
+extension WelfareEffectsForSnapshot on WelfareEffectCalculator {
+  Future<int> percentFor(WelfareEffectType type, GameSessionState state) {
+    final calculator = this;
+    if (calculator is ActiveWelfareEffectCalculator) {
+      return calculator.totalPercentForState(type, state);
+    }
+    return totalPercent(type);
+  }
+}
+
 final class ActiveWelfareEffectCalculator implements WelfareEffectCalculator {
   const ActiveWelfareEffectCalculator(
     this._gameSessionRepository,

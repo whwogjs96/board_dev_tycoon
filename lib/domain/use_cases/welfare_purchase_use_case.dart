@@ -36,17 +36,24 @@ class PurchaseWelfareUseCase {
   final GameSessionRepository _gameSessionRepository;
   final UnlockConditionEvaluator _unlockConditionEvaluator;
 
-  Future<PurchaseWelfareResult> execute(String welfareItemId) async {
-    final item = await _welfareRepository.getWelfareItemById(welfareItemId);
-    if (item == null) {
-      return const PurchaseWelfareResult(PurchaseWelfareStatus.notFound);
-    }
+  Future<PurchaseWelfareResult> execute(String welfareItemId) =>
+      _gameSessionRepository.transact((session) async {
+        final item = await _welfareRepository.getWelfareItemById(welfareItemId);
+        if (item == null) {
+          return const PurchaseWelfareResult(PurchaseWelfareStatus.notFound);
+        }
 
-    return executeItem(item);
-  }
+        return _applyItem(session, item);
+      });
 
-  Future<PurchaseWelfareResult> executeItem(WelfareItem item) async {
-    final state = _gameSessionRepository.currentState;
+  Future<PurchaseWelfareResult> executeItem(WelfareItem item) =>
+      _gameSessionRepository.transact((session) => _applyItem(session, item));
+
+  Future<PurchaseWelfareResult> _applyItem(
+    GameSessionTransaction session,
+    WelfareItem item,
+  ) async {
+    final state = session.currentState;
     if (state.ownedWelfareItemIds.contains(item.id)) {
       return PurchaseWelfareResult(
         PurchaseWelfareStatus.alreadyOwned,
@@ -71,7 +78,7 @@ class PurchaseWelfareUseCase {
       );
     }
 
-    _gameSessionRepository.save(
+    session.save(
       state.copyWith(
         money: state.money - item.purchaseCost,
         ownedWelfareItemIds: {...state.ownedWelfareItemIds, item.id},

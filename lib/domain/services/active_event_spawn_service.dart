@@ -62,45 +62,50 @@ final class ActiveEventSpawnService {
 
     _isTicking = true;
     try {
-      final now = (_now?.call() ?? DateTime.now()).toUtc();
-      final state = _gameSessionRepository.currentState;
-      final cleanedState = _cleanupExpired(state, now);
-      if (!identical(cleanedState, state)) {
-        _gameSessionRepository.save(cleanedState);
-      }
-      if (cleanedState.pendingActiveEvent != null) {
-        return const ActiveEventSpawnResult.skipped();
-      }
+      final chanceRoll = _random.nextInt(100);
+      return await _gameSessionRepository.transact(
+        (session) async {
+          final now = (_now?.call() ?? DateTime.now()).toUtc();
+          final state = session.currentState;
+          final cleanedState = _cleanupExpired(state, now);
+          if (!identical(cleanedState, state)) {
+            session.save(cleanedState);
+          }
+          if (cleanedState.pendingActiveEvent != null) {
+            return const ActiveEventSpawnResult.skipped();
+          }
 
-      final chancePercent = cleanedState.activePlayStats.isActiveAt(now)
-          ? activeChancePercent
-          : baseChancePercent;
-      if (chancePercent <= 0 || _random.nextInt(100) >= chancePercent) {
-        return !identical(cleanedState, state)
-            ? const ActiveEventSpawnResult(ActiveEventSpawnStatus.cleaned)
-            : const ActiveEventSpawnResult.skipped();
-      }
+          final chancePercent = cleanedState.activePlayStats.isActiveAt(now)
+              ? activeChancePercent
+              : baseChancePercent;
+          if (chancePercent <= 0 || chanceRoll >= chancePercent) {
+            return !identical(cleanedState, state)
+                ? const ActiveEventSpawnResult(ActiveEventSpawnStatus.cleaned)
+                : const ActiveEventSpawnResult.skipped();
+          }
 
-      final events = await _activeEventRepository.getActiveEvents();
-      final eligible = events
-          .where((event) => _isEligible(event, cleanedState, now))
-          .toList(growable: false);
-      if (eligible.isEmpty) {
-        return const ActiveEventSpawnResult.skipped();
-      }
+          final events = await _activeEventRepository.getActiveEvents();
+          final eligible = events
+              .where((event) => _isEligible(event, cleanedState, now))
+              .toList(growable: false);
+          if (eligible.isEmpty) {
+            return const ActiveEventSpawnResult.skipped();
+          }
 
-      final definition = _pickWeighted(eligible);
-      final pendingEvent = PendingActiveEvent(
-        definitionId: definition.id,
-        createdAt: now,
-        expiresAt: now.add(definition.acceptLimit),
-      );
-      _gameSessionRepository.save(
-        cleanedState.copyWith(pendingActiveEvent: pendingEvent),
-      );
-      return ActiveEventSpawnResult(
-        ActiveEventSpawnStatus.spawned,
-        event: definition,
+          final definition = _pickWeighted(eligible);
+          final pendingEvent = PendingActiveEvent(
+            definitionId: definition.id,
+            createdAt: now,
+            expiresAt: now.add(definition.acceptLimit),
+          );
+          session.save(cleanedState.copyWith(pendingActiveEvent: pendingEvent));
+          return ActiveEventSpawnResult(
+            ActiveEventSpawnStatus.spawned,
+            event: definition,
+          );
+        },
+        isCancelled: () => _isDisposed,
+        onCancelled: () => const ActiveEventSpawnResult.skipped(),
       );
     } finally {
       _isTicking = false;

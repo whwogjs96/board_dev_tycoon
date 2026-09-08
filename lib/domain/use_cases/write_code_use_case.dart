@@ -30,8 +30,28 @@ class WriteCodeUseCase {
     if (amount <= 0) {
       throw ArgumentError.value(amount, 'amount', '입력 코드는 0보다 커야 합니다.');
     }
+    final targetId = _gameSessionRepository.currentState.activeProjectId;
+    if (targetId == null) {
+      return const WriteCodeResult(status: WriteCodeStatus.noActiveProject);
+    }
+    final project = await _projectRepository.getProjectById(targetId);
+    if (project == null) {
+      return const WriteCodeResult(status: WriteCodeStatus.projectNotFound);
+    }
+    return _gameSessionRepository.transactSync(
+      (session) => _applyProjectTo(session, project, amount),
+    );
+  }
 
-    final state = _gameSessionRepository.currentState;
+  Future<WriteCodeResult> applyTo(
+    GameSessionTransaction session, {
+    int amount = 1,
+  }) async {
+    if (amount <= 0) {
+      throw ArgumentError.value(amount, 'amount', '입력 코드는 0보다 커야 합니다.');
+    }
+
+    final state = session.currentState;
     final activeProjectId = state.activeProjectId;
     if (activeProjectId == null) {
       return const WriteCodeResult(status: WriteCodeStatus.noActiveProject);
@@ -42,7 +62,15 @@ class WriteCodeUseCase {
       return const WriteCodeResult(status: WriteCodeStatus.projectNotFound);
     }
 
-    final latestState = _gameSessionRepository.currentState;
+    return _applyProjectTo(session, project, amount);
+  }
+
+  WriteCodeResult _applyProjectTo(
+    GameSessionTransaction session,
+    Project project,
+    int amount,
+  ) {
+    final latestState = session.currentState;
     if (latestState.activeProjectId != project.id) {
       return const WriteCodeResult(status: WriteCodeStatus.noActiveProject);
     }
@@ -55,9 +83,7 @@ class WriteCodeUseCase {
       ..[project.id] = nextProgress;
 
     if (nextProgress < project.requiredCode) {
-      _gameSessionRepository.save(
-        latestState.copyWith(projectProgress: progress),
-      );
+      session.save(latestState.copyWith(projectProgress: progress));
       return WriteCodeResult(
         status: WriteCodeStatus.applied,
         project: project,
@@ -92,7 +118,7 @@ class WriteCodeUseCase {
     }
     progress.remove(project.id);
 
-    _gameSessionRepository.save(
+    session.save(
       latestState.copyWith(
         money: money,
         activeProjectId: null,

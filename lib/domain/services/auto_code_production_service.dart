@@ -46,7 +46,7 @@ class AutoCodeProductionService {
         return const AutoCodeProductionResult.skipped();
       }
 
-      return _apply(elapsedSeconds: tickInterval.inSeconds);
+      return await _apply(elapsedSeconds: tickInterval.inSeconds);
     } finally {
       _isTicking = false;
     }
@@ -65,78 +65,85 @@ class AutoCodeProductionService {
         return const AutoCodeProductionResult.skipped();
       }
 
-      return _apply(elapsedSeconds: elapsedSeconds);
+      return await _apply(elapsedSeconds: elapsedSeconds);
     } finally {
       _isTicking = false;
     }
   }
 
-  Future<AutoCodeProductionResult> _apply({required int elapsedSeconds}) async {
-    final state = _gameSessionRepository.currentState;
-    final flow = await _calculateFlow(state);
-    final codePerSecond = flow.producedCode;
-    if (codePerSecond <= 0 || elapsedSeconds <= 0) {
-      return const AutoCodeProductionResult.skipped();
-    }
-
-    final totalProducedCode = codePerSecond * elapsedSeconds;
-    final totalRequiredCode = flow.maintenanceRequiredCode * elapsedSeconds;
-    final totalPotentialIncome = flow.potentialIncome * elapsedSeconds;
-    final totalMaintainedCode = totalProducedCode.clamp(0, totalRequiredCode);
-    final totalRemainingCode = totalProducedCode - totalMaintainedCode;
-    final income = incomeFor(
-      requiredCode: totalRequiredCode,
-      potentialIncome: totalPotentialIncome,
-      maintainedCode: totalMaintainedCode,
-    );
-
-    var appliedCode = 0;
-    var completedProject = false;
-    if (totalRemainingCode > 0 && state.activeProjectId != null) {
-      final result = await _writeCodeUseCase.execute(
-        amount: totalRemainingCode,
-      );
-      appliedCode = result.appliedCode;
-      completedProject = result.isCompleted;
-    }
-
-    if (income > 0) {
-      final latestState = _gameSessionRepository.currentState;
-      final activeIncentives = _decreaseActiveIncentives(
-        latestState,
-        elapsedSeconds,
-      );
-      _gameSessionRepository.save(
-        latestState.copyWith(
-          money: latestState.money + income,
-          activeIncentives: activeIncentives,
-        ),
-      );
-    } else {
-      final latestState = _gameSessionRepository.currentState;
-      final activeIncentives = _decreaseActiveIncentives(
-        latestState,
-        elapsedSeconds,
-      );
-      if (!_sameActiveIncentives(
-        activeIncentives,
-        latestState.activeIncentives,
-      )) {
-        _gameSessionRepository.save(
-          latestState.copyWith(activeIncentives: activeIncentives),
-        );
+  Future<AutoCodeProductionResult> _apply({
+    required int elapsedSeconds,
+  }) => _gameSessionRepository.transact(
+    (session) async {
+      final state = session.currentState;
+      final flow = await _calculateFlow(state);
+      final codePerSecond = flow.producedCode;
+      if (codePerSecond <= 0 || elapsedSeconds <= 0) {
+        return const AutoCodeProductionResult.skipped();
       }
-    }
 
-    return AutoCodeProductionResult(
-      producedCode: totalProducedCode,
-      maintenanceRequiredCode: totalRequiredCode,
-      maintainedCode: totalMaintainedCode,
-      operatingIncome: income,
-      appliedCode: appliedCode,
-      completedProject: completedProject,
-    );
-  }
+      final totalProducedCode = codePerSecond * elapsedSeconds;
+      final totalRequiredCode = flow.maintenanceRequiredCode * elapsedSeconds;
+      final totalPotentialIncome = flow.potentialIncome * elapsedSeconds;
+      final totalMaintainedCode = totalProducedCode.clamp(0, totalRequiredCode);
+      final totalRemainingCode = totalProducedCode - totalMaintainedCode;
+      final income = incomeFor(
+        requiredCode: totalRequiredCode,
+        potentialIncome: totalPotentialIncome,
+        maintainedCode: totalMaintainedCode,
+      );
+
+      var appliedCode = 0;
+      var completedProject = false;
+      if (totalRemainingCode > 0 && state.activeProjectId != null) {
+        final result = await _writeCodeUseCase.applyTo(
+          session,
+          amount: totalRemainingCode,
+        );
+        appliedCode = result.appliedCode;
+        completedProject = result.isCompleted;
+      }
+
+      if (income > 0) {
+        final latestState = session.currentState;
+        final activeIncentives = _decreaseActiveIncentives(
+          latestState,
+          elapsedSeconds,
+        );
+        session.save(
+          latestState.copyWith(
+            money: latestState.money + income,
+            activeIncentives: activeIncentives,
+          ),
+        );
+      } else {
+        final latestState = session.currentState;
+        final activeIncentives = _decreaseActiveIncentives(
+          latestState,
+          elapsedSeconds,
+        );
+        if (!_sameActiveIncentives(
+          activeIncentives,
+          latestState.activeIncentives,
+        )) {
+          session.save(
+            latestState.copyWith(activeIncentives: activeIncentives),
+          );
+        }
+      }
+
+      return AutoCodeProductionResult(
+        producedCode: totalProducedCode,
+        maintenanceRequiredCode: totalRequiredCode,
+        maintainedCode: totalMaintainedCode,
+        operatingIncome: income,
+        appliedCode: appliedCode,
+        completedProject: completedProject,
+      );
+    },
+    isCancelled: () => _isDisposed,
+    onCancelled: () => const AutoCodeProductionResult.skipped(),
+  );
 
   Future<ProductionFlowSummary> _calculateFlow(GameSessionState state) async {
     return _productionFlowCalculator.calculate(state);

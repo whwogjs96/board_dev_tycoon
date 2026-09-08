@@ -70,9 +70,12 @@ class DevelopersViewModel extends ChangeNotifier {
 
   DevelopersUiState get state => _state;
 
-  Future<void> loadDevelopers({bool forceRefresh = false}) async {
+  Future<bool> loadDevelopers({
+    bool forceRefresh = false,
+    int refreshCost = 0,
+  }) async {
     if (_isLoading) {
-      return;
+      return false;
     }
 
     _isLoading = true;
@@ -117,13 +120,15 @@ class DevelopersViewModel extends ChangeNotifier {
 
       _candidates = await _generateDeveloperCandidatesUseCase.execute(
         forceRefresh: forceRefresh,
+        refreshCost: refreshCost,
       );
       await _refreshTraits(forceRefresh: forceRefresh);
       await _refreshHiredDeveloperSnapshots();
       await _refreshEffectSummaries();
       _isLoading = false;
       _rebuildSuccessState();
-    } on Object {
+      return true;
+    } on Object catch (error) {
       _isLoading = false;
       if (keepCurrentContent) {
         _state = DevelopersUiState(
@@ -132,7 +137,9 @@ class DevelopersViewModel extends ChangeNotifier {
           hiredDevelopers: _state.hiredDevelopers,
           selectedGrade: _state.selectedGrade,
           selectedPart: _state.selectedPart,
-          noticeMessage: '개발자 데이터를 불러오지 못했습니다.',
+          noticeMessage: error is CandidateRefreshFundsException
+              ? '이력서를 다시 보려면 ${_formatNumber(error.cost)}원이 필요합니다.'
+              : '개발자 데이터를 불러오지 못했습니다.',
           refreshCostLabel: _formatNumber(
             _refreshDeveloperCandidatesUseCase.cost,
           ),
@@ -142,7 +149,7 @@ class DevelopersViewModel extends ChangeNotifier {
           hireCapacityLabel: _hireCapacityLabel,
           isHireCapacityFull: _isHireCapacityFull,
         );
-        return;
+        return false;
       }
       _state = DevelopersUiState(
         status: DevelopersStatus.error,
@@ -159,6 +166,7 @@ class DevelopersViewModel extends ChangeNotifier {
         hireCapacityLabel: _hireCapacityLabel,
         isHireCapacityFull: _isHireCapacityFull,
       );
+      return false;
     } finally {
       _notifyListeners();
     }
@@ -171,14 +179,15 @@ class DevelopersViewModel extends ChangeNotifier {
       return;
     }
 
-    final result = _refreshDeveloperCandidatesUseCase.execute();
-    if (!result.isRefreshed) {
-      _setNotice('이력서를 다시 보려면 ${_formatNumber(result.cost)}원이 필요합니다.');
+    final cost = _refreshDeveloperCandidatesUseCase.cost;
+    if (_gameSessionRepository.currentState.money < cost) {
+      _setNotice('이력서를 다시 보려면 ${_formatNumber(cost)}원이 필요합니다.');
       return;
     }
 
-    await loadDevelopers(forceRefresh: true);
-    _setNotice('이력서를 새로 받았습니다. -${_formatNumber(result.cost)}원');
+    if (await loadDevelopers(forceRefresh: true, refreshCost: cost)) {
+      _setNotice('이력서를 새로 받았습니다. -${_formatNumber(cost)}원');
+    }
   }
 
   Future<HireDeveloperResult> hireDeveloper(String developerId) async {
@@ -190,7 +199,10 @@ class DevelopersViewModel extends ChangeNotifier {
       return const HireDeveloperResult(HireDeveloperStatus.notFound);
     }
 
-    final result = await _hireDeveloperUseCase.executeDeveloper(developer);
+    final result = await _hireDeveloperUseCase.executeDeveloper(
+      developer,
+      requireCandidate: true,
+    );
     if (result.isHired) {
       _candidates = _candidates
           .where((candidate) => candidate.id != developer.id)
@@ -235,22 +247,28 @@ class DevelopersViewModel extends ChangeNotifier {
   }
 
   void setPayrollPriority(String developerId, PayrollPriority priority) {
-    if (!_session.isDeveloperHired(developerId)) {
+    final updated = _gameSessionRepository.transactSync((session) {
+      final state = session.currentState;
+      if (!state.isDeveloperHired(developerId)) {
+        return false;
+      }
+
+      final priorities = Map<String, PayrollPriority>.of(
+        state.payrollPriorities,
+      );
+      if (priority == PayrollPriority.normal) {
+        priorities.remove(developerId);
+      } else {
+        priorities[developerId] = priority;
+      }
+      session.save(state.copyWith(payrollPriorities: priorities));
+      return true;
+    });
+    if (!updated) {
       _setNotice('재직 중인 개발자만 체불 우선순위를 설정할 수 있습니다.');
       return;
     }
 
-    final priorities = Map<String, PayrollPriority>.of(
-      _session.payrollPriorities,
-    );
-    if (priority == PayrollPriority.normal) {
-      priorities.remove(developerId);
-    } else {
-      priorities[developerId] = priority;
-    }
-    _gameSessionRepository.save(
-      _session.copyWith(payrollPriorities: priorities),
-    );
     _setNotice('체불 우선순위를 변경했습니다.');
   }
 

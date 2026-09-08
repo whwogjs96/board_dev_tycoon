@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import '../models/developer.dart';
+import '../models/game_session_state.dart';
 import '../models/developer_grade.dart';
 import '../models/payroll_debt_state.dart';
 import '../models/payroll_priority.dart';
@@ -53,6 +54,8 @@ class PayrollExpenseService {
   bool _isDisposed = false;
 
   bool get isRunning => _timer != null;
+  GameSessionRepository get sessionRepository => _gameSessionRepository;
+  bool get isDisposed => _isDisposed;
 
   void start() {
     if (_isDisposed || _timer != null) {
@@ -75,7 +78,7 @@ class PayrollExpenseService {
         return const PayrollExpenseResult.skipped();
       }
 
-      return _apply(elapsedSeconds: tickInterval.inSeconds);
+      return await _apply(elapsedSeconds: tickInterval.inSeconds);
     } finally {
       _isTicking = false;
     }
@@ -94,23 +97,44 @@ class PayrollExpenseService {
         return const PayrollExpenseResult.skipped();
       }
 
-      return _apply(elapsedSeconds: elapsedSeconds);
+      return await _apply(elapsedSeconds: elapsedSeconds);
     } finally {
       _isTicking = false;
     }
   }
 
   Future<int> expenseFor(Duration elapsed) async {
+    return expenseForState(_gameSessionRepository.currentState, elapsed);
+  }
+
+  Future<int> expenseForState(GameSessionState state, Duration elapsed) async {
     final elapsedSeconds = elapsed.inSeconds;
     if (_isDisposed || elapsedSeconds <= 0) {
       return 0;
     }
-    final payrollDues = await _payrollDues(elapsedSeconds: elapsedSeconds);
+    final payrollDues = await _payrollDues(
+      state,
+      elapsedSeconds: elapsedSeconds,
+    );
     return payrollDues.fold<int>(0, (sum, due) => sum + due.amount);
   }
 
-  Future<PayrollExpenseResult> _apply({required int elapsedSeconds}) async {
-    final payrollDues = await _payrollDues(elapsedSeconds: elapsedSeconds);
+  Future<PayrollExpenseResult> _apply({required int elapsedSeconds}) =>
+      _gameSessionRepository.transact(
+        (session) => applyTo(session, elapsedSeconds: elapsedSeconds),
+        isCancelled: () => _isDisposed,
+        onCancelled: () => const PayrollExpenseResult.skipped(),
+      );
+
+  Future<PayrollExpenseResult> applyTo(
+    GameSessionTransaction session, {
+    required int elapsedSeconds,
+  }) async {
+    final latestState = session.currentState;
+    final payrollDues = await _payrollDues(
+      latestState,
+      elapsedSeconds: elapsedSeconds,
+    );
     final totalSalary = payrollDues.fold<int>(
       0,
       (sum, due) => sum + due.salary,
@@ -125,7 +149,6 @@ class PayrollExpenseService {
       );
     }
 
-    final latestState = _gameSessionRepository.currentState;
     final paid = min(latestState.money, expense);
     final unpaid = expense - paid;
     final payrollDebts = Map<String, PayrollDebtState>.of(
@@ -133,8 +156,9 @@ class PayrollExpenseService {
     );
     final debtIncreases = _applyPayrollDebtSpeedReduction(
       _allocateUnpaid(payrollDues, unpaid, latestState.payrollPriorities),
-      await _welfareEffectCalculator.totalPercent(
+      await _welfareEffectCalculator.percentFor(
         WelfareEffectType.payrollDebtSpeedPercent,
+        latestState,
       ),
     );
     for (final entry in debtIncreases.entries) {
@@ -146,6 +170,7 @@ class PayrollExpenseService {
       );
     }
     final payrollRiskResult = await _applyPayrollDebtRisk(
+      latestState,
       payrollDues,
       payrollDebts,
       elapsedSeconds: elapsedSeconds,
@@ -154,7 +179,7 @@ class PayrollExpenseService {
     if (paid > 0 ||
         debtIncreases.isNotEmpty ||
         payrollRiskResult.didChangeState) {
-      _gameSessionRepository.save(
+      session.save(
         latestState.copyWith(
           money: latestState.money - paid,
           hiredDeveloperIds: payrollRiskResult.hiredDeveloperIds,
@@ -175,8 +200,10 @@ class PayrollExpenseService {
     );
   }
 
-  Future<List<_PayrollDue>> _payrollDues({required int elapsedSeconds}) async {
-    final state = _gameSessionRepository.currentState;
+  Future<List<_PayrollDue>> _payrollDues(
+    GameSessionState state, {
+    required int elapsedSeconds,
+  }) async {
     final result = <_PayrollDue>[];
 
     for (final developerId in state.hiredDeveloperIds) {
@@ -303,11 +330,11 @@ class PayrollExpenseService {
   }
 
   Future<_PayrollDebtRiskResult> _applyPayrollDebtRisk(
+    GameSessionState state,
     List<_PayrollDue> dues,
     Map<String, PayrollDebtState> currentDebts, {
     required int elapsedSeconds,
   }) async {
-    final state = _gameSessionRepository.currentState;
     final debts = Map<String, PayrollDebtState>.of(currentDebts);
     final hiredDeveloperIds = Set<String>.of(state.hiredDeveloperIds);
     final hiredDevelopers = Map<String, Developer>.of(state.hiredDevelopers);
@@ -316,7 +343,7 @@ class PayrollExpenseService {
     );
     final resignedDeveloperIds = <String>[];
     final resignationCountdownSeconds =
-        await _resignationCountdownSecondsWithBonus();
+        await _resignationCountdownSecondsWithBonus(state);
     var didChangeState = false;
 
     for (final due in dues) {
@@ -381,9 +408,12 @@ class PayrollExpenseService {
     );
   }
 
-  Future<int> _resignationCountdownSecondsWithBonus() async {
-    final bonusPercent = await _welfareEffectCalculator.totalPercent(
+  Future<int> _resignationCountdownSecondsWithBonus(
+    GameSessionState state,
+  ) async {
+    final bonusPercent = await _welfareEffectCalculator.percentFor(
       WelfareEffectType.resignationCountdownPercent,
+      state,
     );
     return applyPercentBonus(
       resignationCountdownDuration.inSeconds,

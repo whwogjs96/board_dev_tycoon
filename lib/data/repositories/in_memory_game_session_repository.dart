@@ -12,6 +12,23 @@ final class InMemoryGameSessionRepository implements GameSessionRepository {
 
   GameSessionState _currentState;
   bool _isDisposed = false;
+  int _revision = 0;
+
+  @override
+  int get revision => _revision;
+
+  @override
+  bool get isDisposed => _isDisposed;
+
+  @override
+  bool saveIfCurrent({
+    required int expectedRevision,
+    required GameSessionState nextState,
+  }) {
+    if (_isDisposed || expectedRevision != _revision) return false;
+    save(nextState);
+    return true;
+  }
 
   @override
   GameSessionState get currentState => _currentState;
@@ -25,6 +42,7 @@ final class InMemoryGameSessionRepository implements GameSessionRepository {
       throw StateError('폐기된 GameSessionRepository에는 상태를 저장할 수 없습니다.');
     }
     _currentState = state;
+    _revision++;
     _stateController.add(state);
   }
 

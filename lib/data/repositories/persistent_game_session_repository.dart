@@ -31,6 +31,23 @@ final class PersistentGameSessionRepository implements GameSessionRepository {
   bool _deferPersistence = false;
   Future<void>? _initialization;
   bool _isDisposed = false;
+  int _revision = 0;
+
+  @override
+  int get revision => _revision;
+
+  @override
+  bool get isDisposed => _isDisposed;
+
+  @override
+  bool saveIfCurrent({
+    required int expectedRevision,
+    required GameSessionState nextState,
+  }) {
+    if (_isDisposed || expectedRevision != _revision) return false;
+    save(nextState);
+    return true;
+  }
 
   Future<void> initialize({bool deferPersistence = false}) {
     _ensureNotDisposed();
@@ -43,6 +60,7 @@ final class PersistentGameSessionRepository implements GameSessionRepository {
     final restoredState = saveData?.toDomain();
     _deferPersistence = deferPersistence;
     _initialized = true;
+    _revision++;
     if (restoredState != null) {
       _currentState = restoredState;
       _lastRestoredSavedAt = saveData!.lastSavedAt;
@@ -76,14 +94,16 @@ final class PersistentGameSessionRepository implements GameSessionRepository {
       throw StateError('세션 복원 전에는 저장할 수 없습니다.');
     }
     _currentState = state;
-    _stateController.add(state);
+    _revision++;
 
     _pendingSave = GameSaveDto.fromDomain(state, savedAt: _now());
     _saveTimer?.cancel();
     if (_deferPersistence) {
+      _stateController.add(state);
       return;
     }
     _saveTimer = Timer(saveDebounce, _persistPendingSave);
+    _stateController.add(state);
   }
 
   void _persistPendingSave() {

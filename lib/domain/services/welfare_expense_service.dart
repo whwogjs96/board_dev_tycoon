@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import '../models/welfare_item.dart';
+import '../models/game_session_state.dart';
 import '../models/welfare_shutdown_priority.dart';
 import '../repositories/game_session_repository.dart';
 import '../repositories/welfare_repository.dart';
@@ -24,6 +25,8 @@ class WelfareExpenseService {
   bool _isDisposed = false;
 
   bool get isRunning => _timer != null;
+  GameSessionRepository get sessionRepository => _gameSessionRepository;
+  bool get isDisposed => _isDisposed;
   Stream<WelfareExpenseNotification> get notifications =>
       _notificationController.stream;
 
@@ -48,7 +51,7 @@ class WelfareExpenseService {
         return const WelfareExpenseResult.skipped();
       }
 
-      return _apply(elapsedSeconds: tickInterval.inSeconds);
+      return await _apply(elapsedSeconds: tickInterval.inSeconds);
     } finally {
       _isTicking = false;
     }
@@ -67,7 +70,7 @@ class WelfareExpenseService {
         return const WelfareExpenseResult.skipped();
       }
 
-      return _apply(elapsedSeconds: elapsedSeconds);
+      return await _apply(elapsedSeconds: elapsedSeconds);
     } finally {
       _isTicking = false;
     }
@@ -89,7 +92,10 @@ class WelfareExpenseService {
         return const WelfareExpenseResult.skipped();
       }
 
-      return _apply(elapsedSeconds: elapsedSeconds, reserveMoney: reserveMoney);
+      return await _apply(
+        elapsedSeconds: elapsedSeconds,
+        reserveMoney: reserveMoney,
+      );
     } finally {
       _isTicking = false;
     }
@@ -99,23 +105,40 @@ class WelfareExpenseService {
     required int elapsedSeconds,
     int reserveMoney = 0,
   }) async {
-    final items = await _activeWelfareItems();
+    final result = await _gameSessionRepository.transact(
+      (session) => applyTo(
+        session,
+        elapsedSeconds: elapsedSeconds,
+        reserveMoney: reserveMoney,
+      ),
+      isCancelled: () => _isDisposed,
+      onCancelled: () => const WelfareExpenseResult.skipped(),
+    );
+    notifyCommitted(result);
+    return result;
+  }
+
+  Future<WelfareExpenseResult> applyTo(
+    GameSessionTransaction session, {
+    required int elapsedSeconds,
+    int reserveMoney = 0,
+  }) async {
+    final latestState = session.currentState;
+    final items = await _activeWelfareItems(latestState);
     final upkeepCostPerSecond = _totalUpkeepCost(items);
     final upkeepCost = upkeepCostPerSecond * elapsedSeconds;
     if (upkeepCost <= 0) {
       return const WelfareExpenseResult.skipped();
     }
 
-    final latestState = _gameSessionRepository.currentState;
     final protectedMoney = max(0, reserveMoney);
     if (latestState.money >= upkeepCost + protectedMoney) {
-      _gameSessionRepository.save(
-        latestState.copyWith(money: latestState.money - upkeepCost),
-      );
+      session.save(latestState.copyWith(money: latestState.money - upkeepCost));
       return WelfareExpenseResult(upkeepCost: upkeepCost, paid: upkeepCost);
     }
 
     final shutdown = _shutdownUntilAffordable(
+      latestState,
       items,
       latestState.money,
       elapsedSeconds: elapsedSeconds,
@@ -123,23 +146,24 @@ class WelfareExpenseService {
     );
     final spendableMoney = max(0, latestState.money - protectedMoney);
     final paid = min(spendableMoney, shutdown.remainingUpkeepCost);
-    _gameSessionRepository.save(
+    session.save(
       latestState.copyWith(
         money: latestState.money - paid,
         activeWelfareItemIds: shutdown.activeWelfareItemIds,
         welfareScore: shutdown.welfareScore,
       ),
     );
-    _notifyDisabledWelfare(shutdown.disabledWelfareItemIds, items);
     return WelfareExpenseResult(
       upkeepCost: upkeepCost,
       paid: paid,
       disabledWelfareItemIds: shutdown.disabledWelfareItemIds,
+      disabledItems: items
+          .where((item) => shutdown.disabledWelfareItemIds.contains(item.id))
+          .toList(growable: false),
     );
   }
 
-  Future<List<WelfareItem>> _activeWelfareItems() async {
-    final state = _gameSessionRepository.currentState;
+  Future<List<WelfareItem>> _activeWelfareItems(GameSessionState state) async {
     final items = await _welfareRepository.getWelfareItems();
     return List.unmodifiable(
       items.where((item) => state.activeWelfareItemIds.contains(item.id)),
@@ -147,12 +171,12 @@ class WelfareExpenseService {
   }
 
   _WelfareShutdownResult _shutdownUntilAffordable(
+    GameSessionState state,
     List<WelfareItem> activeItems,
     int availableMoney, {
     required int elapsedSeconds,
     required int reserveMoney,
   }) {
-    final state = _gameSessionRepository.currentState;
     final activeWelfareItemIds = Set<String>.of(state.activeWelfareItemIds);
     final sortedItems = activeItems.toList(growable: false)
       ..sort(
@@ -223,6 +247,10 @@ class WelfareExpenseService {
     return items.fold<int>(0, (sum, item) => sum + item.upkeepCostPerSecond);
   }
 
+  void notifyCommitted(WelfareExpenseResult result) {
+    _notifyDisabledWelfare(result.disabledWelfareItemIds, result.disabledItems);
+  }
+
   void _notifyDisabledWelfare(
     Set<String> disabledWelfareItemIds,
     List<WelfareItem> activeItems,
@@ -288,16 +316,19 @@ class WelfareExpenseResult {
     required this.upkeepCost,
     required this.paid,
     this.disabledWelfareItemIds = const {},
+    this.disabledItems = const [],
   });
 
   const WelfareExpenseResult.skipped()
     : upkeepCost = 0,
       paid = 0,
+      disabledItems = const [],
       disabledWelfareItemIds = const {};
 
   final int upkeepCost;
   final int paid;
   final Set<String> disabledWelfareItemIds;
+  final List<WelfareItem> disabledItems;
 
   bool get didPay => paid > 0;
   bool get didDisableWelfare => disabledWelfareItemIds.isNotEmpty;

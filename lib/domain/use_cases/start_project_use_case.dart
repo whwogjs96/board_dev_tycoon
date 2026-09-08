@@ -29,35 +29,39 @@ class StartProjectUseCase {
   final DeveloperRepository _developerRepository;
   final GameSessionRepository _gameSessionRepository;
 
-  Future<StartProjectResult> execute(String projectId) async {
-    final project = await _projectRepository.getProjectById(projectId);
-    if (project == null) {
-      return const StartProjectResult(StartProjectStatus.notFound);
-    }
+  Future<StartProjectResult> execute(String projectId) =>
+      _gameSessionRepository.transact((session) async {
+        final project = await _projectRepository.getProjectById(projectId);
+        if (project == null) {
+          return const StartProjectResult(StartProjectStatus.notFound);
+        }
 
-    final state = _gameSessionRepository.currentState;
-    if (state.activeProjectId == project.id) {
-      return StartProjectResult(
-        StartProjectStatus.alreadyActive,
-        project: project,
-      );
-    }
-    if (!_canStartWithoutDevelopers(project) &&
-        !await _hasRequiredDevelopers(project, state)) {
-      return StartProjectResult(
-        StartProjectStatus.requiresDevelopers,
-        project: project,
-      );
-    }
+        final state = session.currentState;
+        if (state.activeProjectId == project.id) {
+          return StartProjectResult(
+            StartProjectStatus.alreadyActive,
+            project: project,
+          );
+        }
+        if (!_canStartWithoutDevelopers(project) &&
+            !await _hasRequiredDevelopers(project, state)) {
+          return StartProjectResult(
+            StartProjectStatus.requiresDevelopers,
+            project: project,
+          );
+        }
 
-    final progress = Map<String, int>.of(state.projectProgress);
-    progress.putIfAbsent(project.id, () => 0);
-    _gameSessionRepository.save(
-      state.copyWith(activeProjectId: project.id, projectProgress: progress),
-    );
+        final progress = Map<String, int>.of(state.projectProgress);
+        progress.putIfAbsent(project.id, () => 0);
+        session.save(
+          state.copyWith(
+            activeProjectId: project.id,
+            projectProgress: progress,
+          ),
+        );
 
-    return StartProjectResult(StartProjectStatus.started, project: project);
-  }
+        return StartProjectResult(StartProjectStatus.started, project: project);
+      });
 
   bool _canStartWithoutDevelopers(Project project) {
     return project is OutsourceProject &&

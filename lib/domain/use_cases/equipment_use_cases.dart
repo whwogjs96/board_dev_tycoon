@@ -36,51 +36,54 @@ class PurchaseEquipmentUseCase {
   final GameSessionRepository _gameSessionRepository;
   final UnlockConditionEvaluator _unlockConditionEvaluator;
 
-  Future<PurchaseEquipmentResult> execute(String equipmentItemId) async {
-    final item = await _equipmentRepository.getEquipmentItemById(
-      equipmentItemId,
-    );
-    if (item == null) {
-      return const PurchaseEquipmentResult(PurchaseEquipmentStatus.notFound);
-    }
+  Future<PurchaseEquipmentResult> execute(String equipmentItemId) =>
+      _gameSessionRepository.transact((session) async {
+        final item = await _equipmentRepository.getEquipmentItemById(
+          equipmentItemId,
+        );
+        if (item == null) {
+          return const PurchaseEquipmentResult(
+            PurchaseEquipmentStatus.notFound,
+          );
+        }
 
-    final state = _gameSessionRepository.currentState;
-    if (state.ownedEquipmentItemIds.contains(item.id)) {
-      return PurchaseEquipmentResult(
-        PurchaseEquipmentStatus.alreadyOwned,
-        item: item,
-      );
-    }
-    final unlockResult = await _unlockConditionEvaluator.evaluate(
-      item.unlockConditionIds,
-      state,
-    );
-    if (!unlockResult.isUnlocked) {
-      return PurchaseEquipmentResult(
-        PurchaseEquipmentStatus.locked,
-        item: item,
-        unmetConditionLabels: unlockResult.unmetConditionLabels,
-      );
-    }
-    if (state.money < item.purchaseCost) {
-      return PurchaseEquipmentResult(
-        PurchaseEquipmentStatus.notEnoughMoney,
-        item: item,
-      );
-    }
+        final state = session.currentState;
+        if (state.ownedEquipmentItemIds.contains(item.id)) {
+          return PurchaseEquipmentResult(
+            PurchaseEquipmentStatus.alreadyOwned,
+            item: item,
+          );
+        }
+        final unlockResult = await _unlockConditionEvaluator.evaluate(
+          item.unlockConditionIds,
+          state,
+        );
+        if (!unlockResult.isUnlocked) {
+          return PurchaseEquipmentResult(
+            PurchaseEquipmentStatus.locked,
+            item: item,
+            unmetConditionLabels: unlockResult.unmetConditionLabels,
+          );
+        }
+        if (state.money < item.purchaseCost) {
+          return PurchaseEquipmentResult(
+            PurchaseEquipmentStatus.notEnoughMoney,
+            item: item,
+          );
+        }
 
-    _gameSessionRepository.save(
-      state.copyWith(
-        money: state.money - item.purchaseCost,
-        ownedEquipmentItemIds: {...state.ownedEquipmentItemIds, item.id},
-        equipmentLevels: {...state.equipmentLevels, item.id: 1},
-      ),
-    );
-    return PurchaseEquipmentResult(
-      PurchaseEquipmentStatus.purchased,
-      item: item,
-    );
-  }
+        session.save(
+          state.copyWith(
+            money: state.money - item.purchaseCost,
+            ownedEquipmentItemIds: {...state.ownedEquipmentItemIds, item.id},
+            equipmentLevels: {...state.equipmentLevels, item.id: 1},
+          ),
+        );
+        return PurchaseEquipmentResult(
+          PurchaseEquipmentStatus.purchased,
+          item: item,
+        );
+      });
 }
 
 enum ActivateEquipmentStatus { activated, notFound, notOwned, alreadyActive }
@@ -103,38 +106,41 @@ class ActivateEquipmentUseCase {
   final EquipmentRepository _equipmentRepository;
   final GameSessionRepository _gameSessionRepository;
 
-  Future<ActivateEquipmentResult> execute(String equipmentItemId) async {
-    final item = await _equipmentRepository.getEquipmentItemById(
-      equipmentItemId,
-    );
-    if (item == null) {
-      return const ActivateEquipmentResult(ActivateEquipmentStatus.notFound);
-    }
+  Future<ActivateEquipmentResult> execute(String equipmentItemId) =>
+      _gameSessionRepository.transact((session) async {
+        final item = await _equipmentRepository.getEquipmentItemById(
+          equipmentItemId,
+        );
+        if (item == null) {
+          return const ActivateEquipmentResult(
+            ActivateEquipmentStatus.notFound,
+          );
+        }
 
-    final state = _gameSessionRepository.currentState;
-    if (!state.ownedEquipmentItemIds.contains(item.id)) {
-      return ActivateEquipmentResult(
-        ActivateEquipmentStatus.notOwned,
-        item: item,
-      );
-    }
-    if (state.activeEquipmentItemIds.contains(item.id)) {
-      return ActivateEquipmentResult(
-        ActivateEquipmentStatus.alreadyActive,
-        item: item,
-      );
-    }
+        final state = session.currentState;
+        if (!state.ownedEquipmentItemIds.contains(item.id)) {
+          return ActivateEquipmentResult(
+            ActivateEquipmentStatus.notOwned,
+            item: item,
+          );
+        }
+        if (state.activeEquipmentItemIds.contains(item.id)) {
+          return ActivateEquipmentResult(
+            ActivateEquipmentStatus.alreadyActive,
+            item: item,
+          );
+        }
 
-    _gameSessionRepository.save(
-      state.copyWith(
-        activeEquipmentItemIds: {...state.activeEquipmentItemIds, item.id},
-      ),
-    );
-    return ActivateEquipmentResult(
-      ActivateEquipmentStatus.activated,
-      item: item,
-    );
-  }
+        session.save(
+          state.copyWith(
+            activeEquipmentItemIds: {...state.activeEquipmentItemIds, item.id},
+          ),
+        );
+        return ActivateEquipmentResult(
+          ActivateEquipmentStatus.activated,
+          item: item,
+        );
+      });
 }
 
 enum DeactivateEquipmentStatus { deactivated, notFound, notActive }
@@ -157,34 +163,35 @@ class DeactivateEquipmentUseCase {
   final EquipmentRepository _equipmentRepository;
   final GameSessionRepository _gameSessionRepository;
 
-  Future<DeactivateEquipmentResult> execute(String equipmentItemId) async {
-    final item = await _equipmentRepository.getEquipmentItemById(
-      equipmentItemId,
-    );
-    if (item == null) {
-      return const DeactivateEquipmentResult(
-        DeactivateEquipmentStatus.notFound,
-      );
-    }
+  Future<DeactivateEquipmentResult> execute(String equipmentItemId) =>
+      _gameSessionRepository.transact((session) async {
+        final item = await _equipmentRepository.getEquipmentItemById(
+          equipmentItemId,
+        );
+        if (item == null) {
+          return const DeactivateEquipmentResult(
+            DeactivateEquipmentStatus.notFound,
+          );
+        }
 
-    final state = _gameSessionRepository.currentState;
-    if (!state.activeEquipmentItemIds.contains(item.id)) {
-      return DeactivateEquipmentResult(
-        DeactivateEquipmentStatus.notActive,
-        item: item,
-      );
-    }
+        final state = session.currentState;
+        if (!state.activeEquipmentItemIds.contains(item.id)) {
+          return DeactivateEquipmentResult(
+            DeactivateEquipmentStatus.notActive,
+            item: item,
+          );
+        }
 
-    final activeEquipmentItemIds = {...state.activeEquipmentItemIds}
-      ..remove(item.id);
-    _gameSessionRepository.save(
-      state.copyWith(activeEquipmentItemIds: activeEquipmentItemIds),
-    );
-    return DeactivateEquipmentResult(
-      DeactivateEquipmentStatus.deactivated,
-      item: item,
-    );
-  }
+        final activeEquipmentItemIds = {...state.activeEquipmentItemIds}
+          ..remove(item.id);
+        session.save(
+          state.copyWith(activeEquipmentItemIds: activeEquipmentItemIds),
+        );
+        return DeactivateEquipmentResult(
+          DeactivateEquipmentStatus.deactivated,
+          item: item,
+        );
+      });
 }
 
 enum UpgradeEquipmentStatus {
@@ -213,7 +220,9 @@ class UpgradeEquipmentUseCase {
   final EquipmentRepository _equipmentRepository;
   final GameSessionRepository _gameSessionRepository;
 
-  Future<UpgradeEquipmentResult> execute(String equipmentItemId) async {
+  Future<UpgradeEquipmentResult> execute(
+    String equipmentItemId,
+  ) => _gameSessionRepository.transact((session) async {
     final item = await _equipmentRepository.getEquipmentItemById(
       equipmentItemId,
     );
@@ -221,7 +230,7 @@ class UpgradeEquipmentUseCase {
       return const UpgradeEquipmentResult(UpgradeEquipmentStatus.notFound);
     }
 
-    final state = _gameSessionRepository.currentState;
+    final state = session.currentState;
     if (!state.ownedEquipmentItemIds.contains(item.id)) {
       return UpgradeEquipmentResult(
         UpgradeEquipmentStatus.notOwned,
@@ -245,12 +254,12 @@ class UpgradeEquipmentUseCase {
       );
     }
 
-    _gameSessionRepository.save(
+    session.save(
       state.copyWith(
         money: state.money - upgradeCost,
         equipmentLevels: {...state.equipmentLevels, item.id: currentLevel + 1},
       ),
     );
     return UpgradeEquipmentResult(UpgradeEquipmentStatus.upgraded, item: item);
-  }
+  });
 }

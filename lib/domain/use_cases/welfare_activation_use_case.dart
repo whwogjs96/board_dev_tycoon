@@ -22,13 +22,15 @@ class ActivateWelfareUseCase {
   final WelfareRepository _welfareRepository;
   final GameSessionRepository _gameSessionRepository;
 
-  Future<ActivateWelfareResult> execute(String welfareItemId) async {
+  Future<ActivateWelfareResult> execute(
+    String welfareItemId,
+  ) => _gameSessionRepository.transact((session) async {
     final item = await _welfareRepository.getWelfareItemById(welfareItemId);
     if (item == null) {
       return const ActivateWelfareResult(ActivateWelfareStatus.notFound);
     }
 
-    final state = _gameSessionRepository.currentState;
+    final state = session.currentState;
     if (!state.ownedWelfareItemIds.contains(item.id)) {
       return ActivateWelfareResult(ActivateWelfareStatus.notOwned, item: item);
     }
@@ -44,14 +46,14 @@ class ActivateWelfareUseCase {
       _welfareRepository,
       activeWelfareItemIds,
     );
-    _gameSessionRepository.save(
+    session.save(
       state.copyWith(
         activeWelfareItemIds: activeWelfareItemIds,
         welfareScore: welfareScore,
       ),
     );
     return ActivateWelfareResult(ActivateWelfareStatus.activated, item: item);
-  }
+  });
 }
 
 enum DeactivateWelfareStatus { deactivated, notFound, notActive }
@@ -74,37 +76,40 @@ class DeactivateWelfareUseCase {
   final WelfareRepository _welfareRepository;
   final GameSessionRepository _gameSessionRepository;
 
-  Future<DeactivateWelfareResult> execute(String welfareItemId) async {
-    final item = await _welfareRepository.getWelfareItemById(welfareItemId);
-    if (item == null) {
-      return const DeactivateWelfareResult(DeactivateWelfareStatus.notFound);
-    }
+  Future<DeactivateWelfareResult> execute(String welfareItemId) =>
+      _gameSessionRepository.transact((session) async {
+        final item = await _welfareRepository.getWelfareItemById(welfareItemId);
+        if (item == null) {
+          return const DeactivateWelfareResult(
+            DeactivateWelfareStatus.notFound,
+          );
+        }
 
-    final state = _gameSessionRepository.currentState;
-    if (!state.activeWelfareItemIds.contains(item.id)) {
-      return DeactivateWelfareResult(
-        DeactivateWelfareStatus.notActive,
-        item: item,
-      );
-    }
+        final state = session.currentState;
+        if (!state.activeWelfareItemIds.contains(item.id)) {
+          return DeactivateWelfareResult(
+            DeactivateWelfareStatus.notActive,
+            item: item,
+          );
+        }
 
-    final activeWelfareItemIds = {...state.activeWelfareItemIds}
-      ..remove(item.id);
-    final welfareScore = await _calculateWelfareScore(
-      _welfareRepository,
-      activeWelfareItemIds,
-    );
-    _gameSessionRepository.save(
-      state.copyWith(
-        activeWelfareItemIds: activeWelfareItemIds,
-        welfareScore: welfareScore,
-      ),
-    );
-    return DeactivateWelfareResult(
-      DeactivateWelfareStatus.deactivated,
-      item: item,
-    );
-  }
+        final activeWelfareItemIds = {...state.activeWelfareItemIds}
+          ..remove(item.id);
+        final welfareScore = await _calculateWelfareScore(
+          _welfareRepository,
+          activeWelfareItemIds,
+        );
+        session.save(
+          state.copyWith(
+            activeWelfareItemIds: activeWelfareItemIds,
+            welfareScore: welfareScore,
+          ),
+        );
+        return DeactivateWelfareResult(
+          DeactivateWelfareStatus.deactivated,
+          item: item,
+        );
+      });
 }
 
 Future<int> _calculateWelfareScore(

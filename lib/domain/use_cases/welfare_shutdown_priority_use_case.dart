@@ -19,8 +19,8 @@ class SetWelfareShutdownPriorityUseCase {
   SetWelfareShutdownPriorityResult execute(
     String welfareItemId,
     WelfareShutdownPriority priority,
-  ) {
-    final state = _gameSessionRepository.currentState;
+  ) => _gameSessionRepository.transactSync((session) {
+    final state = session.currentState;
     if (!state.ownedWelfareItemIds.contains(welfareItemId)) {
       return const SetWelfareShutdownPriorityResult(
         SetWelfareShutdownPriorityStatus.notOwned,
@@ -36,11 +36,9 @@ class SetWelfareShutdownPriorityUseCase {
       priorities[welfareItemId] = priority;
     }
 
-    _gameSessionRepository.save(
-      state.copyWith(welfareShutdownPriorities: priorities),
-    );
+    session.save(state.copyWith(welfareShutdownPriorities: priorities));
     return const SetWelfareShutdownPriorityResult(
       SetWelfareShutdownPriorityStatus.updated,
     );
-  }
+  });
 }

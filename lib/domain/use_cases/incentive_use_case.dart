@@ -20,33 +20,34 @@ class GrantIncentiveUseCase {
 
   List<IncentiveItem> get items => incentiveItems;
 
-  GrantIncentiveResult execute(String incentiveId) {
-    final item = incentiveItemById(incentiveId);
-    if (item == null) {
-      return const GrantIncentiveResult(GrantIncentiveStatus.notFound);
-    }
+  GrantIncentiveResult execute(String incentiveId) =>
+      _gameSessionRepository.transactSync((session) {
+        final item = incentiveItemById(incentiveId);
+        if (item == null) {
+          return const GrantIncentiveResult(GrantIncentiveStatus.notFound);
+        }
 
-    final state = _gameSessionRepository.currentState;
-    if (state.money < item.cost) {
-      return GrantIncentiveResult(
-        GrantIncentiveStatus.notEnoughMoney,
-        item: item,
-      );
-    }
+        final state = session.currentState;
+        if (state.money < item.cost) {
+          return GrantIncentiveResult(
+            GrantIncentiveStatus.notEnoughMoney,
+            item: item,
+          );
+        }
 
-    _gameSessionRepository.save(
-      state.copyWith(
-        money: state.money - item.cost,
-        activeIncentives: {
-          incentiveId: ActiveIncentive(
-            id: incentiveId,
-            remainingSeconds: item.durationSeconds,
+        session.save(
+          state.copyWith(
+            money: state.money - item.cost,
+            activeIncentives: {
+              incentiveId: ActiveIncentive(
+                id: incentiveId,
+                remainingSeconds: item.durationSeconds,
+              ),
+            },
           ),
-        },
-      ),
-    );
-    return GrantIncentiveResult(GrantIncentiveStatus.granted, item: item);
-  }
+        );
+        return GrantIncentiveResult(GrantIncentiveStatus.granted, item: item);
+      });
 }
 
 IncentiveItem? incentiveItemById(String id) {

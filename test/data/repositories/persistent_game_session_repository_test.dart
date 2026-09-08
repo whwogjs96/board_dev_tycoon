@@ -5,10 +5,45 @@ import 'package:board_dev_tycoon/data/repositories/persistent_game_session_repos
 import 'package:board_dev_tycoon/data/services/local_save_service.dart';
 import 'package:board_dev_tycoon/data/services/string_key_value_store.dart';
 import 'package:board_dev_tycoon/domain/models/game_session_state.dart';
+import 'package:board_dev_tycoon/domain/repositories/game_session_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('PersistentGameSessionRepository', () {
+    test('버전 충돌 결과는 디스크에 기록하지 않고 재계산 결과만 저장한다', () async {
+      final context = _TestContext();
+      await context.repository.initialize();
+      context.repository.save(GameSessionState(money: 1000));
+      final staleRevision = context.repository.revision;
+      final entered = Completer<void>();
+      final release = Completer<void>();
+      var calls = 0;
+      final pending = context.repository.transact((draft) async {
+        draft.save(
+          draft.currentState.copyWith(money: draft.currentState.money - 100),
+        );
+        if (calls++ == 0) {
+          entered.complete();
+          await release.future;
+        }
+      });
+      await entered.future;
+      context.repository.save(GameSessionState(money: 1500));
+      expect(
+        context.repository.saveIfCurrent(
+          expectedRevision: staleRevision,
+          nextState: GameSessionState(money: 0),
+        ),
+        isFalse,
+      );
+      release.complete();
+      await pending;
+      await context.repository.flush();
+      expect(calls, 2);
+      expect((await context.localSaveService.load())!.money, 1400);
+      expect(context.store.writeCount, 1);
+      context.dispose();
+    });
     test('잘못된 저장 데이터 복원 실패 시 원본을 보존하고 저장을 차단한다', () async {
       final context = _TestContext();
       context.store.values[LocalSaveService.saveKey] = 'invalid json';

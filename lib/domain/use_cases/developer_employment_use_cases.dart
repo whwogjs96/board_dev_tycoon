@@ -1,4 +1,5 @@
 import '../models/developer.dart';
+import '../models/game_session_state.dart';
 import '../models/welfare_effect.dart';
 import '../repositories/developer_repository.dart';
 import '../repositories/game_session_repository.dart';
@@ -58,15 +59,22 @@ class HireDeveloperUseCase {
     return executeDeveloper(developer);
   }
 
-  Future<HireDeveloperResult> executeDeveloper(Developer developer) async {
-    final state = _gameSessionRepository.currentState;
+  Future<HireDeveloperResult> executeDeveloper(
+    Developer developer, {
+    bool requireCandidate = false,
+  }) => _gameSessionRepository.transact((session) async {
+    final state = session.currentState;
     if (state.isDeveloperHired(developer.id)) {
       return HireDeveloperResult(
         HireDeveloperStatus.alreadyHired,
         developer: developer,
       );
     }
-    final maxHireCount = await _maxHireCount();
+    if (requireCandidate &&
+        !state.developerCandidates.any((item) => item.id == developer.id)) {
+      return const HireDeveloperResult(HireDeveloperStatus.notFound);
+    }
+    final maxHireCount = await _maxHireCount(state);
     if (state.hiredDeveloperIds.length >= maxHireCount) {
       return HireDeveloperResult(
         HireDeveloperStatus.officeFull,
@@ -89,7 +97,7 @@ class HireDeveloperUseCase {
       );
     }
 
-    _gameSessionRepository.save(
+    session.save(
       state.copyWith(
         money: state.money - developer.hireCost,
         hiredDeveloperIds: {...state.hiredDeveloperIds, developer.id},
@@ -101,11 +109,12 @@ class HireDeveloperUseCase {
     );
 
     return HireDeveloperResult(HireDeveloperStatus.hired, developer: developer);
-  }
+  });
 
-  Future<int> _maxHireCount() async {
-    final expansion = await _welfareEffectCalculator.totalPercent(
+  Future<int> _maxHireCount(GameSessionState state) async {
+    final expansion = await _welfareEffectCalculator.percentFor(
       WelfareEffectType.hireCapacity,
+      state,
     );
     return baseHireCapacity + expansion;
   }
@@ -132,35 +141,38 @@ class FireDeveloperUseCase {
 
   final GameSessionRepository _gameSessionRepository;
 
-  FireDeveloperResult execute(String developerId, {int severance = 0}) {
-    final state = _gameSessionRepository.currentState;
-    if (!state.isDeveloperHired(developerId)) {
-      return const FireDeveloperResult(FireDeveloperStatus.notHired);
-    }
-    if (state.money < severance) {
-      return FireDeveloperResult(
-        FireDeveloperStatus.notEnoughMoney,
-        developerId: developerId,
-        severance: severance,
-      );
-    }
+  FireDeveloperResult execute(String developerId, {int severance = 0}) =>
+      _gameSessionRepository.transactSync((session) {
+        final state = session.currentState;
+        if (!state.isDeveloperHired(developerId)) {
+          return const FireDeveloperResult(FireDeveloperStatus.notHired);
+        }
+        if (state.money < severance) {
+          return FireDeveloperResult(
+            FireDeveloperStatus.notEnoughMoney,
+            developerId: developerId,
+            severance: severance,
+          );
+        }
 
-    _gameSessionRepository.save(
-      state.copyWith(
-        money: state.money - severance,
-        hiredDeveloperIds: {...state.hiredDeveloperIds}..remove(developerId),
-        hiredDevelopers: {...state.hiredDevelopers}..remove(developerId),
-        payrollPriorities: {...state.payrollPriorities}..remove(developerId),
-        payrollDebts: {...state.payrollDebts}..remove(developerId),
-      ),
-    );
+        session.save(
+          state.copyWith(
+            money: state.money - severance,
+            hiredDeveloperIds: {...state.hiredDeveloperIds}
+              ..remove(developerId),
+            hiredDevelopers: {...state.hiredDevelopers}..remove(developerId),
+            payrollPriorities: {...state.payrollPriorities}
+              ..remove(developerId),
+            payrollDebts: {...state.payrollDebts}..remove(developerId),
+          ),
+        );
 
-    return FireDeveloperResult(
-      FireDeveloperStatus.fired,
-      developerId: developerId,
-      severance: severance,
-    );
-  }
+        return FireDeveloperResult(
+          FireDeveloperStatus.fired,
+          developerId: developerId,
+          severance: severance,
+        );
+      });
 }
 
 enum RefreshDeveloperCandidatesStatus { refreshed, notEnoughMoney }
@@ -183,19 +195,20 @@ class RefreshDeveloperCandidatesUseCase {
   final GameSessionRepository _gameSessionRepository;
   final int cost;
 
-  RefreshDeveloperCandidatesResult execute() {
-    final state = _gameSessionRepository.currentState;
-    if (state.money < cost) {
-      return RefreshDeveloperCandidatesResult(
-        RefreshDeveloperCandidatesStatus.notEnoughMoney,
-        cost: cost,
-      );
-    }
+  RefreshDeveloperCandidatesResult execute() =>
+      _gameSessionRepository.transactSync((session) {
+        final state = session.currentState;
+        if (state.money < cost) {
+          return RefreshDeveloperCandidatesResult(
+            RefreshDeveloperCandidatesStatus.notEnoughMoney,
+            cost: cost,
+          );
+        }
 
-    _gameSessionRepository.save(state.copyWith(money: state.money - cost));
-    return RefreshDeveloperCandidatesResult(
-      RefreshDeveloperCandidatesStatus.refreshed,
-      cost: cost,
-    );
-  }
+        session.save(state.copyWith(money: state.money - cost));
+        return RefreshDeveloperCandidatesResult(
+          RefreshDeveloperCandidatesStatus.refreshed,
+          cost: cost,
+        );
+      });
 }

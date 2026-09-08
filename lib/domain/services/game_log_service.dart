@@ -24,8 +24,8 @@ class GameLogService {
     required GameLogCategory category,
     required String title,
     required String message,
-  }) {
-    final state = _gameSessionRepository.currentState;
+  }) => _gameSessionRepository.transactSync((session) {
+    final state = session.currentState;
     final now = _now().toUtc();
     final entry = GameLogEntry(
       id: '${now.microsecondsSinceEpoch}_${state.gameLogs.length}',
@@ -38,6 +38,6 @@ class GameLogService {
       entry,
       ...state.gameLogs,
     ].take(maxEntries).toList(growable: false);
-    _gameSessionRepository.save(state.copyWith(gameLogs: logs));
-  }
+    session.save(state.copyWith(gameLogs: logs));
+  });
 }

@@ -15,6 +15,11 @@ import '../services/welfare_effect_calculator.dart';
 
 typedef NextRandomInt = int Function(int max);
 
+class CandidateRefreshFundsException implements Exception {
+  const CandidateRefreshFundsException(this.cost);
+  final int cost;
+}
+
 class GenerateDeveloperCandidatesUseCase {
   GenerateDeveloperCandidatesUseCase(
     this._developerRepository,
@@ -45,8 +50,17 @@ class GenerateDeveloperCandidatesUseCase {
   final Random _seedRandom = Random();
   final int candidateCount;
 
-  Future<List<Developer>> execute({bool forceRefresh = false}) async {
-    final state = _gameSessionRepository.currentState;
+  Future<List<Developer>> execute({
+    bool forceRefresh = false,
+    int refreshCost = 0,
+  }) => _gameSessionRepository.transact((session) async {
+    if (refreshCost < 0 || (!forceRefresh && refreshCost != 0)) {
+      throw ArgumentError.value(refreshCost, 'refreshCost');
+    }
+    final state = session.currentState;
+    if (state.money < refreshCost) {
+      throw CandidateRefreshFundsException(refreshCost);
+    }
     if (!forceRefresh && state.developerCandidates.isNotEmpty) {
       return List.unmodifiable(state.developerCandidates);
     }
@@ -58,7 +72,7 @@ class GenerateDeveloperCandidatesUseCase {
       forceRefresh: forceRefresh,
     );
     final highGradeChanceBonusPercent = await _welfareEffectCalculator
-        .totalPercent(WelfareEffectType.candidateHighGradeChancePercent);
+        .percentFor(WelfareEffectType.candidateHighGradeChancePercent, state);
     final weights = DeveloperCandidateGradeWeights.fromState(
       state,
       projects,
@@ -71,15 +85,15 @@ class GenerateDeveloperCandidatesUseCase {
       generation: generation,
     );
 
-    final latestState = _gameSessionRepository.currentState;
-    _gameSessionRepository.save(
-      latestState.copyWith(
+    session.save(
+      state.copyWith(
+        money: state.money - refreshCost,
         developerCandidates: candidates,
         developerCandidateGeneration: generation + 1,
       ),
     );
     return List.unmodifiable(candidates);
-  }
+  });
 
   Future<List<Developer>> _generateCandidates(
     List<Developer> developers,
