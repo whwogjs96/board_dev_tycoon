@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:board_dev_tycoon/data/models/game_save_dto.dart';
 import 'package:board_dev_tycoon/data/repositories/persistent_game_session_repository.dart';
 import 'package:board_dev_tycoon/data/services/local_save_service.dart';
@@ -7,6 +9,86 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('PersistentGameSessionRepository', () {
+    test('잘못된 저장 데이터 복원 실패 시 원본을 보존하고 저장을 차단한다', () async {
+      final context = _TestContext();
+      context.store.values[LocalSaveService.saveKey] = 'invalid json';
+      await expectLater(context.repository.initialize(), throwsFormatException);
+      expect(
+        () => context.repository.save(GameSessionState()),
+        throwsStateError,
+      );
+      await context.repository.flush();
+      expect(context.store.values[LocalSaveService.saveKey], 'invalid json');
+      expect(context.store.writeCount, 0);
+      context.dispose();
+    });
+    test('복원 전과 복원 중 저장을 차단하고 원본을 복원한다', () async {
+      final context = _TestContext();
+      final saved = GameSaveDto.fromDomain(
+        GameSessionState(money: 750),
+        savedAt: DateTime.utc(2026),
+      );
+      await context.localSaveService.save(saved);
+      final raw = context.store.values[LocalSaveService.saveKey];
+      final pending = Completer<String?>();
+      context.store.pendingRead = pending.future;
+      expect(
+        () => context.repository.save(GameSessionState()),
+        throwsStateError,
+      );
+      final first = context.repository.initialize();
+      final second = context.repository.initialize();
+      expect(identical(first, second), isTrue);
+      expect(
+        () => context.repository.save(GameSessionState()),
+        throwsStateError,
+      );
+      pending.complete(raw);
+      await first;
+      expect(context.repository.currentState.money, 750);
+      expect(context.store.writeCount, 1);
+      context.dispose();
+    });
+
+    test('정산 중 저장은 보류하고 완료 시 한 번만 기록한다', () async {
+      final context = _TestContext();
+      await context.repository.initialize(deferPersistence: true);
+      context.repository.save(GameSessionState(money: 500));
+      await context.repository.flush();
+      expect(context.store.writeCount, 0);
+      await context.repository.completeStartupRestore();
+      expect(context.store.writeCount, 1);
+      expect((await context.localSaveService.load())!.money, 500);
+      context.dispose();
+    });
+
+    test('실패한 정산을 폐기하면 중간 상태를 저장하지 않는다', () async {
+      final context = _TestContext();
+      await context.repository.initialize(deferPersistence: true);
+      context.repository.save(GameSessionState(money: 500));
+      context.dispose();
+      await context.repository.flush();
+      expect(context.store.writeCount, 0);
+    });
+
+    test('시간 초과 후 도착한 복원 결과는 새 세션을 변경하지 않는다', () async {
+      final store = _FakeStringKeyValueStore();
+      final pending = Completer<String?>();
+      store.pendingRead = pending.future;
+      final repository = PersistentGameSessionRepository(
+        LocalSaveService(store),
+        restoreTimeout: const Duration(milliseconds: 1),
+      );
+      await expectLater(
+        repository.initialize(),
+        throwsA(isA<TimeoutException>()),
+      );
+      expect(() => repository.save(GameSessionState()), throwsStateError);
+      repository.dispose();
+      pending.complete(null);
+      await Future<void>.delayed(Duration.zero);
+      expect(store.writeCount, 0);
+    });
     test('저장 데이터가 없으면 초기 상태로 시작한다', () async {
       final context = _TestContext();
 
@@ -117,9 +199,11 @@ final class _TestContext {
 final class _FakeStringKeyValueStore implements StringKeyValueStore {
   final Map<String, String> values = {};
   int writeCount = 0;
+  Future<String?>? pendingRead;
 
   @override
-  Future<String?> getString(String key) async => values[key];
+  Future<String?> getString(String key) async =>
+      pendingRead == null ? values[key] : await pendingRead;
 
   @override
   Future<void> setString(String key, String value) async {

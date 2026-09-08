@@ -10,11 +10,13 @@ final class PersistentGameSessionRepository implements GameSessionRepository {
     this._localSaveService, {
     DateTime Function()? now,
     this.saveDebounce = const Duration(milliseconds: 200),
+    this.restoreTimeout = const Duration(seconds: 10),
   }) : _now = now ?? DateTime.now;
 
   final LocalSaveService _localSaveService;
   final DateTime Function() _now;
   final Duration saveDebounce;
+  final Duration restoreTimeout;
   final StreamController<GameSessionState> _stateController =
       StreamController<GameSessionState>.broadcast(sync: true);
 
@@ -25,21 +27,38 @@ final class PersistentGameSessionRepository implements GameSessionRepository {
   Object? _lastSaveError;
   StackTrace? _lastSaveStackTrace;
   DateTime? _lastRestoredSavedAt;
-  int _stateRevision = 0;
+  bool _initialized = false;
+  bool _deferPersistence = false;
+  Future<void>? _initialization;
   bool _isDisposed = false;
 
-  Future<void> initialize() async {
+  Future<void> initialize({bool deferPersistence = false}) {
     _ensureNotDisposed();
-    final revisionBeforeLoad = _stateRevision;
-    final saveData = await _localSaveService.load();
-    if (saveData != null &&
-        !_isDisposed &&
-        revisionBeforeLoad == _stateRevision) {
-      final restoredState = saveData.toDomain();
+    return _initialization ??= _restore(deferPersistence);
+  }
+
+  Future<void> _restore(bool deferPersistence) async {
+    final saveData = await _localSaveService.load().timeout(restoreTimeout);
+    _ensureNotDisposed();
+    final restoredState = saveData?.toDomain();
+    _deferPersistence = deferPersistence;
+    _initialized = true;
+    if (restoredState != null) {
       _currentState = restoredState;
-      _lastRestoredSavedAt = saveData.lastSavedAt;
+      _lastRestoredSavedAt = saveData!.lastSavedAt;
       _stateController.add(restoredState);
     }
+  }
+
+  Future<void> completeStartupRestore() async {
+    _ensureNotDisposed();
+    if (!_initialized) {
+      throw StateError('세션 복원이 완료되지 않았습니다.');
+    }
+    _deferPersistence = false;
+    // Commit settlement and its checkpoint together, even when nothing changed.
+    save(_currentState);
+    await flush();
   }
 
   @override
@@ -53,16 +72,24 @@ final class PersistentGameSessionRepository implements GameSessionRepository {
   @override
   void save(GameSessionState state) {
     _ensureNotDisposed();
-    _stateRevision += 1;
+    if (!_initialized) {
+      throw StateError('세션 복원 전에는 저장할 수 없습니다.');
+    }
     _currentState = state;
     _stateController.add(state);
 
     _pendingSave = GameSaveDto.fromDomain(state, savedAt: _now());
     _saveTimer?.cancel();
+    if (_deferPersistence) {
+      return;
+    }
     _saveTimer = Timer(saveDebounce, _persistPendingSave);
   }
 
   void _persistPendingSave() {
+    if (_deferPersistence || _isDisposed) {
+      return;
+    }
     _saveTimer?.cancel();
     _saveTimer = null;
     final saveData = _pendingSave;

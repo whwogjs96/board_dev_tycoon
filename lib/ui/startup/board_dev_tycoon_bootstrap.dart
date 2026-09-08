@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 
 import '../../config/dependencies.dart';
@@ -22,6 +20,9 @@ class BoardDevTycoonBootstrap extends StatefulWidget {
 class _BoardDevTycoonBootstrapState extends State<BoardDevTycoonBootstrap> {
   AppDependencies? _dependencies;
   Object? _startupError;
+  bool _isReady = false;
+  bool _isStarting = false;
+  bool _isSettling = false;
 
   @override
   void initState() {
@@ -29,20 +30,28 @@ class _BoardDevTycoonBootstrapState extends State<BoardDevTycoonBootstrap> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _createDependencies());
   }
 
-  void _createDependencies() {
-    if (!mounted || _dependencies != null) {
+  Future<void> _createDependencies() async {
+    if (!mounted || _isStarting || _isReady) {
       return;
     }
-
+    setState(() {
+      _isStarting = true;
+      _startupError = null;
+      _isSettling = false;
+    });
+    AppDependencies? attempt;
     try {
-      final dependencies = widget.createDependencies();
-      setState(() => _dependencies = dependencies);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          unawaited(_restoreGameSessionAndStartRuntime(dependencies));
-        }
-      });
+      attempt = widget.createDependencies();
+      _dependencies = attempt;
+      await attempt.restoreGameSessionAndStartRuntime(
+        onSettling: () {
+          if (mounted) setState(() => _isSettling = true);
+        },
+      );
+      if (mounted) setState(() => _isReady = true);
     } on Object catch (error, stackTrace) {
+      attempt?.dispose();
+      _dependencies = null;
       FlutterError.reportError(
         FlutterErrorDetails(
           exception: error,
@@ -55,32 +64,29 @@ class _BoardDevTycoonBootstrapState extends State<BoardDevTycoonBootstrap> {
           _startupError = error;
         });
       }
+    } finally {
+      _isStarting = false;
     }
   }
 
-  Future<void> _restoreGameSessionAndStartRuntime(
-    AppDependencies dependencies,
-  ) async {
-    try {
-      await dependencies.restoreGameSessionAndStartRuntime();
-    } on Object catch (error, stackTrace) {
-      FlutterError.reportError(
-        FlutterErrorDetails(
-          exception: error,
-          stack: stackTrace,
-          context: ErrorDescription('게임 세션을 복원하는 중 오류가 발생했습니다.'),
-        ),
-      );
-    }
+  @override
+  void dispose() {
+    // Once ready, BoardDevTycoonApp owns shutdown and flushing.
+    if (!_isReady) _dependencies?.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final dependencies = _dependencies;
-    if (dependencies != null) {
+    if (_isReady && dependencies != null) {
       return BoardDevTycoonApp(dependencies: dependencies);
     }
 
-    return StartupScreen(error: _startupError);
+    return StartupScreen(
+      error: _startupError,
+      isSettling: _isSettling,
+      onRetry: _createDependencies,
+    );
   }
 }

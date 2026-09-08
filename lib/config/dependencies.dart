@@ -279,26 +279,38 @@ class AppDependencies {
     );
   }
 
-  Future<OfflineSettlementResult> restoreGameSession() async {
+  Future<OfflineSettlementResult> restoreGameSession({
+    void Function()? onSettling,
+  }) async {
     final repository = gameSessionRepository;
     if (repository is PersistentGameSessionRepository) {
-      await repository.initialize();
-      final result = await offlineSettlementService.settleFrom(
-        repository.lastRestoredSavedAt,
-      );
-      await repository.flush();
-      return result;
+      try {
+        await repository.initialize(deferPersistence: true);
+        onSettling?.call();
+        final result = await offlineSettlementService
+            .settleFrom(repository.lastRestoredSavedAt)
+            .timeout(const Duration(seconds: 15));
+        await repository.completeStartupRestore();
+        return result;
+      } on Object {
+        repository.dispose();
+        rethrow;
+      }
     }
     return const OfflineSettlementResult.skipped();
   }
 
-  Future<void> restoreGameSessionAndStartRuntime() async {
-    try {
-      final result = await restoreGameSession();
-      mainShellViewModel.showOfflineSettlement(result);
-    } finally {
-      startRuntimeServices();
-    }
+  Future<void>? _startup;
+
+  Future<void> restoreGameSessionAndStartRuntime({
+    void Function()? onSettling,
+  }) => _startup ??= _restoreAndStart(onSettling);
+
+  Future<void> _restoreAndStart(void Function()? onSettling) async {
+    final result = await restoreGameSession(onSettling: onSettling);
+    if (_runtimeServicesDisposed) return;
+    mainShellViewModel.showOfflineSettlement(result);
+    startRuntimeServices();
   }
 
   void startRuntimeServices() {
@@ -307,7 +319,7 @@ class AppDependencies {
     activeEventSpawnService.start();
   }
 
-  factory AppDependencies.inMemory() {
+  factory AppDependencies.inMemory({GameSessionRepository? sessionRepository}) {
     final jsonAssetService = JsonAssetService(
       jsonCodec: const BackgroundJsonCodec(useBackground: false),
     );
@@ -319,7 +331,8 @@ class AppDependencies {
       activeEventRepository: AssetActiveEventRepository(jsonAssetService),
       welfareRepository: AssetWelfareRepository(jsonAssetService),
       equipmentRepository: AssetEquipmentRepository(jsonAssetService),
-      gameSessionRepository: InMemoryGameSessionRepository(),
+      gameSessionRepository:
+          sessionRepository ?? InMemoryGameSessionRepository(),
     );
   }
 

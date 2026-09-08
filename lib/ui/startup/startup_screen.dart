@@ -3,9 +3,16 @@ import 'package:flutter/material.dart';
 import '../core/themes/app_theme.dart';
 
 class StartupScreen extends StatelessWidget {
-  const StartupScreen({super.key, this.error});
+  const StartupScreen({
+    super.key,
+    this.error,
+    this.onRetry,
+    this.isSettling = false,
+  });
 
   final Object? error;
+  final VoidCallback? onRetry;
+  final bool isSettling;
 
   @override
   Widget build(BuildContext context) {
@@ -21,8 +28,8 @@ class StartupScreen extends StatelessWidget {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 360),
                 child: error == null
-                    ? const _StartupLoadingContent()
-                    : _StartupErrorContent(error: error),
+                    ? _StartupLoadingContent(isSettling: isSettling)
+                    : _StartupErrorContent(error: error, onRetry: onRetry),
               ),
             ),
           ),
@@ -33,21 +40,22 @@ class StartupScreen extends StatelessWidget {
 }
 
 class _StartupLoadingContent extends StatelessWidget {
-  const _StartupLoadingContent();
+  const _StartupLoadingContent({required this.isSettling});
+  final bool isSettling;
 
   @override
   Widget build(BuildContext context) {
-    return const Column(
+    return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Icons.terminal_rounded, size: 56, color: AppColors.code),
-        SizedBox(height: 24),
-        CircularProgressIndicator(),
-        SizedBox(height: 20),
+        const Icon(Icons.terminal_rounded, size: 56, color: AppColors.code),
+        const SizedBox(height: 24),
+        const CircularProgressIndicator(),
+        const SizedBox(height: 20),
         Text(
-          '갈굼소프트 준비 중',
+          isSettling ? '오프라인 정산 중' : '갈굼소프트 준비 중',
           textAlign: TextAlign.center,
-          style: TextStyle(
+          style: const TextStyle(
             color: AppColors.textPrimary,
             fontSize: 22,
             fontWeight: FontWeight.w800,
@@ -59,9 +67,10 @@ class _StartupLoadingContent extends StatelessWidget {
 }
 
 class _StartupErrorContent extends StatelessWidget {
-  const _StartupErrorContent({required this.error});
+  const _StartupErrorContent({required this.error, this.onRetry});
 
   final Object? error;
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -89,6 +98,14 @@ class _StartupErrorContent extends StatelessWidget {
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.bodyMedium,
         ),
+        if (onRetry != null) ...[
+          const SizedBox(height: 20),
+          FilledButton.icon(
+            onPressed: onRetry,
+            icon: const Icon(Icons.refresh),
+            label: const Text('다시 시도'),
+          ),
+        ],
       ],
     );
   }
