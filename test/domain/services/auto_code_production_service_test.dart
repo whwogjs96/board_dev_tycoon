@@ -165,6 +165,74 @@ void main() {
       context.dispose();
     });
 
+    test('장시간 정산은 인센티브 만료 전후의 생산량을 나누어 계산한다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          hiredDeveloperIds: const {'web_dev', 'server_dev'},
+          activeIncentives: {
+            'sprint_bonus': ActiveIncentive(
+              id: 'sprint_bonus',
+              remainingSeconds: 5,
+            ),
+          },
+        ),
+      );
+      final revision = context.session.revision;
+
+      final result = await context.service.settle(const Duration(seconds: 10));
+
+      expect(result.producedCode, 150);
+      expect(context.session.currentState.activeIncentives, isEmpty);
+      expect(context.session.revision, revision + 1);
+
+      context.dispose();
+    });
+
+    test('서로 다른 인센티브 만료 시점마다 생산 흐름을 다시 계산한다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          hiredDeveloperIds: const {'web_dev', 'server_dev'},
+          activeIncentives: {
+            'release_push': ActiveIncentive(
+              id: 'release_push',
+              remainingSeconds: 3,
+            ),
+            'sprint_bonus': ActiveIncentive(
+              id: 'sprint_bonus',
+              remainingSeconds: 5,
+            ),
+          },
+        ),
+      );
+
+      final result = await context.service.settle(const Duration(seconds: 10));
+
+      expect(result.producedCode, 168);
+      expect(context.session.currentState.activeIncentives, isEmpty);
+
+      context.dispose();
+    });
+
+    test('개발자가 없어도 정산 시간만큼 인센티브가 만료된다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          activeIncentives: {
+            'focus_time': ActiveIncentive(
+              id: 'focus_time',
+              remainingSeconds: 5,
+            ),
+          },
+        ),
+      );
+
+      final result = await context.service.settle(const Duration(seconds: 10));
+
+      expect(result.producedCode, 0);
+      expect(context.session.currentState.activeIncentives, isEmpty);
+
+      context.dispose();
+    });
+
     test('개발자 특성의 생산량, 유지 코드, 운영 수익 효과를 반영한다', () async {
       final context = _TestContext(
         initialState: GameSessionState(

@@ -1,5 +1,6 @@
 import 'package:board_dev_tycoon/data/repositories/in_memory_game_session_repository.dart';
 import 'package:board_dev_tycoon/domain/models/active_event_definition.dart';
+import 'package:board_dev_tycoon/domain/models/active_incentive.dart';
 import 'package:board_dev_tycoon/domain/models/developer.dart';
 import 'package:board_dev_tycoon/domain/models/developer_grade.dart';
 import 'package:board_dev_tycoon/domain/models/developer_part.dart';
@@ -70,6 +71,35 @@ void main() {
         context.session.currentState.outsourceCompletionCount('landing_page'),
         1,
       );
+
+      context.dispose();
+    });
+
+    test('복귀 시 남은 인센티브 시간까지만 생산 보너스를 반영한다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          money: 100,
+          activeProjectId: 'landing_page',
+          projectProgress: const {'landing_page': 80},
+          hiredDeveloperIds: const {'web_dev'},
+          activeIncentives: {
+            'sprint_bonus': ActiveIncentive(
+              id: 'sprint_bonus',
+              remainingSeconds: 5,
+            ),
+          },
+        ),
+        now: DateTime.utc(2026, 7, 28, 12, 0, 10),
+      );
+
+      final result = await context.service.settleFrom(
+        DateTime.utc(2026, 7, 28, 12),
+      );
+
+      expect(result.producedCode, 60);
+      expect(result.appliedCode, 20);
+      expect(result.completedProject, isTrue);
+      expect(context.session.currentState.activeIncentives, isEmpty);
 
       context.dispose();
     });
