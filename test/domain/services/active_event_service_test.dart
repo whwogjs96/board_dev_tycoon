@@ -76,6 +76,39 @@ void main() {
       service.dispose();
       session.dispose();
     });
+
+    test('일시정지 중에는 이벤트 틱을 실행하지 않고 다시 시작할 수 있다', () async {
+      final now = DateTime.utc(2026, 8, 1, 10);
+      final session = InMemoryGameSessionRepository(
+        initialState: GameSessionState(
+          activePlayStats: ActivePlayStats(
+            recentClickCount: 10,
+            lastClickedAt: now,
+          ),
+        ),
+      );
+      final service = ActiveEventSpawnService(
+        session,
+        const _FakeActiveEventRepository([_recentClickEvent]),
+        baseChancePercent: 100,
+        activeChancePercent: 100,
+        now: () => now,
+      );
+      service.start();
+
+      await service.pause();
+      final pausedResult = await service.tick();
+
+      expect(service.isRunning, isFalse);
+      expect(pausedResult.status, ActiveEventSpawnStatus.skipped);
+      expect(session.currentState.pendingActiveEvent, isNull);
+
+      service.start();
+      expect(service.isRunning, isTrue);
+      await service.pause();
+      service.dispose();
+      session.dispose();
+    });
   });
 
   group('ActiveEventUseCases', () {

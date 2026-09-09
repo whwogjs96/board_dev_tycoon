@@ -4,9 +4,10 @@ import '../models/active_incentive.dart';
 import '../models/game_session_state.dart';
 import '../repositories/game_session_repository.dart';
 import 'production_flow_calculator.dart';
+import 'runtime_loop_service.dart';
 import '../use_cases/write_code_use_case.dart';
 
-class AutoCodeProductionService {
+class AutoCodeProductionService implements RuntimeLoopService {
   AutoCodeProductionService(
     this._gameSessionRepository,
     this._writeCodeUseCase, {
@@ -21,25 +22,32 @@ class AutoCodeProductionService {
 
   Timer? _timer;
   bool _isTicking = false;
+  bool _isPaused = false;
   bool _isDisposed = false;
+  Completer<void>? _idleCompleter;
 
+  @override
   bool get isRunning => _timer != null;
+  bool get isDisposed => _isDisposed;
+  GameSessionRepository get sessionRepository => _gameSessionRepository;
 
+  @override
   void start() {
     if (_isDisposed || _timer != null) {
       return;
     }
+    _isPaused = false;
     _timer = Timer.periodic(tickInterval, (_) {
       unawaited(tick());
     });
   }
 
   Future<AutoCodeProductionResult> tick() async {
-    if (_isDisposed || _isTicking) {
+    if (_isDisposed || _isPaused || _isTicking) {
       return const AutoCodeProductionResult.skipped();
     }
 
-    _isTicking = true;
+    final idleCompleter = _beginOperation();
     try {
       final state = _gameSessionRepository.currentState;
       if (state.hiredDeveloperIds.isEmpty && state.activeIncentives.isEmpty) {
@@ -48,7 +56,7 @@ class AutoCodeProductionService {
 
       return await _apply(elapsedSeconds: tickInterval.inSeconds);
     } finally {
-      _isTicking = false;
+      _finishOperation(idleCompleter);
     }
   }
 
@@ -58,7 +66,7 @@ class AutoCodeProductionService {
       return const AutoCodeProductionResult.skipped();
     }
 
-    _isTicking = true;
+    final idleCompleter = _beginOperation();
     try {
       final state = _gameSessionRepository.currentState;
       if (state.hiredDeveloperIds.isEmpty && state.activeIncentives.isEmpty) {
@@ -67,34 +75,69 @@ class AutoCodeProductionService {
 
       return await _apply(elapsedSeconds: elapsedSeconds);
     } finally {
-      _isTicking = false;
+      _finishOperation(idleCompleter);
     }
+  }
+
+  Completer<void> _beginOperation() {
+    _isTicking = true;
+    final completer = Completer<void>();
+    _idleCompleter = completer;
+    return completer;
+  }
+
+  void _finishOperation(Completer<void> completer) {
+    _isTicking = false;
+    if (identical(_idleCompleter, completer)) {
+      _idleCompleter = null;
+    }
+    if (!completer.isCompleted) {
+      completer.complete();
+    }
+  }
+
+  @override
+  Future<void> pause() async {
+    if (_isDisposed) {
+      return;
+    }
+    _isPaused = true;
+    _timer?.cancel();
+    _timer = null;
+    await _idleCompleter?.future;
   }
 
   Future<AutoCodeProductionResult> _apply({required int elapsedSeconds}) =>
       _gameSessionRepository.transact(
-        (session) async {
-          var remainingSeconds = elapsedSeconds;
-          var result = const AutoCodeProductionResult.skipped();
-
-          while (remainingSeconds > 0) {
-            final segmentSeconds = _nextSegmentSeconds(
-              session.currentState,
-              remainingSeconds,
-            );
-            final segmentResult = await _applySegment(
-              session,
-              elapsedSeconds: segmentSeconds,
-            );
-            result = result._merge(segmentResult);
-            remainingSeconds -= segmentSeconds;
-          }
-
-          return result;
-        },
+        (session) => applyTo(session, elapsedSeconds: elapsedSeconds),
         isCancelled: () => _isDisposed,
         onCancelled: () => const AutoCodeProductionResult.skipped(),
       );
+
+  Future<AutoCodeProductionResult> applyTo(
+    GameSessionTransaction session, {
+    required int elapsedSeconds,
+  }) async {
+    if (elapsedSeconds <= 0) {
+      return const AutoCodeProductionResult.skipped();
+    }
+
+    var remainingSeconds = elapsedSeconds;
+    var result = const AutoCodeProductionResult.skipped();
+    while (remainingSeconds > 0) {
+      final segmentSeconds = _nextSegmentSeconds(
+        session.currentState,
+        remainingSeconds,
+      );
+      final segmentResult = await _applySegment(
+        session,
+        elapsedSeconds: segmentSeconds,
+      );
+      result = result._merge(segmentResult);
+      remainingSeconds -= segmentSeconds;
+    }
+    return result;
+  }
 
   Future<AutoCodeProductionResult> _applySegment(
     GameSessionTransaction session, {
@@ -207,6 +250,7 @@ class AutoCodeProductionService {
 
   void dispose() {
     _isDisposed = true;
+    _isPaused = true;
     _timer?.cancel();
     _timer = null;
   }

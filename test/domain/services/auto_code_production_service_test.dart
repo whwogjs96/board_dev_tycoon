@@ -294,6 +294,28 @@ void main() {
 
       context.dispose();
     });
+
+    test('일시정지 중에는 틱을 반영하지 않고 다시 시작할 수 있다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          activeProjectId: 'landing_page',
+          hiredDeveloperIds: const {'web_dev'},
+        ),
+      );
+      context.service.start();
+
+      await context.service.pause();
+      final pausedResult = await context.service.tick();
+
+      expect(context.service.isRunning, isFalse);
+      expect(pausedResult.producedCode, 0);
+      expect(context.session.currentState.progressFor('landing_page'), 0);
+
+      context.service.start();
+      expect(context.service.isRunning, isTrue);
+      await context.service.pause();
+      context.dispose();
+    });
   });
 }
 

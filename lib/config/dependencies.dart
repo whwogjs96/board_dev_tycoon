@@ -41,6 +41,7 @@ import '../domain/use_cases/welfare_activation_use_case.dart';
 import '../domain/use_cases/welfare_purchase_use_case.dart';
 import '../domain/use_cases/welfare_shutdown_priority_use_case.dart';
 import '../domain/use_cases/write_code_use_case.dart';
+import '../ui/app/game_runtime_lifecycle_controller.dart';
 import '../ui/company/company_view_model.dart';
 import '../ui/developers/developers_view_model.dart';
 import '../ui/main_shell/main_shell_view_model.dart';
@@ -190,6 +191,16 @@ class AppDependencies {
       gameLogService,
       productionFlowCalculator: productionFlowCalculator,
     );
+    gameRuntimeLifecycleController = GameRuntimeLifecycleController(
+      gameSessionRepository: gameSessionRepository,
+      offlineSettlementRunner: offlineSettlementService,
+      runtimeServices: [
+        autoCodeProductionService,
+        economyExpenseSettlementService,
+        activeEventSpawnService,
+      ],
+      onOfflineSettlement: mainShellViewModel.showOfflineSettlement,
+    );
     developersViewModel = DevelopersViewModel(
       generateDeveloperCandidatesUseCase,
       hireDeveloperUseCase,
@@ -314,9 +325,7 @@ class AppDependencies {
   }
 
   void startRuntimeServices() {
-    autoCodeProductionService.start();
-    economyExpenseSettlementService.start();
-    activeEventSpawnService.start();
+    gameRuntimeLifecycleController.startRuntime();
   }
 
   factory AppDependencies.inMemory({GameSessionRepository? sessionRepository}) {
@@ -381,6 +390,7 @@ class AppDependencies {
   generateDeveloperCandidatesUseCase;
   late final GameLogService gameLogService;
   late final MainShellViewModel mainShellViewModel;
+  late final GameRuntimeLifecycleController gameRuntimeLifecycleController;
   late final DevelopersViewModel developersViewModel;
   late final ProjectsViewModel projectsViewModel;
   late final WorkspaceViewModel workspaceViewModel;
@@ -395,6 +405,7 @@ class AppDependencies {
       return;
     }
     _runtimeServicesDisposed = true;
+    gameRuntimeLifecycleController.dispose();
     autoCodeProductionService.dispose();
     economyExpenseSettlementService.dispose();
     activeEventSpawnService.dispose();
@@ -406,6 +417,7 @@ class AppDependencies {
     stopRuntimeServices();
     _disposeViewModels();
     try {
+      await gameRuntimeLifecycleController.waitForIdle();
       await gameSessionRepository.flush();
     } finally {
       _disposeRepository();

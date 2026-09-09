@@ -18,6 +18,8 @@ abstract interface class GameSessionRepository {
 
   void save(GameSessionState state);
 
+  Future<void> checkpoint({DateTime? savedAt});
+
   Future<void> flush();
 
   void dispose();

@@ -64,6 +64,7 @@ class MainShellViewModel extends ChangeNotifier {
   List<GameLogUiModel> _logs = const [];
   String? _lastReadLogId;
   OfflineSettlementUiModel? _offlineSettlement;
+  int _offlineSettlementSequence = 0;
   bool _welfareAutoDisableNotificationsEnabled = true;
   int _refreshVersion = 0;
   bool _isDisposed = false;
@@ -98,6 +99,7 @@ class MainShellViewModel extends ChangeNotifier {
     if (!_shouldShowOfflineSettlement(result)) {
       return;
     }
+    _offlineSettlementSequence += 1;
     final settlement = _mapOfflineSettlement(result);
     _offlineSettlement = settlement;
     _gameLogService.add(
@@ -455,7 +457,7 @@ class MainShellViewModel extends ChangeNotifier {
         result.disabledWelfareItemIds.isNotEmpty ||
         result.resignedDeveloperIds.isNotEmpty;
     return OfflineSettlementUiModel(
-      id: '${result.appliedElapsed.inSeconds}_${result.operatingIncome}_${result.payrollPaid}_${result.welfarePaid}_${result.producedCode}',
+      id: '$_offlineSettlementSequence',
       durationLabel: _formatSettlementDuration(
         result.appliedElapsed,
         wasCapped: result.wasCapped,

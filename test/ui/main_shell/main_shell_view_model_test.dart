@@ -63,6 +63,25 @@ void main() {
       viewModel.dismissOfflineSettlement();
       expect(viewModel.offlineSettlement, isNull);
 
+      viewModel.showOfflineSettlement(
+        const OfflineSettlementResult(
+          elapsed: Duration(hours: 13),
+          appliedElapsed: Duration(hours: 12),
+          producedCode: 1200,
+          appliedCode: 300,
+          operatingIncome: 5000,
+          completedProject: true,
+          payrollExpense: 1500,
+          payrollPaid: 1200,
+          payrollUnpaid: 300,
+          resignedDeveloperIds: ['dev_1'],
+          welfareUpkeepCost: 700,
+          welfarePaid: 600,
+          disabledWelfareItemIds: {'coffee_machine'},
+        ),
+      );
+      expect(viewModel.offlineSettlement!.id, isNot(settlement.id));
+
       context.dispose();
     });
 

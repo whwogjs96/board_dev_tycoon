@@ -37,6 +37,30 @@ void main() {
 
       context.dispose();
     });
+
+    test('일시정지 중에는 비용을 정산하지 않고 다시 시작할 수 있다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          money: 100,
+          hiredDeveloperIds: const {'web_dev'},
+        ),
+      );
+      context.service.start();
+
+      await context.service.pause();
+      final pausedResult = await context.service.settle(
+        const Duration(seconds: 1),
+      );
+
+      expect(context.service.isRunning, isFalse);
+      expect(pausedResult.payrollResult.expense, 0);
+      expect(context.session.currentState.money, 100);
+
+      context.service.start();
+      expect(context.service.isRunning, isTrue);
+      await context.service.pause();
+      context.dispose();
+    });
   });
 }
 

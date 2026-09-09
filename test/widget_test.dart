@@ -101,6 +101,30 @@ void main() {
 
     await _disposeApp(tester);
   });
+
+  testWidgets('백그라운드에서는 런타임 루프를 멈추고 복귀 후 다시 시작한다', (tester) async {
+    final dependencies = await _pumpApp(tester);
+    dependencies.startRuntimeServices();
+    expect(dependencies.autoCodeProductionService.isRunning, isTrue);
+    expect(dependencies.economyExpenseSettlementService.isRunning, isTrue);
+    expect(dependencies.activeEventSpawnService.isRunning, isTrue);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await _pumpFrames(tester);
+
+    expect(dependencies.autoCodeProductionService.isRunning, isFalse);
+    expect(dependencies.economyExpenseSettlementService.isRunning, isFalse);
+    expect(dependencies.activeEventSpawnService.isRunning, isFalse);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await _pumpFrames(tester);
+
+    expect(dependencies.autoCodeProductionService.isRunning, isTrue);
+    expect(dependencies.economyExpenseSettlementService.isRunning, isTrue);
+    expect(dependencies.activeEventSpawnService.isRunning, isTrue);
+
+    await _disposeApp(tester);
+  });
 }
 
 final _riskDeveloper = Developer(

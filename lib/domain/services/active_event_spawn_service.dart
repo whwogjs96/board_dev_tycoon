@@ -6,6 +6,7 @@ import '../models/active_event_definition.dart';
 import '../models/game_session_state.dart';
 import '../repositories/active_event_repository.dart';
 import '../repositories/game_session_repository.dart';
+import 'runtime_loop_service.dart';
 
 enum ActiveEventSpawnStatus { spawned, skipped, cleaned }
 
@@ -20,7 +21,7 @@ final class ActiveEventSpawnResult {
   final ActiveEventDefinition? event;
 }
 
-final class ActiveEventSpawnService {
+final class ActiveEventSpawnService implements RuntimeLoopService {
   ActiveEventSpawnService(
     this._gameSessionRepository,
     this._activeEventRepository, {
@@ -42,25 +43,30 @@ final class ActiveEventSpawnService {
 
   Timer? _timer;
   bool _isTicking = false;
+  bool _isPaused = false;
   bool _isDisposed = false;
+  Completer<void>? _idleCompleter;
 
+  @override
   bool get isRunning => _timer != null;
 
+  @override
   void start() {
     if (_isDisposed || _timer != null) {
       return;
     }
+    _isPaused = false;
     _timer = Timer.periodic(tickInterval, (_) {
       unawaited(tick());
     });
   }
 
   Future<ActiveEventSpawnResult> tick() async {
-    if (_isDisposed || _isTicking) {
+    if (_isDisposed || _isPaused || _isTicking) {
       return const ActiveEventSpawnResult.skipped();
     }
 
-    _isTicking = true;
+    final idleCompleter = _beginOperation();
     try {
       final chanceRoll = _random.nextInt(100);
       return await _gameSessionRepository.transact(
@@ -108,8 +114,36 @@ final class ActiveEventSpawnService {
         onCancelled: () => const ActiveEventSpawnResult.skipped(),
       );
     } finally {
-      _isTicking = false;
+      _finishOperation(idleCompleter);
     }
+  }
+
+  Completer<void> _beginOperation() {
+    _isTicking = true;
+    final completer = Completer<void>();
+    _idleCompleter = completer;
+    return completer;
+  }
+
+  void _finishOperation(Completer<void> completer) {
+    _isTicking = false;
+    if (identical(_idleCompleter, completer)) {
+      _idleCompleter = null;
+    }
+    if (!completer.isCompleted) {
+      completer.complete();
+    }
+  }
+
+  @override
+  Future<void> pause() async {
+    if (_isDisposed) {
+      return;
+    }
+    _isPaused = true;
+    _timer?.cancel();
+    _timer = null;
+    await _idleCompleter?.future;
   }
 
   GameSessionState _cleanupExpired(GameSessionState state, DateTime now) {
@@ -160,6 +194,7 @@ final class ActiveEventSpawnService {
 
   void dispose() {
     _isDisposed = true;
+    _isPaused = true;
     _timer?.cancel();
     _timer = null;
   }

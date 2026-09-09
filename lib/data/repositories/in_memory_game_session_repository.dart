@@ -47,6 +47,13 @@ final class InMemoryGameSessionRepository implements GameSessionRepository {
   }
 
   @override
+  Future<void> checkpoint({DateTime? savedAt}) async {
+    if (_isDisposed) {
+      throw StateError('폐기된 GameSessionRepository에는 체크포인트를 저장할 수 없습니다.');
+    }
+  }
+
+  @override
   Future<void> flush() async {}
 
   @override

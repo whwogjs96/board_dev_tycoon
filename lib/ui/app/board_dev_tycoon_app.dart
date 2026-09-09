@@ -21,26 +21,52 @@ class _BoardDevTycoonAppState extends State<BoardDevTycoonApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    final lifecycleState = WidgetsBinding.instance.lifecycleState;
+    if (lifecycleState != null) {
+      _handleLifecycleState(lifecycleState);
+    }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.inactive ||
-        state == AppLifecycleState.paused ||
-        state == AppLifecycleState.detached) {
-      unawaited(_flushGameSession());
+    _handleLifecycleState(state);
+  }
+
+  void _handleLifecycleState(AppLifecycleState state) {
+    final controller = widget.dependencies.gameRuntimeLifecycleController;
+    switch (state) {
+      case AppLifecycleState.resumed:
+        unawaited(
+          _runLifecycleOperation(controller.resume(), '백그라운드 정산 중 오류가 발생했습니다.'),
+        );
+        break;
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.paused:
+      case AppLifecycleState.detached:
+        unawaited(
+          _runLifecycleOperation(
+            controller.enterBackground(),
+            '백그라운드 진입 상태를 저장하는 중 오류가 발생했습니다.',
+          ),
+        );
+        break;
+      case AppLifecycleState.inactive:
+        break;
     }
   }
 
-  Future<void> _flushGameSession() async {
+  Future<void> _runLifecycleOperation(
+    Future<void> operation,
+    String errorDescription,
+  ) async {
     try {
-      await widget.dependencies.gameSessionRepository.flush();
+      await operation;
     } on Object catch (error, stackTrace) {
       FlutterError.reportError(
         FlutterErrorDetails(
           exception: error,
           stack: stackTrace,
-          context: ErrorDescription('게임 세션을 저장하는 중 오류가 발생했습니다.'),
+          context: ErrorDescription(errorDescription),
         ),
       );
     }
@@ -74,15 +100,41 @@ class _BoardDevTycoonAppState extends State<BoardDevTycoonApp>
       title: '개발자 갈궈서 부자되기',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
-      home: MainShellScreen(
-        viewModel: widget.dependencies.mainShellViewModel,
-        developersViewModel: widget.dependencies.developersViewModel,
-        projectsViewModel: widget.dependencies.projectsViewModel,
-        workspaceViewModel: widget.dependencies.workspaceViewModel,
-        companyViewModel: widget.dependencies.companyViewModel,
-        settingsViewModel: widget.dependencies.settingsViewModel,
-        welfareExpenseNotifications:
-            widget.dependencies.welfareExpenseService.notifications,
+      home: ListenableBuilder(
+        listenable: widget.dependencies.gameRuntimeLifecycleController,
+        builder: (context, _) {
+          final isResuming =
+              widget.dependencies.gameRuntimeLifecycleController.isResuming;
+          return Stack(
+            children: [
+              AbsorbPointer(
+                absorbing: isResuming,
+                child: MainShellScreen(
+                  viewModel: widget.dependencies.mainShellViewModel,
+                  developersViewModel: widget.dependencies.developersViewModel,
+                  projectsViewModel: widget.dependencies.projectsViewModel,
+                  workspaceViewModel: widget.dependencies.workspaceViewModel,
+                  companyViewModel: widget.dependencies.companyViewModel,
+                  settingsViewModel: widget.dependencies.settingsViewModel,
+                  welfareExpenseNotifications:
+                      widget.dependencies.welfareExpenseService.notifications,
+                ),
+              ),
+              if (isResuming)
+                const Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: SafeArea(
+                    bottom: false,
+                    child: LinearProgressIndicator(
+                      key: Key('background-settlement-progress'),
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
       ),
     );
   }

@@ -3,9 +3,10 @@ import 'dart:async';
 import '../repositories/game_session_repository.dart';
 
 import 'payroll_expense_service.dart';
+import 'runtime_loop_service.dart';
 import 'welfare_expense_service.dart';
 
-class EconomyExpenseSettlementService {
+class EconomyExpenseSettlementService implements RuntimeLoopService {
   EconomyExpenseSettlementService(
     this._payrollExpenseService,
     this._welfareExpenseService, {
@@ -25,61 +26,111 @@ class EconomyExpenseSettlementService {
 
   Timer? _timer;
   bool _isSettling = false;
+  bool _isPaused = false;
   bool _isDisposed = false;
+  Completer<void>? _idleCompleter;
 
+  @override
   bool get isRunning => _timer != null;
+  bool get isDisposed =>
+      _isDisposed ||
+      _payrollExpenseService.isDisposed ||
+      _welfareExpenseService.isDisposed;
+  GameSessionRepository get sessionRepository =>
+      _payrollExpenseService.sessionRepository;
 
+  @override
   void start() {
     if (_isDisposed || _timer != null) {
       return;
     }
+    _isPaused = false;
     _timer = Timer.periodic(tickInterval, (_) {
       unawaited(settle(tickInterval));
     });
   }
 
   Future<EconomyExpenseSettlementResult> settle(Duration elapsed) async {
-    if (_isDisposed || _isSettling || elapsed.inSeconds <= 0) {
+    if (_isDisposed || _isPaused || _isSettling || elapsed.inSeconds <= 0) {
       return const EconomyExpenseSettlementResult.skipped();
     }
 
-    _isSettling = true;
+    final idleCompleter = _beginOperation();
     try {
-      final result = await _payrollExpenseService.sessionRepository.transact(
-        (session) async {
-          final payrollExpense = await _payrollExpenseService.expenseForState(
-            session.currentState,
-            elapsed,
-          );
-          final welfareResult = await _welfareExpenseService.applyTo(
-            session,
-            elapsedSeconds: elapsed.inSeconds,
-            reserveMoney: payrollExpense,
-          );
-          final payrollResult = await _payrollExpenseService.applyTo(
-            session,
-            elapsedSeconds: elapsed.inSeconds,
-          );
-          return EconomyExpenseSettlementResult(
-            payrollResult: payrollResult,
-            welfareResult: welfareResult,
-          );
-        },
-        isCancelled: () =>
-            _isDisposed ||
-            _payrollExpenseService.isDisposed ||
-            _welfareExpenseService.isDisposed,
+      final result = await sessionRepository.transact(
+        (session) => applyTo(session, elapsedSeconds: elapsed.inSeconds),
+        isCancelled: () => isDisposed,
         onCancelled: () => const EconomyExpenseSettlementResult.skipped(),
       );
-      _welfareExpenseService.notifyCommitted(result.welfareResult);
+      notifyCommitted(result);
       return result;
     } finally {
-      _isSettling = false;
+      _finishOperation(idleCompleter);
     }
+  }
+
+  Completer<void> _beginOperation() {
+    _isSettling = true;
+    final completer = Completer<void>();
+    _idleCompleter = completer;
+    return completer;
+  }
+
+  void _finishOperation(Completer<void> completer) {
+    _isSettling = false;
+    if (identical(_idleCompleter, completer)) {
+      _idleCompleter = null;
+    }
+    if (!completer.isCompleted) {
+      completer.complete();
+    }
+  }
+
+  @override
+  Future<void> pause() async {
+    if (_isDisposed) {
+      return;
+    }
+    _isPaused = true;
+    _timer?.cancel();
+    _timer = null;
+    await _idleCompleter?.future;
+  }
+
+  Future<EconomyExpenseSettlementResult> applyTo(
+    GameSessionTransaction session, {
+    required int elapsedSeconds,
+  }) async {
+    if (elapsedSeconds <= 0) {
+      return const EconomyExpenseSettlementResult.skipped();
+    }
+
+    final payrollExpense = await _payrollExpenseService.expenseForState(
+      session.currentState,
+      Duration(seconds: elapsedSeconds),
+    );
+    final welfareResult = await _welfareExpenseService.applyTo(
+      session,
+      elapsedSeconds: elapsedSeconds,
+      reserveMoney: payrollExpense,
+    );
+    final payrollResult = await _payrollExpenseService.applyTo(
+      session,
+      elapsedSeconds: elapsedSeconds,
+    );
+    return EconomyExpenseSettlementResult(
+      payrollResult: payrollResult,
+      welfareResult: welfareResult,
+    );
+  }
+
+  void notifyCommitted(EconomyExpenseSettlementResult result) {
+    _welfareExpenseService.notifyCommitted(result.welfareResult);
   }
 
   void dispose() {
     _isDisposed = true;
+    _isPaused = true;
     _timer?.cancel();
     _timer = null;
   }

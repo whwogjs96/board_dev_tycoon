@@ -212,6 +212,25 @@ void main() {
 
       context.dispose();
     });
+
+    test('체크포인트는 상태 버전을 바꾸지 않고 지정한 저장 시각을 기록한다', () async {
+      final context = _TestContext();
+      await context.repository.initialize();
+      context.repository.save(GameSessionState(money: 300));
+      await context.repository.flush();
+      final revision = context.repository.revision;
+      final checkpointAt = DateTime.utc(2026, 9, 9, 12, 30);
+
+      await context.repository.checkpoint(savedAt: checkpointAt);
+
+      final saved = await context.localSaveService.load();
+      expect(saved!.money, 300);
+      expect(saved.lastSavedAt, checkpointAt);
+      expect(context.repository.revision, revision);
+      expect(context.store.writeCount, 2);
+
+      context.dispose();
+    });
   });
 }
 

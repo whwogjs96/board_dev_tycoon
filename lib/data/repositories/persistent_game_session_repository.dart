@@ -75,8 +75,7 @@ final class PersistentGameSessionRepository implements GameSessionRepository {
     }
     _deferPersistence = false;
     // Commit settlement and its checkpoint together, even when nothing changed.
-    save(_currentState);
-    await flush();
+    await checkpoint();
   }
 
   @override
@@ -96,14 +95,27 @@ final class PersistentGameSessionRepository implements GameSessionRepository {
     _currentState = state;
     _revision++;
 
-    _pendingSave = GameSaveDto.fromDomain(state, savedAt: _now());
+    _stageSave(state, savedAt: _now());
+    _stateController.add(state);
+  }
+
+  @override
+  Future<void> checkpoint({DateTime? savedAt}) async {
+    _ensureNotDisposed();
+    if (!_initialized) {
+      throw StateError('세션 복원 전에는 체크포인트를 저장할 수 없습니다.');
+    }
+    _stageSave(_currentState, savedAt: savedAt ?? _now());
+    await flush();
+  }
+
+  void _stageSave(GameSessionState state, {required DateTime savedAt}) {
+    _pendingSave = GameSaveDto.fromDomain(state, savedAt: savedAt);
     _saveTimer?.cancel();
     if (_deferPersistence) {
-      _stateController.add(state);
       return;
     }
     _saveTimer = Timer(saveDebounce, _persistPendingSave);
-    _stateController.add(state);
   }
 
   void _persistPendingSave() {

@@ -6,9 +6,11 @@ import 'package:board_dev_tycoon/domain/models/developer_grade.dart';
 import 'package:board_dev_tycoon/domain/models/developer_part.dart';
 import 'package:board_dev_tycoon/domain/models/equipment_item.dart';
 import 'package:board_dev_tycoon/domain/models/game_session_state.dart';
+import 'package:board_dev_tycoon/domain/models/payroll_debt_state.dart';
 import 'package:board_dev_tycoon/domain/models/project.dart';
 import 'package:board_dev_tycoon/domain/models/project_difficulty.dart';
 import 'package:board_dev_tycoon/domain/models/project_grade.dart';
+import 'package:board_dev_tycoon/domain/models/welfare_effect.dart';
 import 'package:board_dev_tycoon/domain/models/welfare_item.dart';
 import 'package:board_dev_tycoon/domain/repositories/active_event_repository.dart';
 import 'package:board_dev_tycoon/domain/repositories/developer_repository.dart';
@@ -22,6 +24,7 @@ import 'package:board_dev_tycoon/domain/services/offline_settlement_service.dart
 import 'package:board_dev_tycoon/domain/services/payroll_expense_service.dart';
 import 'package:board_dev_tycoon/domain/services/production_flow_calculator.dart';
 import 'package:board_dev_tycoon/domain/services/welfare_expense_service.dart';
+import 'package:board_dev_tycoon/domain/services/welfare_effect_calculator.dart';
 import 'package:board_dev_tycoon/domain/use_cases/write_code_use_case.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -40,6 +43,29 @@ void main() {
       expect(result.elapsed, const Duration(hours: 24));
       expect(result.appliedElapsed, const Duration(hours: 12));
       expect(result.wasCapped, isTrue);
+
+      context.dispose();
+    });
+
+    test('지정 구간 정산은 현재 시각 대신 전달받은 복귀 시각을 사용한다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          money: 100,
+          activeProjectId: 'long_outsource',
+          hiredDeveloperIds: const {'web_dev'},
+        ),
+        projects: [_longOutsource],
+        now: DateTime.utc(2026, 7, 28, 18),
+      );
+
+      final result = await context.service.settlePeriod(
+        from: DateTime.utc(2026, 7, 28, 12),
+        until: DateTime.utc(2026, 7, 28, 12, 0, 3),
+      );
+
+      expect(result.elapsed, const Duration(seconds: 3));
+      expect(result.producedCode, 15);
+      expect(result.payrollPaid, 3);
 
       context.dispose();
     });
@@ -104,6 +130,104 @@ void main() {
       context.dispose();
     });
 
+    test('개발 프로젝트 완료 뒤 남은 시간부터 운영 수익을 정산한다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          money: 100,
+          activeProjectId: 'small_product',
+          hiredDeveloperIds: const {'web_dev'},
+        ),
+        projects: [_smallProduct],
+        now: DateTime.utc(2026, 7, 28, 12, 0, 5),
+      );
+      final revision = context.session.revision;
+
+      final result = await context.service.settleFrom(
+        DateTime.utc(2026, 7, 28, 12),
+      );
+
+      expect(result.producedCode, 25);
+      expect(result.appliedCode, 10);
+      expect(result.operatingIncome, 30);
+      expect(result.payrollExpense, 5);
+      expect(
+        context.session.currentState.runningProductCount('small_product'),
+        1,
+      );
+      expect(context.session.currentState.money, 125);
+      expect(context.session.revision, revision + 1);
+
+      context.dispose();
+    });
+
+    test('자금 부족으로 복지가 중단되면 이후 생산에서 복지 효과를 제외한다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          money: 5,
+          welfareScore: 10,
+          activeProjectId: 'long_outsource',
+          hiredDeveloperIds: const {'web_dev'},
+          ownedWelfareItemIds: const {'code_boost'},
+          activeWelfareItemIds: const {'code_boost'},
+        ),
+        projects: [_longOutsource],
+        welfareItems: [_codeBoostWelfare],
+        now: DateTime.utc(2026, 7, 28, 12, 0, 3),
+      );
+      final notifications = <WelfareExpenseNotification>[];
+      final subscription = context.welfareExpenseService.notifications.listen(
+        notifications.add,
+      );
+
+      final result = await context.service.settleFrom(
+        DateTime.utc(2026, 7, 28, 12),
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      expect(result.producedCode, 25);
+      expect(result.appliedCode, 25);
+      expect(result.welfareUpkeepCost, 4);
+      expect(result.welfarePaid, 2);
+      expect(result.disabledWelfareItemIds, {'code_boost'});
+      expect(context.session.currentState.activeWelfareItemIds, isEmpty);
+      expect(context.session.currentState.money, 0);
+      expect(notifications, hasLength(1));
+      expect(notifications.single.disabledWelfareItems.single.id, 'code_boost');
+
+      await subscription.cancel();
+      context.dispose();
+    });
+
+    test('퇴사 카운트다운이 끝나면 이후 시간에는 해당 개발자가 생산하지 않는다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          activeProjectId: 'long_outsource',
+          hiredDeveloperIds: const {'web_dev'},
+          payrollDebts: const {
+            'web_dev': PayrollDebtState(
+              unpaidAmount: 120,
+              resignationCountdownSeconds: 2,
+            ),
+          },
+        ),
+        projects: [_longOutsource],
+        now: DateTime.utc(2026, 7, 28, 12, 0, 4),
+      );
+
+      final result = await context.service.settleFrom(
+        DateTime.utc(2026, 7, 28, 12),
+      );
+
+      expect(result.producedCode, 10);
+      expect(result.appliedCode, 10);
+      expect(result.payrollExpense, 2);
+      expect(result.payrollUnpaid, 2);
+      expect(result.resignedDeveloperIds, ['web_dev']);
+      expect(context.session.currentState.hiredDeveloperIds, isEmpty);
+
+      context.dispose();
+    });
+
     test('저장 시각이 없거나 미래면 정산하지 않는다', () async {
       final context = _TestContext(
         initialState: GameSessionState(money: 100),
@@ -128,45 +252,64 @@ final class _TestContext {
   _TestContext({
     required GameSessionState initialState,
     required DateTime now,
+    List<Developer>? developers,
+    List<Project>? projects,
+    List<WelfareItem> welfareItems = const [],
   }) {
     session = InMemoryGameSessionRepository(initialState: initialState);
-    final developerRepository = _FakeDeveloperRepository(_developers);
-    final projectRepository = _FakeProjectRepository(_projects);
+    final developerRepository = _FakeDeveloperRepository(
+      developers ?? _developers,
+    );
+    final projectRepository = _FakeProjectRepository(projects ?? _projects);
+    final welfareRepository = _FakeWelfareRepository(welfareItems);
+    const equipmentRepository = _FakeEquipmentRepository([]);
+    final welfareEffectCalculator = ActiveWelfareEffectCalculator(
+      session,
+      welfareRepository,
+      equipmentRepository,
+    );
     final writeCodeUseCase = WriteCodeUseCase(projectRepository, session);
-    final autoCodeProductionService = AutoCodeProductionService(
+    autoCodeProductionService = AutoCodeProductionService(
       session,
       writeCodeUseCase,
       productionFlowCalculator: ProductionFlowCalculator(
         developerRepository,
         projectRepository,
-        const _FakeWelfareRepository([]),
-        const _FakeEquipmentRepository([]),
+        welfareRepository,
+        equipmentRepository,
         const _FakeActiveEventRepository([]),
         const NoDeveloperTraitEffectCalculator(),
       ),
     );
-    final payrollExpenseService = PayrollExpenseService(
+    payrollExpenseService = PayrollExpenseService(
       session,
       developerRepository,
+      welfareEffectCalculator: welfareEffectCalculator,
     );
-    final welfareExpenseService = WelfareExpenseService(
-      session,
-      const _FakeWelfareRepository([]),
+    welfareExpenseService = WelfareExpenseService(session, welfareRepository);
+    economyExpenseSettlementService = EconomyExpenseSettlementService(
+      payrollExpenseService,
+      welfareExpenseService,
     );
     service = OfflineSettlementService(
       autoCodeProductionService,
-      EconomyExpenseSettlementService(
-        payrollExpenseService,
-        welfareExpenseService,
-      ),
+      economyExpenseSettlementService,
       now: () => now,
     );
   }
 
   late final InMemoryGameSessionRepository session;
+  late final AutoCodeProductionService autoCodeProductionService;
+  late final PayrollExpenseService payrollExpenseService;
+  late final WelfareExpenseService welfareExpenseService;
+  late final EconomyExpenseSettlementService economyExpenseSettlementService;
   late final OfflineSettlementService service;
 
   void dispose() {
+    autoCodeProductionService.dispose();
+    economyExpenseSettlementService.dispose();
+    payrollExpenseService.dispose();
+    welfareExpenseService.dispose();
     session.dispose();
   }
 }
@@ -195,6 +338,39 @@ final _projects = <Project>[
     rewardMoney: 300,
   ),
 ];
+
+final _smallProduct = ProductProject(
+  id: 'small_product',
+  name: '작은 개발 프로젝트',
+  description: '',
+  grade: ProjectGrade.d,
+  requiredCode: 10,
+  incomePerSecond: 10,
+  maintenanceCodePerSecond: 1,
+  requiredParts: const {DeveloperPart.web: 1},
+);
+
+final _longOutsource = OutsourceProject(
+  id: 'long_outsource',
+  name: '장기 외주',
+  description: '',
+  grade: ProjectGrade.d,
+  requiredCode: 1000,
+  difficulty: ProjectDifficulty.beginner,
+  rewardMoney: 100,
+);
+
+final _codeBoostWelfare = WelfareItem(
+  id: 'code_boost',
+  name: '코드 생산 복지',
+  description: '',
+  purchaseCost: 100,
+  welfareScore: 10,
+  upkeepCostPerSecond: 2,
+  effects: [
+    WelfareEffect(type: WelfareEffectType.developerCodePercent, value: 100),
+  ],
+);
 
 final class _FakeDeveloperRepository implements DeveloperRepository {
   const _FakeDeveloperRepository(this.developers);
