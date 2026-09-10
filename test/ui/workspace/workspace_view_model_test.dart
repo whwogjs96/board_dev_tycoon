@@ -39,9 +39,9 @@ void main() {
       expect(flow.maintenanceLabel, '5/5/s');
       expect(flow.projectInputLabel, '7/s');
       expect(flow.incomeLabel, '+25/s');
-      expect(flow.payrollExpenseLabel, '-3/s');
+      expect(flow.payrollExpenseLabel, '-3.8/s');
       expect(flow.welfareExpenseLabel, '-2/s');
-      expect(flow.netIncomeLabel, '+20/s');
+      expect(flow.netIncomeLabel, '+19.2/s');
       expect(flow.statusLabel, '안정');
       expect(flow.isStable, isTrue);
 
@@ -64,9 +64,9 @@ void main() {
       expect(flow.maintenanceLabel, '5/10/s');
       expect(flow.projectInputLabel, '0/s');
       expect(flow.incomeLabel, '+20/s');
-      expect(flow.payrollExpenseLabel, '-1/s');
+      expect(flow.payrollExpenseLabel, '-1.8/s');
       expect(flow.welfareExpenseLabel, '-0/s');
-      expect(flow.netIncomeLabel, '+19/s');
+      expect(flow.netIncomeLabel, '+18.2/s');
       expect(flow.statusLabel, '부족 5/s');
       expect(flow.isStable, isFalse);
 

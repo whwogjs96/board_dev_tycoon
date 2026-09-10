@@ -69,6 +69,8 @@ void main() {
       expect(flow.potentialIncome, 50);
       expect(flow.operatingIncome, 50);
       expect(flow.payrollExpense, 2);
+      expect(flow.payrollSalary, 120);
+      expect(flow.payrollPeriodSeconds, 60);
       expect(flow.welfareExpense, 3);
       expect(flow.netIncome, 45);
     });

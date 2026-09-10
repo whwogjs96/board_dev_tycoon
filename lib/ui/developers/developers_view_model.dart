@@ -8,6 +8,7 @@ import '../../domain/models/developer_part.dart';
 import '../../domain/models/developer_trait.dart';
 import '../../domain/models/game_log_entry.dart';
 import '../../domain/models/game_session_state.dart';
+import '../../domain/models/payroll_policy.dart';
 import '../../domain/models/payroll_priority.dart';
 import '../../domain/models/welfare_effect.dart';
 import '../../domain/repositories/developer_trait_repository.dart';
@@ -19,6 +20,7 @@ import '../../domain/use_cases/developer_employment_use_cases.dart';
 import '../../domain/use_cases/generate_developer_candidates_use_case.dart';
 import '../../domain/use_cases/incentive_use_case.dart';
 import '../../domain/use_cases/repay_payroll_debt_use_case.dart';
+import '../core/formatters/average_rate_formatter.dart';
 import '../core/formatters/compact_number_formatter.dart';
 import 'developers_ui_state.dart';
 
@@ -468,8 +470,10 @@ class DevelopersViewModel extends ChangeNotifier {
           '${_formatNumber(_currentCodePerSecond(developer))} 코드/s',
       codeAdjustmentLabels: _codeAdjustmentLabels(developer),
       currentSalaryLabel: _formatNumber(currentSalary),
-      currentPayrollCostPerSecondLabel:
-          '${_formatNumber(_payrollCostPerSecond(currentSalary))}/s',
+      currentPayrollCostPerSecondLabel: formatAveragePerSecond(
+        currentSalary,
+        periodSeconds: defaultPayrollPeriodSeconds,
+      ),
       currentStressLabel: _formatNumber(_currentStress(developer)),
       welfareComparison: _welfareComparison(developer),
       hireCostLabel: _formatNumber(developer.hireCost),
@@ -731,13 +735,6 @@ class DevelopersViewModel extends ChangeNotifier {
     );
   }
 
-  int _payrollCostPerSecond(int salary) {
-    if (salary <= 0) {
-      return 0;
-    }
-    return salary ~/ _payPeriodSeconds;
-  }
-
   int _currentStress(Developer developer) {
     final stressBonus = _totalTraitEffect(
       developer,
@@ -912,8 +909,6 @@ class DevelopersViewModel extends ChangeNotifier {
   }
 
   String _formatNumber(int value) => formatCompactNumber(value);
-
-  static const int _payPeriodSeconds = 60;
 
   @override
   void dispose() {

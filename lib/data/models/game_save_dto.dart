@@ -34,6 +34,7 @@ class GameSaveDto {
     List<GameLogEntry> gameLogs = const [],
     Map<String, PayrollPriority> payrollPriorities = const {},
     Map<String, PayrollDebtState> payrollDebts = const {},
+    Map<String, int> payrollAccrualRemainders = const {},
     required this.lastSavedAt,
   }) : projectProgress = Map.unmodifiable(projectProgress),
        outsourceCompletionCounts = Map.unmodifiable(outsourceCompletionCounts),
@@ -51,7 +52,8 @@ class GameSaveDto {
        activeEvents = Map.unmodifiable(activeEvents),
        gameLogs = List.unmodifiable(gameLogs),
        payrollPriorities = Map.unmodifiable(payrollPriorities),
-       payrollDebts = Map.unmodifiable(payrollDebts) {
+       payrollDebts = Map.unmodifiable(payrollDebts),
+       payrollAccrualRemainders = Map.unmodifiable(payrollAccrualRemainders) {
     if (schemaVersion != currentSchemaVersion) {
       throw FormatException('지원하지 않는 저장 버전입니다: $schemaVersion');
     }
@@ -85,6 +87,7 @@ class GameSaveDto {
       gameLogs: this.gameLogs,
       payrollPriorities: this.payrollPriorities,
       payrollDebts: this.payrollDebts,
+      payrollAccrualRemainders: this.payrollAccrualRemainders,
     );
   }
 
@@ -123,6 +126,7 @@ class GameSaveDto {
       gameLogs: state.gameLogs,
       payrollPriorities: state.payrollPriorities,
       payrollDebts: state.payrollDebts,
+      payrollAccrualRemainders: state.payrollAccrualRemainders,
       lastSavedAt: savedAt.toUtc(),
     );
   }
@@ -184,6 +188,10 @@ class GameSaveDto {
         'payrollPriorities',
       ),
       payrollDebts: _readOptionalPayrollDebts(json, 'payrollDebts'),
+      payrollAccrualRemainders: _readOptionalIntMap(
+        json,
+        'payrollAccrualRemainders',
+      ),
       lastSavedAt: _readDateTime(json, 'lastSavedAt'),
     );
   }
@@ -215,6 +223,7 @@ class GameSaveDto {
   final List<GameLogEntry> gameLogs;
   final Map<String, PayrollPriority> payrollPriorities;
   final Map<String, PayrollDebtState> payrollDebts;
+  final Map<String, int> payrollAccrualRemainders;
   final DateTime lastSavedAt;
 
   Map<String, Object?> toJson() {
@@ -291,6 +300,7 @@ class GameSaveDto {
           'resignationCountdownSeconds': debt.resignationCountdownSeconds,
         }),
       ),
+      'payrollAccrualRemainders': payrollAccrualRemainders,
       'lastSavedAt': lastSavedAt.toUtc().toIso8601String(),
     };
   }
@@ -326,6 +336,7 @@ class GameSaveDto {
       gameLogs: gameLogs,
       payrollPriorities: payrollPriorities,
       payrollDebts: payrollDebts,
+      payrollAccrualRemainders: payrollAccrualRemainders,
     );
   }
 }

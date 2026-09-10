@@ -5,6 +5,7 @@ import '../models/developer.dart';
 import '../models/game_session_state.dart';
 import '../models/developer_grade.dart';
 import '../models/payroll_debt_state.dart';
+import '../models/payroll_policy.dart';
 import '../models/payroll_priority.dart';
 import '../models/welfare_effect.dart';
 import '../repositories/developer_repository.dart';
@@ -21,7 +22,7 @@ class PayrollExpenseService {
     DeveloperTraitEffectCalculator developerTraitEffectCalculator =
         const NoDeveloperTraitEffectCalculator(),
     this.tickInterval = const Duration(seconds: 1),
-    this.payPeriod = const Duration(seconds: 60),
+    this.payPeriod = defaultPayrollPeriod,
     this.resignationCountdownDuration = const Duration(seconds: 60),
   }) : _welfareEffectCalculator = welfareEffectCalculator,
        _developerTraitEffectCalculator = developerTraitEffectCalculator {
@@ -112,11 +113,11 @@ class PayrollExpenseService {
     if (_isDisposed || elapsedSeconds <= 0) {
       return 0;
     }
-    final payrollDues = await _payrollDues(
+    final accrual = await _calculatePayrollAccrual(
       state,
       elapsedSeconds: elapsedSeconds,
     );
-    return payrollDues.fold<int>(0, (sum, due) => sum + due.amount);
+    return accrual.expense;
   }
 
   Future<PayrollExpenseResult> _apply({required int elapsedSeconds}) =>
@@ -131,23 +132,13 @@ class PayrollExpenseService {
     required int elapsedSeconds,
   }) async {
     final latestState = session.currentState;
-    final payrollDues = await _payrollDues(
+    final accrual = await _calculatePayrollAccrual(
       latestState,
       elapsedSeconds: elapsedSeconds,
     );
-    final totalSalary = payrollDues.fold<int>(
-      0,
-      (sum, due) => sum + due.salary,
-    );
-    final expense = payrollDues.fold<int>(0, (sum, due) => sum + due.amount);
-    if (expense <= 0) {
-      return PayrollExpenseResult(
-        totalSalary: totalSalary,
-        expense: 0,
-        paid: 0,
-        unpaid: 0,
-      );
-    }
+    final payrollDues = accrual.dues;
+    final totalSalary = accrual.totalSalary;
+    final expense = accrual.expense;
 
     final paid = min(latestState.money, expense);
     final unpaid = expense - paid;
@@ -175,10 +166,20 @@ class PayrollExpenseService {
       payrollDebts,
       elapsedSeconds: elapsedSeconds,
     );
+    final payrollAccrualRemainders = Map<String, int>.of(accrual.nextRemainders)
+      ..removeWhere(
+        (developerId, _) =>
+            !payrollRiskResult.hiredDeveloperIds.contains(developerId),
+      );
+    final didChangeAccrualRemainders = !_sameIntMap(
+      latestState.payrollAccrualRemainders,
+      payrollAccrualRemainders,
+    );
 
     if (paid > 0 ||
         debtIncreases.isNotEmpty ||
-        payrollRiskResult.didChangeState) {
+        payrollRiskResult.didChangeState ||
+        didChangeAccrualRemainders) {
       session.save(
         latestState.copyWith(
           money: latestState.money - paid,
@@ -186,6 +187,7 @@ class PayrollExpenseService {
           hiredDevelopers: payrollRiskResult.hiredDevelopers,
           payrollPriorities: payrollRiskResult.payrollPriorities,
           payrollDebts: payrollRiskResult.payrollDebts,
+          payrollAccrualRemainders: payrollAccrualRemainders,
         ),
       );
     }
@@ -200,29 +202,41 @@ class PayrollExpenseService {
     );
   }
 
-  Future<List<_PayrollDue>> _payrollDues(
+  Future<_PayrollAccrualCalculation> _calculatePayrollAccrual(
     GameSessionState state, {
     required int elapsedSeconds,
   }) async {
-    final result = <_PayrollDue>[];
+    final dues = <_PayrollDue>[];
+    final nextRemainders = <String, int>{};
+    final payPeriodSeconds = payPeriod.inSeconds;
 
     for (final developerId in state.hiredDeveloperIds) {
+      final previousRemainder =
+          state.payrollAccrualRemainders[developerId] ?? 0;
       final developer =
           state.hiredDevelopers[developerId] ??
           await _developerRepository.getDeveloperById(developerId);
       if (developer == null) {
+        if (previousRemainder > 0) {
+          nextRemainders[developerId] = previousRemainder;
+        }
         continue;
       }
       final salary = await _developerTraitEffectCalculator.salaryFor(developer);
-      final amount = salary * elapsedSeconds ~/ payPeriod.inSeconds;
-      if (amount <= 0) {
-        continue;
+      final numerator = previousRemainder + salary * elapsedSeconds;
+      final amount = numerator ~/ payPeriodSeconds;
+      final remainder = numerator % payPeriodSeconds;
+      if (remainder > 0) {
+        nextRemainders[developerId] = remainder;
       }
-      result.add(
+      dues.add(
         _PayrollDue(developer: developer, salary: salary, amount: amount),
       );
     }
-    return result;
+    return _PayrollAccrualCalculation(
+      dues: List.unmodifiable(dues),
+      nextRemainders: Map.unmodifiable(nextRemainders),
+    );
   }
 
   Map<String, int> _allocateUnpaid(
@@ -495,6 +509,19 @@ final class _PayrollDue {
   final int amount;
 }
 
+final class _PayrollAccrualCalculation {
+  const _PayrollAccrualCalculation({
+    required this.dues,
+    required this.nextRemainders,
+  });
+
+  final List<_PayrollDue> dues;
+  final Map<String, int> nextRemainders;
+
+  int get totalSalary => dues.fold<int>(0, (sum, due) => sum + due.salary);
+  int get expense => dues.fold<int>(0, (sum, due) => sum + due.amount);
+}
+
 final class _PayrollRemainder {
   const _PayrollRemainder({required this.due, required this.remainder});
 
@@ -550,4 +577,16 @@ int _gradeRank(DeveloperGrade grade) {
     DeveloperGrade.a => 3,
     DeveloperGrade.s => 4,
   };
+}
+
+bool _sameIntMap(Map<String, int> a, Map<String, int> b) {
+  if (a.length != b.length) {
+    return false;
+  }
+  for (final entry in a.entries) {
+    if (b[entry.key] != entry.value) {
+      return false;
+    }
+  }
+  return true;
 }

@@ -164,6 +164,8 @@ class FireDeveloperUseCase {
             payrollPriorities: {...state.payrollPriorities}
               ..remove(developerId),
             payrollDebts: {...state.payrollDebts}..remove(developerId),
+            payrollAccrualRemainders: {...state.payrollAccrualRemainders}
+              ..remove(developerId),
           ),
         );
 

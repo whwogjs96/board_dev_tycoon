@@ -25,6 +25,7 @@ import '../../domain/use_cases/incentive_use_case.dart';
 import '../../domain/use_cases/welfare_activation_use_case.dart';
 import '../../domain/use_cases/welfare_purchase_use_case.dart';
 import '../../domain/use_cases/welfare_shutdown_priority_use_case.dart';
+import '../core/formatters/average_rate_formatter.dart';
 import '../core/formatters/compact_number_formatter.dart';
 import 'company_ui_state.dart';
 
@@ -277,8 +278,8 @@ class CompanyViewModel extends ChangeNotifier {
       ),
       activeEffectSummaryLabels: _activeEffectSummaryLabels(),
       equipmentSummaryEffectLabels: _activeEquipmentSummaryEffectLabels(),
-      currentNetIncome: currentNetIncome,
-      currentNetIncomeLabel: _formatSignedPerSecond(currentNetIncome),
+      currentNetIncome: currentNetIncome.wholeValue,
+      currentNetIncomeLabel: currentNetIncome.label,
       totalWelfareScoreLabel: _formatNumber(_session.welfareScore),
       totalUpkeepCostLabel: _formatNumber(_activeUpkeepCostPerSecond()),
       activeEquipmentCountLabel: _formatNumber(
@@ -350,7 +351,7 @@ class CompanyViewModel extends ChangeNotifier {
 
   Future<WelfareItemUiModel> _mapWelfareItem(
     WelfareItem item, {
-    required int currentNetIncome,
+    required _NetIncomeRate currentNetIncome,
   }) async {
     final isOwned = _session.ownedWelfareItemIds.contains(item.id);
     final isActive = _session.activeWelfareItemIds.contains(item.id);
@@ -371,9 +372,9 @@ class CompanyViewModel extends ChangeNotifier {
       purchaseCostLabel: _formatNumber(item.purchaseCost),
       welfareScoreLabel: _formatNumber(item.welfareScore),
       upkeepCostLabel: _formatNumber(item.upkeepCostPerSecond),
-      activationNetIncome: activationNetIncome,
-      activationNetIncomeLabel: _formatSignedPerSecond(activationNetIncome),
-      activationMakesDeficit: !isActive && activationNetIncome < 0,
+      activationNetIncome: activationNetIncome.wholeValue,
+      activationNetIncomeLabel: activationNetIncome.label,
+      activationMakesDeficit: !isActive && activationNetIncome.isNegative,
       effectLabels: List.unmodifiable(item.effects.map(_effectLabel)),
       activeEffectLabels: List.unmodifiable(
         isActive
@@ -495,7 +496,7 @@ class CompanyViewModel extends ChangeNotifier {
     );
   }
 
-  Future<int> _activationNetIncome(WelfareItem item) {
+  Future<_NetIncomeRate> _activationNetIncome(WelfareItem item) {
     final nextActiveWelfareItemIds = {
       ..._session.activeWelfareItemIds,
       item.id,
@@ -517,18 +518,28 @@ class CompanyViewModel extends ChangeNotifier {
     return total;
   }
 
-  Future<int> _netIncomeForState(GameSessionState state) async {
+  Future<_NetIncomeRate> _netIncomeForState(GameSessionState state) async {
     final calculator = _productionFlowCalculator;
     if (calculator != null) {
-      return (await calculator.calculate(state)).netIncome;
+      return _NetIncomeRate.fromFlow(await calculator.calculate(state));
     }
     final production = await _totalCodePerSecond(state);
     final maintenance = await _totalMaintenanceCodePerSecond(state);
     final maintainedCode = production.clamp(0, maintenance);
     final income = await _operatingIncome(state, maintainedCode, maintenance);
-    final payrollExpense = await _payrollExpensePerSecond(state);
+    final payrollSalary = await _totalPayrollSalary(state);
     final welfareExpense = _welfareExpensePerSecond(state);
-    return income - payrollExpense - welfareExpense;
+    final flow = ProductionFlowSummary(
+      producedCode: production,
+      maintenanceRequiredCode: maintenance,
+      maintainedCode: maintainedCode,
+      projectInputCode: production - maintainedCode,
+      potentialIncome: income,
+      operatingIncome: income,
+      payrollSalary: payrollSalary,
+      welfareExpense: welfareExpense,
+    );
+    return _NetIncomeRate.fromFlow(flow);
   }
 
   Future<int> _totalCodePerSecond(GameSessionState state) async {
@@ -591,12 +602,12 @@ class CompanyViewModel extends ChangeNotifier {
     return potentialIncome * maintainedCode ~/ maintenance;
   }
 
-  Future<int> _payrollExpensePerSecond(GameSessionState state) async {
+  Future<int> _totalPayrollSalary(GameSessionState state) async {
     var totalSalary = 0;
     for (final developer in await _hiredDevelopers(state)) {
       totalSalary += await _developerTraitEffectCalculator.salaryFor(developer);
     }
-    return totalSalary ~/ 60;
+    return totalSalary;
   }
 
   Future<List<Developer>> _hiredDevelopers(GameSessionState state) async {
@@ -770,11 +781,6 @@ class CompanyViewModel extends ChangeNotifier {
 
   String _formatNumber(int value) => formatCompactNumber(value);
 
-  String _formatSignedPerSecond(int value) {
-    final sign = value >= 0 ? '+' : '-';
-    return '$sign${_formatNumber(value.abs())}/s';
-  }
-
   String _formatDuration(int totalSeconds) {
     final minutes = totalSeconds ~/ 60;
     final seconds = totalSeconds % 60;
@@ -796,4 +802,28 @@ class CompanyViewModel extends ChangeNotifier {
       notifyListeners();
     }
   }
+}
+
+final class _NetIncomeRate {
+  const _NetIncomeRate({
+    required this.wholeValue,
+    required this.numerator,
+    required this.periodSeconds,
+  });
+
+  factory _NetIncomeRate.fromFlow(ProductionFlowSummary flow) {
+    return _NetIncomeRate(
+      wholeValue: flow.netIncome,
+      numerator: flow.netIncomeNumerator,
+      periodSeconds: flow.payrollPeriodSeconds,
+    );
+  }
+
+  final int wholeValue;
+  final int numerator;
+  final int periodSeconds;
+
+  bool get isNegative => numerator < 0;
+  String get label =>
+      formatSignedAveragePerSecond(numerator, periodSeconds: periodSeconds);
 }

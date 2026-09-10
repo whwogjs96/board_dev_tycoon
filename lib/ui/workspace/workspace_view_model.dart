@@ -21,6 +21,7 @@ import '../../domain/services/production_flow_calculator.dart';
 import '../../domain/services/welfare_effect_calculator.dart';
 import '../../domain/use_cases/active_event_use_cases.dart';
 import '../../domain/use_cases/write_code_use_case.dart';
+import '../core/formatters/average_rate_formatter.dart';
 import '../core/formatters/compact_number_formatter.dart';
 import 'workspace_ui_state.dart';
 
@@ -271,9 +272,13 @@ class WorkspaceViewModel extends ChangeNotifier {
           : '0/s',
       projectInputLabel: '${_formatNumber(flow.projectInputCode)}/s',
       incomeLabel: '+${_formatNumber(flow.operatingIncome)}/s',
-      payrollExpenseLabel: '-${_formatNumber(flow.payrollExpense)}/s',
+      payrollExpenseLabel:
+          '-${formatAveragePerSecond(flow.payrollSalary, periodSeconds: flow.payrollPeriodSeconds)}',
       welfareExpenseLabel: '-${_formatNumber(flow.welfareExpense)}/s',
-      netIncomeLabel: _formatSignedPerSecond(flow.netIncome),
+      netIncomeLabel: formatSignedAveragePerSecond(
+        flow.netIncomeNumerator,
+        periodSeconds: flow.payrollPeriodSeconds,
+      ),
       statusLabel: shortage > 0 ? '부족 ${_formatNumber(shortage)}/s' : '안정',
       isStable: shortage <= 0,
     );
@@ -290,7 +295,7 @@ class WorkspaceViewModel extends ChangeNotifier {
     final maintenance = await _totalMaintenanceCodePerSecond(session);
     final maintainedCode = production.clamp(0, maintenance);
     final income = await _operatingIncome(session, maintainedCode, maintenance);
-    final payrollExpense = await _payrollExpensePerSecond(session);
+    final payrollSalary = await _totalPayrollSalary(session);
     final welfareExpense = await _welfareExpensePerSecond(session);
     return ProductionFlowSummary(
       producedCode: production,
@@ -299,7 +304,7 @@ class WorkspaceViewModel extends ChangeNotifier {
       projectInputCode: production - maintainedCode,
       potentialIncome: income,
       operatingIncome: income,
-      payrollExpense: payrollExpense,
+      payrollSalary: payrollSalary,
       welfareExpense: welfareExpense,
     );
   }
@@ -438,7 +443,7 @@ class WorkspaceViewModel extends ChangeNotifier {
     return potentialIncome * maintainedCode ~/ maintenance;
   }
 
-  Future<int> _payrollExpensePerSecond(GameSessionState session) async {
+  Future<int> _totalPayrollSalary(GameSessionState session) async {
     var totalSalary = 0;
     for (final developerId in session.hiredDeveloperIds) {
       final developer =
@@ -449,7 +454,7 @@ class WorkspaceViewModel extends ChangeNotifier {
       }
       totalSalary += await _developerTraitEffectCalculator.salaryFor(developer);
     }
-    return totalSalary ~/ 60;
+    return totalSalary;
   }
 
   Future<List<Developer>> _hiredDevelopers({
@@ -480,11 +485,6 @@ class WorkspaceViewModel extends ChangeNotifier {
       }
     }
     return total;
-  }
-
-  String _formatSignedPerSecond(int value) {
-    final sign = value >= 0 ? '+' : '-';
-    return '$sign${_formatNumber(value.abs())}/s';
   }
 
   String _formatNumber(int value) => formatCompactNumber(value);

@@ -149,6 +149,35 @@ void main() {
 
       context.dispose();
     });
+
+    test('상단 상태는 나누어 떨어지지 않는 인건비와 적자를 평균값으로 표시한다', () async {
+      final fractionalDeveloper = Developer(
+        id: 'fractional_dev',
+        name: '최윤서',
+        grade: DeveloperGrade.d,
+        parts: const {DeveloperPart.web},
+        codePerSecond: 5,
+        salary: 100,
+        stress: 0,
+        hireCost: 300,
+      );
+      final context = _TestContext(developers: [fractionalDeveloper]);
+
+      context.session.save(
+        GameSessionState(
+          money: 1000,
+          hiredDevelopers: {fractionalDeveloper.id: fractionalDeveloper},
+        ),
+      );
+      await _pumpAsync();
+
+      expect(context.viewModel.payrollExpenseLabel, '-1.7/s');
+      expect(context.viewModel.netIncomeLabel, '-1.7/s');
+      expect(context.viewModel.riskType, HeaderRiskType.deficit);
+      expect(context.viewModel.riskLabel, '적자 1.7/s');
+
+      context.dispose();
+    });
   });
 }
 

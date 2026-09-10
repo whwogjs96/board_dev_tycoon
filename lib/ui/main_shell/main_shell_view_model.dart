@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../../domain/models/developer.dart';
 import '../../domain/models/game_log_entry.dart';
 import '../../domain/models/game_session_state.dart';
+import '../../domain/models/payroll_policy.dart';
 import '../../domain/models/welfare_effect.dart';
 import '../../domain/repositories/developer_repository.dart';
 import '../../domain/repositories/game_session_repository.dart';
@@ -15,6 +16,7 @@ import '../../domain/services/game_log_service.dart';
 import '../../domain/services/offline_settlement_service.dart';
 import '../../domain/services/production_flow_calculator.dart';
 import '../../domain/services/welfare_effect_calculator.dart';
+import '../core/formatters/average_rate_formatter.dart';
 import '../core/formatters/compact_number_formatter.dart';
 import 'main_shell_ui_state.dart';
 
@@ -53,9 +55,10 @@ class MainShellViewModel extends ChangeNotifier {
   late final StreamSubscription<GameSessionState> _sessionSubscription;
   int _selectedIndex = 0;
   int _money = 0;
-  int _netIncome = 0;
+  int _netIncomeNumerator = 0;
   int _welfareScore = 0;
-  int _payrollExpense = 0;
+  int _payrollSalary = 0;
+  int _payrollPeriodSeconds = defaultPayrollPeriodSeconds;
   HeaderRiskLevel _riskLevel = HeaderRiskLevel.stable;
   HeaderRiskType _riskType = HeaderRiskType.stable;
   String _riskLabel = '안정';
@@ -71,9 +74,13 @@ class MainShellViewModel extends ChangeNotifier {
 
   int get selectedIndex => _selectedIndex;
   String get moneyLabel => _formatNumber(_money);
-  String get netIncomeLabel => _formatSignedPerSecond(_netIncome);
+  String get netIncomeLabel => formatSignedAveragePerSecond(
+    _netIncomeNumerator,
+    periodSeconds: _payrollPeriodSeconds,
+  );
   String get welfareScoreLabel => _formatNumber(_welfareScore);
-  String get payrollExpenseLabel => '-${_formatNumber(_payrollExpense)}/s';
+  String get payrollExpenseLabel =>
+      '-${formatAveragePerSecond(_payrollSalary, periodSeconds: _payrollPeriodSeconds)}';
   HeaderRiskLevel get riskLevel => _riskLevel;
   HeaderRiskType get riskType => _riskType;
   String get riskLabel => _riskLabel;
@@ -144,13 +151,15 @@ class MainShellViewModel extends ChangeNotifier {
     final flow = await _productionFlow(session);
     final production = flow.producedCode;
     final maintenance = flow.maintenanceRequiredCode;
-    final payrollExpense = flow.payrollExpense;
-    final netIncome = flow.netIncome;
+    final payrollSalary = flow.payrollSalary;
+    final payrollPeriodSeconds = flow.payrollPeriodSeconds;
+    final netIncomeNumerator = flow.netIncomeNumerator;
     final risk = _riskSummary(
       session,
       production: production,
       maintenance: maintenance,
-      netIncome: netIncome,
+      netIncomeNumerator: netIncomeNumerator,
+      payrollPeriodSeconds: payrollPeriodSeconds,
     );
 
     if (_isDisposed || refreshVersion != _refreshVersion) {
@@ -158,9 +167,10 @@ class MainShellViewModel extends ChangeNotifier {
     }
     final didChange =
         _money != session.money ||
-        _netIncome != netIncome ||
+        _netIncomeNumerator != netIncomeNumerator ||
         _welfareScore != session.welfareScore ||
-        _payrollExpense != payrollExpense ||
+        _payrollSalary != payrollSalary ||
+        _payrollPeriodSeconds != payrollPeriodSeconds ||
         _riskLevel != risk.level ||
         _riskType != risk.type ||
         _riskLabel != risk.label ||
@@ -173,9 +183,10 @@ class MainShellViewModel extends ChangeNotifier {
       return;
     }
     _money = session.money;
-    _netIncome = netIncome;
+    _netIncomeNumerator = netIncomeNumerator;
     _welfareScore = session.welfareScore;
-    _payrollExpense = payrollExpense;
+    _payrollSalary = payrollSalary;
+    _payrollPeriodSeconds = payrollPeriodSeconds;
     _riskLevel = risk.level;
     _riskType = risk.type;
     _riskLabel = risk.label;
@@ -198,7 +209,7 @@ class MainShellViewModel extends ChangeNotifier {
     final maintenance = await _totalMaintenanceCodePerSecond(session);
     final maintainedCode = production.clamp(0, maintenance);
     final income = await _operatingIncome(session, maintainedCode, maintenance);
-    final payrollExpense = await _payrollExpensePerSecond(session);
+    final payrollSalary = await _totalPayrollSalary(session);
     final welfareExpense = await _welfareExpensePerSecond(session);
     return ProductionFlowSummary(
       producedCode: production,
@@ -207,7 +218,7 @@ class MainShellViewModel extends ChangeNotifier {
       projectInputCode: production - maintainedCode,
       potentialIncome: income,
       operatingIncome: income,
-      payrollExpense: payrollExpense,
+      payrollSalary: payrollSalary,
       welfareExpense: welfareExpense,
     );
   }
@@ -306,7 +317,7 @@ class MainShellViewModel extends ChangeNotifier {
     return potentialIncome * maintainedCode ~/ maintenance;
   }
 
-  Future<int> _payrollExpensePerSecond(GameSessionState session) async {
+  Future<int> _totalPayrollSalary(GameSessionState session) async {
     var totalSalary = 0;
     for (final developerId in session.hiredDeveloperIds) {
       final developer =
@@ -317,7 +328,7 @@ class MainShellViewModel extends ChangeNotifier {
       }
       totalSalary += await _developerTraitEffectCalculator.salaryFor(developer);
     }
-    return totalSalary ~/ 60;
+    return totalSalary;
   }
 
   Future<List<Developer>> _hiredDevelopers(GameSessionState session) async {
@@ -351,7 +362,8 @@ class MainShellViewModel extends ChangeNotifier {
     GameSessionState session, {
     required int production,
     required int maintenance,
-    required int netIncome,
+    required int netIncomeNumerator,
+    required int payrollPeriodSeconds,
   }) {
     final resignationRiskDebts = session.payrollDebts.values.where(
       (debt) => debt.resignationCountdownSeconds > 0,
@@ -387,11 +399,12 @@ class MainShellViewModel extends ChangeNotifier {
       );
     }
 
-    if (netIncome < 0) {
+    if (netIncomeNumerator < 0) {
       return _HeaderRiskSummary(
         level: HeaderRiskLevel.danger,
         type: HeaderRiskType.deficit,
-        label: '적자 ${_formatNumber(netIncome.abs())}/s',
+        label:
+            '적자 ${formatAveragePerSecond(netIncomeNumerator.abs(), periodSeconds: payrollPeriodSeconds)}',
         detailLabel: '자금 감소 중',
         targetTabIndex: 3,
       );
@@ -415,11 +428,6 @@ class MainShellViewModel extends ChangeNotifier {
       detailLabel: '위험 없음',
       targetTabIndex: null,
     );
-  }
-
-  String _formatSignedPerSecond(int value) {
-    final sign = value >= 0 ? '+' : '-';
-    return '$sign${_formatNumber(value.abs())}/s';
   }
 
   String _formatDuration(int seconds) {

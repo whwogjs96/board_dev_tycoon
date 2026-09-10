@@ -101,6 +101,41 @@ void main() {
       context.dispose();
     });
 
+    test('오프라인 일괄 정산과 온라인 1초 정산의 급여 총액이 같다', () async {
+      final initialState = GameSessionState(
+        money: 1000,
+        hiredDeveloperIds: const {'fractional_dev'},
+      );
+      final offline = _TestContext(
+        initialState: initialState,
+        developers: [_fractionalPayrollDeveloper],
+        now: DateTime.utc(2026, 7, 28, 12, 1),
+      );
+      final online = _TestContext(
+        initialState: initialState,
+        developers: [_fractionalPayrollDeveloper],
+        now: DateTime.utc(2026, 7, 28, 12, 1),
+      );
+
+      final offlineResult = await offline.service.settleFrom(
+        DateTime.utc(2026, 7, 28, 12),
+      );
+      var onlineExpense = 0;
+      for (var second = 0; second < 60; second += 1) {
+        onlineExpense += (await online.economyExpenseSettlementService.settle(
+          const Duration(seconds: 1),
+        )).payrollResult.expense;
+      }
+
+      expect(offlineResult.payrollExpense, 100);
+      expect(onlineExpense, offlineResult.payrollExpense);
+      expect(online.session.currentState.money, 900);
+      expect(offline.session.currentState.money, 900);
+
+      online.dispose();
+      offline.dispose();
+    });
+
     test('복귀 시 남은 인센티브 시간까지만 생산 보너스를 반영한다', () async {
       final context = _TestContext(
         initialState: GameSessionState(
@@ -326,6 +361,17 @@ final _developers = <Developer>[
     hireCost: 100,
   ),
 ];
+
+final _fractionalPayrollDeveloper = Developer(
+  id: 'fractional_dev',
+  name: '최윤서',
+  grade: DeveloperGrade.d,
+  parts: const {DeveloperPart.web},
+  codePerSecond: 5,
+  salary: 100,
+  stress: 0,
+  hireCost: 100,
+);
 
 final _projects = <Project>[
   OutsourceProject(

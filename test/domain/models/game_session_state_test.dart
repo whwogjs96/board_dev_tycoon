@@ -50,5 +50,14 @@ void main() {
         throwsArgumentError,
       );
     });
+
+    test('급여 누적 나머지는 음수일 수 없다', () {
+      expect(
+        () => GameSessionState(
+          payrollAccrualRemainders: const {'developer_1': -1},
+        ),
+        throwsArgumentError,
+      );
+    });
   });
 }

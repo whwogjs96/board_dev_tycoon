@@ -171,6 +171,149 @@ void main() {
       context.dispose();
     });
 
+    test('나누어 떨어지지 않는 월급도 1초 틱 60회 동안 전액 차감한다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          money: 1000,
+          hiredDeveloperIds: const {'fractional_dev'},
+        ),
+        developers: [_fractionalPayrollDeveloper],
+      );
+
+      var totalExpense = 0;
+      for (var second = 0; second < 60; second += 1) {
+        totalExpense += (await context.service.tick()).expense;
+      }
+
+      expect(totalExpense, 100);
+      expect(context.session.currentState.money, 900);
+      expect(context.session.currentState.payrollAccrualRemainders, isEmpty);
+
+      context.dispose();
+    });
+
+    test('1초 틱 60회와 60초 일괄 정산의 인건비가 같다', () async {
+      final online = _TestContext(
+        initialState: GameSessionState(
+          money: 1000,
+          hiredDeveloperIds: const {'fractional_dev'},
+        ),
+        developers: [_fractionalPayrollDeveloper],
+      );
+      final offline = _TestContext(
+        initialState: GameSessionState(
+          money: 1000,
+          hiredDeveloperIds: const {'fractional_dev'},
+        ),
+        developers: [_fractionalPayrollDeveloper],
+      );
+
+      var onlineExpense = 0;
+      for (var second = 0; second < 60; second += 1) {
+        onlineExpense += (await online.service.tick()).expense;
+      }
+      final offlineResult = await offline.service.settle(
+        const Duration(seconds: 60),
+      );
+
+      expect(onlineExpense, offlineResult.expense);
+      expect(online.session.currentState.money, 900);
+      expect(offline.session.currentState.money, 900);
+
+      online.dispose();
+      offline.dispose();
+    });
+
+    test('정산 시간을 나누어도 급여 누적 결과가 같다', () async {
+      final split = _TestContext(
+        initialState: GameSessionState(
+          money: 1000,
+          hiredDeveloperIds: const {'fractional_dev'},
+        ),
+        developers: [_fractionalPayrollDeveloper],
+      );
+      final once = _TestContext(
+        initialState: GameSessionState(
+          money: 1000,
+          hiredDeveloperIds: const {'fractional_dev'},
+        ),
+        developers: [_fractionalPayrollDeveloper],
+      );
+
+      var splitExpense = 0;
+      for (final seconds in [10, 20, 30]) {
+        splitExpense += (await split.service.settle(
+          Duration(seconds: seconds),
+        )).expense;
+      }
+      final onceExpense = (await once.service.settle(
+        const Duration(seconds: 60),
+      )).expense;
+
+      expect(splitExpense, onceExpense);
+      expect(split.session.currentState.payrollAccrualRemainders, isEmpty);
+      expect(once.session.currentState.payrollAccrualRemainders, isEmpty);
+
+      split.dispose();
+      once.dispose();
+    });
+
+    test('복원된 급여 누적 나머지를 다음 정산에 이어서 사용한다', () async {
+      final beforeRestart = _TestContext(
+        initialState: GameSessionState(
+          money: 1000,
+          hiredDeveloperIds: const {'fractional_dev'},
+        ),
+        developers: [_fractionalPayrollDeveloper],
+      );
+
+      final firstExpense = (await beforeRestart.service.tick()).expense;
+      final restoredState = beforeRestart.session.currentState;
+      expect(restoredState.payrollAccrualRemainders, {'fractional_dev': 40});
+      beforeRestart.dispose();
+
+      final afterRestart = _TestContext(
+        initialState: restoredState,
+        developers: [_fractionalPayrollDeveloper],
+      );
+      final remainingExpense = (await afterRestart.service.settle(
+        const Duration(seconds: 59),
+      )).expense;
+
+      expect(firstExpense + remainingExpense, 100);
+      expect(afterRestart.session.currentState.money, 900);
+      expect(
+        afterRestart.session.currentState.payrollAccrualRemainders,
+        isEmpty,
+      );
+
+      afterRestart.dispose();
+    });
+
+    test('특성 보정 월급의 소수 잔여분도 다음 틱으로 이월한다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          money: 1000,
+          hiredDeveloperIds: const {'fractional_dev'},
+        ),
+        developers: [_fractionalPayrollDeveloper],
+        developerTraitEffectCalculator: const _FixedDeveloperTraitCalculator(
+          salaryPercent: -15,
+        ),
+      );
+
+      var totalExpense = 0;
+      for (var second = 0; second < 60; second += 1) {
+        totalExpense += (await context.service.tick()).expense;
+      }
+
+      expect(totalExpense, 85);
+      expect(context.session.currentState.money, 915);
+      expect(context.session.currentState.payrollAccrualRemainders, isEmpty);
+
+      context.dispose();
+    });
+
     test('체불률이 200% 이상이면 퇴사 카운트다운을 시작한다', () async {
       final context = _TestContext(
         initialState: GameSessionState(
@@ -283,6 +426,7 @@ void main() {
           money: 20,
           hiredDeveloperIds: const {'web_dev'},
           payrollDebts: const {'web_dev': PayrollDebtState(unpaidAmount: 360)},
+          payrollAccrualRemainders: const {'web_dev': 40},
         ),
       );
 
@@ -291,6 +435,7 @@ void main() {
       expect(result.resignedDeveloperIds, ['web_dev']);
       expect(context.session.currentState.isDeveloperHired('web_dev'), isFalse);
       expect(context.session.currentState.payrollDebts, isEmpty);
+      expect(context.session.currentState.payrollAccrualRemainders, isEmpty);
 
       context.dispose();
     });
@@ -457,6 +602,17 @@ final _equalPriorityDevelopers = <Developer>[
     hireCost: 200,
   ),
 ];
+
+final _fractionalPayrollDeveloper = Developer(
+  id: 'fractional_dev',
+  name: '최윤서',
+  grade: DeveloperGrade.d,
+  parts: const {DeveloperPart.web},
+  codePerSecond: 4,
+  salary: 100,
+  stress: 0,
+  hireCost: 200,
+);
 
 final class _FakeDeveloperRepository implements DeveloperRepository {
   const _FakeDeveloperRepository(this.developers);

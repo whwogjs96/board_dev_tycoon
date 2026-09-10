@@ -1,5 +1,7 @@
 import 'package:board_dev_tycoon/data/repositories/in_memory_game_session_repository.dart';
 import 'package:board_dev_tycoon/domain/models/developer.dart';
+import 'package:board_dev_tycoon/domain/models/developer_grade.dart';
+import 'package:board_dev_tycoon/domain/models/developer_part.dart';
 import 'package:board_dev_tycoon/domain/models/equipment_item.dart';
 import 'package:board_dev_tycoon/domain/models/game_session_state.dart';
 import 'package:board_dev_tycoon/domain/models/project.dart';
@@ -190,6 +192,37 @@ void main() {
       );
       expect(welfare.activationNetIncome, -1);
       expect(welfare.activationNetIncomeLabel, '-1/s');
+      expect(welfare.activationMakesDeficit, isTrue);
+
+      context.dispose();
+    });
+
+    test('복지 활성화 예상 순수익에 평균 초당 인건비를 표시한다', () async {
+      final developer = Developer(
+        id: 'fractional_dev',
+        name: '최윤서',
+        grade: DeveloperGrade.d,
+        parts: const {DeveloperPart.web},
+        codePerSecond: 5,
+        salary: 100,
+        stress: 0,
+        hireCost: 300,
+      );
+      final context = _TestContext(
+        initialState: GameSessionState(
+          money: 2000,
+          hiredDevelopers: {developer.id: developer},
+          ownedWelfareItemIds: const {'coffee_machine'},
+        ),
+      );
+
+      await context.viewModel.loadCompany();
+
+      final welfare = context.viewModel.state.welfareItems.singleWhere(
+        (item) => item.id == 'coffee_machine',
+      );
+      expect(context.viewModel.state.currentNetIncomeLabel, '-1.7/s');
+      expect(welfare.activationNetIncomeLabel, '-2.7/s');
       expect(welfare.activationMakesDeficit, isTrue);
 
       context.dispose();

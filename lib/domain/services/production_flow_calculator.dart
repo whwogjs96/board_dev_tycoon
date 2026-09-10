@@ -3,6 +3,7 @@ import 'dart:math';
 import '../models/active_event_effect.dart';
 import '../models/developer.dart';
 import '../models/game_session_state.dart';
+import '../models/payroll_policy.dart';
 import '../models/project.dart';
 import '../models/welfare_effect.dart';
 import '../repositories/active_event_repository.dart';
@@ -47,7 +48,7 @@ class ProductionFlowCalculator {
       potentialIncome: potentialIncome,
       maintainedCode: maintainedCode,
     );
-    final payrollExpense = await _payrollExpensePerSecond(hiredDevelopers);
+    final payrollSalary = await _totalPayrollSalary(hiredDevelopers);
     final welfareExpense = await welfareExpensePerSecond(state);
 
     return ProductionFlowSummary(
@@ -57,7 +58,7 @@ class ProductionFlowCalculator {
       projectInputCode: production - maintainedCode,
       potentialIncome: potentialIncome,
       operatingIncome: operatingIncome,
-      payrollExpense: payrollExpense,
+      payrollSalary: payrollSalary,
       welfareExpense: welfareExpense,
     );
   }
@@ -190,12 +191,12 @@ class ProductionFlowCalculator {
     return applyPercentBonus(potentialIncome, incomeBonusPercent);
   }
 
-  Future<int> _payrollExpensePerSecond(List<Developer> hiredDevelopers) async {
+  Future<int> _totalPayrollSalary(List<Developer> hiredDevelopers) async {
     var totalSalary = 0;
     for (final developer in hiredDevelopers) {
       totalSalary += await _developerTraitEffectCalculator.salaryFor(developer);
     }
-    return totalSalary ~/ 60;
+    return totalSalary;
   }
 
   Future<int> _totalWelfareEffectPercent(
@@ -284,9 +285,10 @@ class ProductionFlowSummary {
     required this.projectInputCode,
     required this.potentialIncome,
     required this.operatingIncome,
-    required this.payrollExpense,
+    required this.payrollSalary,
+    this.payrollPeriodSeconds = defaultPayrollPeriodSeconds,
     required this.welfareExpense,
-  });
+  }) : assert(payrollPeriodSeconds > 0);
 
   const ProductionFlowSummary.empty()
     : producedCode = 0,
@@ -295,7 +297,8 @@ class ProductionFlowSummary {
       projectInputCode = 0,
       potentialIncome = 0,
       operatingIncome = 0,
-      payrollExpense = 0,
+      payrollSalary = 0,
+      payrollPeriodSeconds = defaultPayrollPeriodSeconds,
       welfareExpense = 0;
 
   final int producedCode;
@@ -304,11 +307,16 @@ class ProductionFlowSummary {
   final int projectInputCode;
   final int potentialIncome;
   final int operatingIncome;
-  final int payrollExpense;
+  final int payrollSalary;
+  final int payrollPeriodSeconds;
   final int welfareExpense;
 
+  int get payrollExpense => payrollSalary ~/ payrollPeriodSeconds;
   int get totalExpense => payrollExpense + welfareExpense;
-  int get netIncome => operatingIncome - totalExpense;
+  int get netIncomeNumerator =>
+      (operatingIncome - welfareExpense) * payrollPeriodSeconds - payrollSalary;
+  int get netIncome => _floorRatio(netIncomeNumerator, payrollPeriodSeconds);
+  bool get hasNegativeNetIncome => netIncomeNumerator < 0;
   int get maintenanceShortageCode => maintenanceRequiredCode - maintainedCode;
 
   int get efficiencyPercent {
@@ -327,6 +335,13 @@ class ProductionFlowSummary {
     }
     return projectRequiredCode * maintainedCode ~/ maintenanceRequiredCode;
   }
+}
+
+int _floorRatio(int numerator, int denominator) {
+  if (numerator >= 0) {
+    return numerator ~/ denominator;
+  }
+  return -((-numerator + denominator - 1) ~/ denominator);
 }
 
 class OperatingProjectFlow {

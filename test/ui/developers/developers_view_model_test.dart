@@ -241,7 +241,7 @@ void main() {
         '인센티브 +50%',
       ]);
       expect(developer.currentSalaryLabel, '6.8K');
-      expect(developer.currentPayrollCostPerSecondLabel, '113/s');
+      expect(developer.currentPayrollCostPerSecondLabel, '113.3/s');
       expect(developer.currentStressLabel, '100');
       expect(developer.payrollStatusLabel, '정상 지급 중');
       expect(developer.payrollStatusDescription, '현재 밀린 월급이 없습니다.');

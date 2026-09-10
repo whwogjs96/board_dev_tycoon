@@ -49,6 +49,7 @@ void main() {
             createdAt: DateTime.utc(2026, 7, 29, 10),
           ),
         ],
+        payrollAccrualRemainders: const {'kim_minjun': 40},
       );
       final savedAt = DateTime.utc(2026, 6, 23, 12, 30);
 
@@ -88,6 +89,7 @@ void main() {
       expect(restoredState.gameLogs.first.id, 'log_1');
       expect(restoredState.gameLogs.first.category, GameLogCategory.project);
       expect(restoredState.gameLogs.first.title, '랜딩 페이지 완료');
+      expect(restoredState.payrollAccrualRemainders, {'kim_minjun': 40});
     });
 
     test('생성형 고용 개발자 스냅샷을 저장하고 복원한다', () {
@@ -246,7 +248,8 @@ void main() {
         ..remove('activeIncentives')
         ..remove('gameLogs')
         ..remove('payrollPriorities')
-        ..remove('payrollDebts');
+        ..remove('payrollDebts')
+        ..remove('payrollAccrualRemainders');
 
       final restored = GameSaveDto.fromJson(json).toDomain();
 
@@ -268,6 +271,7 @@ void main() {
       expect(restored.gameLogs, isEmpty);
       expect(restored.payrollPriorities, isEmpty);
       expect(restored.payrollDebts, isEmpty);
+      expect(restored.payrollAccrualRemainders, isEmpty);
     });
 
     test('지원하지 않는 스키마 버전을 거부한다', () {
@@ -378,6 +382,7 @@ Map<String, Object?> _validJson() {
     'gameLogs': <Object?>[],
     'payrollPriorities': <String, Object?>{},
     'payrollDebts': <String, Object?>{},
+    'payrollAccrualRemainders': <String, Object?>{},
     'lastSavedAt': '2026-06-23T12:00:00.000Z',
   };
 }
