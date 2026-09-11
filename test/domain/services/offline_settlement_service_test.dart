@@ -189,6 +189,10 @@ void main() {
         context.session.currentState.runningProductCount('small_product'),
         1,
       );
+      expect(
+        context.session.currentState.productCompletionCount('small_product'),
+        1,
+      );
       expect(context.session.currentState.money, 125);
       expect(context.session.revision, revision + 1);
 

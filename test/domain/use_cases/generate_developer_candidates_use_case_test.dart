@@ -35,6 +35,10 @@ void main() {
 
     test('C급 프로젝트 완료 또는 복지 25 이상이면 B급까지 등장한다', () {
       final completedCProject = DeveloperCandidateGradeWeights.fromState(
+        GameSessionState(productCompletionCounts: const {'todo_saas': 1}),
+        _projects,
+      );
+      final runningWithoutCompletion = DeveloperCandidateGradeWeights.fromState(
         GameSessionState(runningProductCounts: const {'todo_saas': 1}),
         _projects,
       );
@@ -49,6 +53,7 @@ void main() {
         DeveloperGrade.b: 10,
       });
       expect(_weightMap(welfare), _weightMap(completedCProject));
+      expect(_weightMap(runningWithoutCompletion), {DeveloperGrade.d: 100});
     });
 
     test('B급 프로젝트 완료 또는 복지 60 이상이면 A급까지 등장한다', () {

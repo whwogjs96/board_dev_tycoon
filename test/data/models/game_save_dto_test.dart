@@ -22,6 +22,7 @@ void main() {
         activeProjectId: 'landing_page',
         projectProgress: const {'landing_page': 42},
         outsourceCompletionCounts: const {'landing_page': 3},
+        productCompletionCounts: const {'todo_saas': 5},
         runningProductCounts: const {'todo_saas': 2},
         hiredDeveloperIds: const {'kim_minjun', 'park_jihoon'},
         ownedWelfareItemIds: const {'coffee_machine', 'monitor_upgrade'},
@@ -66,6 +67,7 @@ void main() {
       expect(restoredState.activeProjectId, 'landing_page');
       expect(restoredState.progressFor('landing_page'), 42);
       expect(restoredState.outsourceCompletionCount('landing_page'), 3);
+      expect(restoredState.productCompletionCount('todo_saas'), 5);
       expect(restoredState.runningProductCount('todo_saas'), 2);
       expect(restoredState.hiredDeveloperIds, {'kim_minjun', 'park_jihoon'});
       expect(restoredState.ownedWelfareItemIds, {
@@ -274,6 +276,28 @@ void main() {
       expect(restored.payrollAccrualRemainders, isEmpty);
     });
 
+    test('완료 이력이 없는 이전 저장 데이터는 운영 개수를 완료 이력으로 승계한다', () {
+      final json = _validJson()
+        ..remove('productCompletionCounts')
+        ..['runningProductCounts'] = <String, Object?>{'todo_saas': 2};
+
+      final restored = GameSaveDto.fromJson(json).toDomain();
+
+      expect(restored.productCompletionCount('todo_saas'), 2);
+      expect(restored.runningProductCount('todo_saas'), 2);
+    });
+
+    test('새 저장 데이터의 명시적인 빈 완료 이력은 운영 개수로 덮어쓰지 않는다', () {
+      final json = _validJson()
+        ..['productCompletionCounts'] = <String, Object?>{}
+        ..['runningProductCounts'] = <String, Object?>{'todo_saas': 2};
+
+      final restored = GameSaveDto.fromJson(json).toDomain();
+
+      expect(restored.productCompletionCounts, isEmpty);
+      expect(restored.runningProductCount('todo_saas'), 2);
+    });
+
     test('지원하지 않는 스키마 버전을 거부한다', () {
       final json = _validJson()..['schemaVersion'] = 999;
 
@@ -338,6 +362,7 @@ void main() {
         activeProjectId: 'landing_page',
         projectProgress: progress,
         outsourceCompletionCounts: const {},
+        productCompletionCounts: const {},
         runningProductCounts: const {},
         hiredDeveloperIds: const {},
         ownedWelfareItemIds: const {'coffee_machine'},
@@ -367,6 +392,7 @@ Map<String, Object?> _validJson() {
     'activeProjectId': 'landing_page',
     'projectProgress': <String, Object?>{'landing_page': 42},
     'outsourceCompletionCounts': <String, Object?>{'landing_page': 1},
+    'productCompletionCounts': <String, Object?>{},
     'runningProductCounts': <String, Object?>{},
     'hiredDeveloperIds': <Object?>['kim_minjun'],
     'developerCandidates': <Object?>[],

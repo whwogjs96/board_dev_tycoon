@@ -96,7 +96,7 @@ final class UnlockConditionEvaluator {
   int _completedCount(GameSessionState state, Project project) {
     return switch (project) {
       OutsourceProject() => state.outsourceCompletionCount(project.id),
-      ProductProject() => state.runningProductCount(project.id),
+      ProductProject() => state.productCompletionCount(project.id),
     };
   }
 }

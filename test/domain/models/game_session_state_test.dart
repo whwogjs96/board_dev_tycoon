@@ -4,6 +4,20 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('GameSessionState', () {
+    test('개발 프로젝트의 완료 이력과 운영 개수를 별도로 저장한다', () {
+      final state = GameSessionState(
+        productCompletionCounts: const {'todo_saas': 3},
+        runningProductCounts: const {'todo_saas': 1},
+      );
+
+      expect(state.productCompletionCount('todo_saas'), 3);
+      expect(state.runningProductCount('todo_saas'), 1);
+      expect(
+        () => state.productCompletionCounts['todo_saas'] = 4,
+        throwsUnsupportedError,
+      );
+    });
+
     test('구매한 복지와 활성화된 복지를 저장한다', () {
       final state = GameSessionState(
         ownedWelfareItemIds: const {'coffee_machine', 'monitor_upgrade'},

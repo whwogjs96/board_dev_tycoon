@@ -13,6 +13,7 @@ class GameSessionState {
     this.activeProjectId,
     Map<String, int> projectProgress = const {},
     Map<String, int> outsourceCompletionCounts = const {},
+    Map<String, int> productCompletionCounts = const {},
     Map<String, int> runningProductCounts = const {},
     Set<String> hiredDeveloperIds = const {},
     Map<String, Developer> hiredDevelopers = const {},
@@ -35,6 +36,7 @@ class GameSessionState {
     Map<String, int> payrollAccrualRemainders = const {},
   }) : projectProgress = Map.unmodifiable(projectProgress),
        outsourceCompletionCounts = Map.unmodifiable(outsourceCompletionCounts),
+       productCompletionCounts = Map.unmodifiable(productCompletionCounts),
        runningProductCounts = Map.unmodifiable(runningProductCounts),
        hiredDeveloperIds = Set.unmodifiable({
          ...hiredDeveloperIds,
@@ -84,6 +86,7 @@ class GameSessionState {
       outsourceCompletionCounts,
       'outsourceCompletionCounts',
     );
+    _validatePositiveCounts(productCompletionCounts, 'productCompletionCounts');
     _validatePositiveCounts(runningProductCounts, 'runningProductCounts');
     _validateDeveloperIds(this.hiredDeveloperIds);
     _validateHiredDevelopers(this.hiredDevelopers);
@@ -125,6 +128,7 @@ class GameSessionState {
   final String? activeProjectId;
   final Map<String, int> projectProgress;
   final Map<String, int> outsourceCompletionCounts;
+  final Map<String, int> productCompletionCounts;
   final Map<String, int> runningProductCounts;
   final Set<String> hiredDeveloperIds;
   final Map<String, Developer> hiredDevelopers;
@@ -149,6 +153,8 @@ class GameSessionState {
   int progressFor(String projectId) => projectProgress[projectId] ?? 0;
   int outsourceCompletionCount(String projectId) =>
       outsourceCompletionCounts[projectId] ?? 0;
+  int productCompletionCount(String projectId) =>
+      productCompletionCounts[projectId] ?? 0;
   int runningProductCount(String projectId) =>
       runningProductCounts[projectId] ?? 0;
   bool isDeveloperHired(String developerId) =>
@@ -160,6 +166,7 @@ class GameSessionState {
     Object? activeProjectId = _notProvided,
     Map<String, int>? projectProgress,
     Map<String, int>? outsourceCompletionCounts,
+    Map<String, int>? productCompletionCounts,
     Map<String, int>? runningProductCounts,
     Set<String>? hiredDeveloperIds,
     Map<String, Developer>? hiredDevelopers,
@@ -190,6 +197,8 @@ class GameSessionState {
       projectProgress: projectProgress ?? this.projectProgress,
       outsourceCompletionCounts:
           outsourceCompletionCounts ?? this.outsourceCompletionCounts,
+      productCompletionCounts:
+          productCompletionCounts ?? this.productCompletionCounts,
       runningProductCounts: runningProductCounts ?? this.runningProductCounts,
       hiredDeveloperIds: hiredDeveloperIds ?? this.hiredDeveloperIds,
       hiredDevelopers: hiredDevelopers ?? this.hiredDevelopers,

@@ -15,6 +15,7 @@ class GameSaveDto {
     required this.activeProjectId,
     required Map<String, int> projectProgress,
     required Map<String, int> outsourceCompletionCounts,
+    required Map<String, int> productCompletionCounts,
     required Map<String, int> runningProductCounts,
     required Set<String> hiredDeveloperIds,
     Map<String, DeveloperDto> hiredDevelopers = const {},
@@ -38,6 +39,7 @@ class GameSaveDto {
     required this.lastSavedAt,
   }) : projectProgress = Map.unmodifiable(projectProgress),
        outsourceCompletionCounts = Map.unmodifiable(outsourceCompletionCounts),
+       productCompletionCounts = Map.unmodifiable(productCompletionCounts),
        runningProductCounts = Map.unmodifiable(runningProductCounts),
        hiredDeveloperIds = Set.unmodifiable(hiredDeveloperIds),
        hiredDevelopers = Map.unmodifiable(hiredDevelopers),
@@ -63,6 +65,7 @@ class GameSaveDto {
       activeProjectId: activeProjectId,
       projectProgress: this.projectProgress,
       outsourceCompletionCounts: this.outsourceCompletionCounts,
+      productCompletionCounts: this.productCompletionCounts,
       runningProductCounts: this.runningProductCounts,
       hiredDeveloperIds: this.hiredDeveloperIds,
       hiredDevelopers: this.hiredDevelopers.map(
@@ -102,6 +105,7 @@ class GameSaveDto {
       activeProjectId: state.activeProjectId,
       projectProgress: state.projectProgress,
       outsourceCompletionCounts: state.outsourceCompletionCounts,
+      productCompletionCounts: state.productCompletionCounts,
       runningProductCounts: state.runningProductCounts,
       hiredDeveloperIds: state.hiredDeveloperIds,
       hiredDevelopers: state.hiredDevelopers.map(
@@ -133,6 +137,10 @@ class GameSaveDto {
 
   factory GameSaveDto.fromJson(Map<String, Object?> json) {
     final schemaVersion = _readInt(json, 'schemaVersion');
+    final runningProductCounts = _readIntMap(json, 'runningProductCounts');
+    final productCompletionCounts = json.containsKey('productCompletionCounts')
+        ? _readIntMap(json, 'productCompletionCounts')
+        : runningProductCounts;
     return GameSaveDto(
       schemaVersion: schemaVersion,
       money: _readInt(json, 'money'),
@@ -140,7 +148,8 @@ class GameSaveDto {
       activeProjectId: _readNullableString(json, 'activeProjectId'),
       projectProgress: _readIntMap(json, 'projectProgress'),
       outsourceCompletionCounts: _readIntMap(json, 'outsourceCompletionCounts'),
-      runningProductCounts: _readIntMap(json, 'runningProductCounts'),
+      productCompletionCounts: productCompletionCounts,
+      runningProductCounts: runningProductCounts,
       hiredDeveloperIds: _readOptionalStringSet(json, 'hiredDeveloperIds'),
       hiredDevelopers: _readOptionalDeveloperMap(json, 'hiredDevelopers'),
       developerCandidates: _readOptionalDeveloperList(
@@ -204,6 +213,7 @@ class GameSaveDto {
   final String? activeProjectId;
   final Map<String, int> projectProgress;
   final Map<String, int> outsourceCompletionCounts;
+  final Map<String, int> productCompletionCounts;
   final Map<String, int> runningProductCounts;
   final Set<String> hiredDeveloperIds;
   final Map<String, DeveloperDto> hiredDevelopers;
@@ -234,6 +244,7 @@ class GameSaveDto {
       'activeProjectId': activeProjectId,
       'projectProgress': projectProgress,
       'outsourceCompletionCounts': outsourceCompletionCounts,
+      'productCompletionCounts': productCompletionCounts,
       'runningProductCounts': runningProductCounts,
       'hiredDeveloperIds': hiredDeveloperIds.toList(growable: false),
       'hiredDevelopers': hiredDevelopers.map(
@@ -312,6 +323,7 @@ class GameSaveDto {
       activeProjectId: activeProjectId,
       projectProgress: projectProgress,
       outsourceCompletionCounts: outsourceCompletionCounts,
+      productCompletionCounts: productCompletionCounts,
       runningProductCounts: runningProductCounts,
       hiredDeveloperIds: hiredDeveloperIds,
       hiredDevelopers: hiredDevelopers.map(

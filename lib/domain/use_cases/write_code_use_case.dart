@@ -96,6 +96,9 @@ class WriteCodeUseCase {
     final outsourceCompletionCounts = Map<String, int>.of(
       latestState.outsourceCompletionCounts,
     );
+    final productCompletionCounts = Map<String, int>.of(
+      latestState.productCompletionCounts,
+    );
     final runningProductCounts = Map<String, int>.of(
       latestState.runningProductCounts,
     );
@@ -110,6 +113,11 @@ class WriteCodeUseCase {
           ifAbsent: () => 1,
         );
       case ProductProject():
+        productCompletionCounts.update(
+          project.id,
+          (count) => count + 1,
+          ifAbsent: () => 1,
+        );
         runningProductCounts.update(
           project.id,
           (count) => count + 1,
@@ -124,6 +132,7 @@ class WriteCodeUseCase {
         activeProjectId: null,
         projectProgress: progress,
         outsourceCompletionCounts: outsourceCompletionCounts,
+        productCompletionCounts: productCompletionCounts,
         runningProductCounts: runningProductCounts,
       ),
     );

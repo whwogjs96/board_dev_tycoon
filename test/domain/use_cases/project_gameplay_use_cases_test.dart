@@ -226,6 +226,10 @@ void main() {
 
       expect(result.status, WriteCodeStatus.completed);
       expect(context.session.currentState.runningProductCount('todo_saas'), 1);
+      expect(
+        context.session.currentState.productCompletionCount('todo_saas'),
+        1,
+      );
       expect(context.session.currentState.money, 0);
 
       context.dispose();
@@ -256,11 +260,12 @@ void main() {
       context.dispose();
     });
 
-    test('같은 개발 프로젝트를 완료하면 운영 개수가 누적된다', () async {
+    test('같은 개발 프로젝트를 완료하면 완료 이력과 운영 개수가 누적된다', () async {
       final context = _TestContext(
         initialState: GameSessionState(
           activeProjectId: 'todo_saas',
           projectProgress: const {'todo_saas': 1499},
+          productCompletionCounts: const {'todo_saas': 1},
           runningProductCounts: const {'todo_saas': 1},
         ),
       );
@@ -268,6 +273,10 @@ void main() {
       await context.writeCode.execute();
 
       expect(context.session.currentState.runningProductCount('todo_saas'), 2);
+      expect(
+        context.session.currentState.productCompletionCount('todo_saas'),
+        2,
+      );
 
       context.dispose();
     });
@@ -277,6 +286,7 @@ void main() {
     test('운영 중인 개발 프로젝트를 1개 종료한다', () async {
       final context = _TestContext(
         initialState: GameSessionState(
+          productCompletionCounts: const {'todo_saas': 2},
           runningProductCounts: const {'todo_saas': 2},
         ),
       );
@@ -287,13 +297,18 @@ void main() {
 
       expect(result.status, TerminateOperatingProjectStatus.terminated);
       expect(context.session.currentState.runningProductCount('todo_saas'), 1);
+      expect(
+        context.session.currentState.productCompletionCount('todo_saas'),
+        2,
+      );
 
       context.dispose();
     });
 
-    test('마지막 운영 프로젝트를 종료하면 운영 목록에서 제거한다', () async {
+    test('마지막 운영 프로젝트를 종료해도 완료 이력은 유지한다', () async {
       final context = _TestContext(
         initialState: GameSessionState(
+          productCompletionCounts: const {'todo_saas': 1},
           runningProductCounts: const {'todo_saas': 1},
         ),
       );
@@ -301,6 +316,10 @@ void main() {
       await context.terminateOperatingProject.execute('todo_saas');
 
       expect(context.session.currentState.runningProductCounts, isEmpty);
+      expect(
+        context.session.currentState.productCompletionCount('todo_saas'),
+        1,
+      );
 
       context.dispose();
     });

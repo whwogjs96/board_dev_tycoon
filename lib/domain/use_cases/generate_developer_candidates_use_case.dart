@@ -493,7 +493,7 @@ class DeveloperCandidateGradeWeights {
     for (final project in projects) {
       final completedCount = switch (project) {
         OutsourceProject() => state.outsourceCompletionCount(project.id),
-        ProductProject() => state.runningProductCount(project.id),
+        ProductProject() => state.productCompletionCount(project.id),
       };
       if (project.grade == grade && completedCount > 0) {
         return true;

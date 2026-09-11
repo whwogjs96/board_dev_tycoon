@@ -173,6 +173,10 @@ class OfflineSettlementService implements OfflineSettlementRunner {
     return before.activeProjectId != after.activeProjectId ||
         !_sameMap(before.runningProductCounts, after.runningProductCounts) ||
         !_sameMap(
+          before.productCompletionCounts,
+          after.productCompletionCounts,
+        ) ||
+        !_sameMap(
           before.outsourceCompletionCounts,
           after.outsourceCompletionCounts,
         ) ||

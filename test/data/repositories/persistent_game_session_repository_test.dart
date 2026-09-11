@@ -145,6 +145,7 @@ void main() {
             activeProjectId: 'internal_admin_page',
             projectProgress: const {'internal_admin_page': 80},
             outsourceCompletionCounts: const {'landing_page': 2},
+            productCompletionCounts: const {'todo_saas': 5},
             runningProductCounts: const {'todo_saas': 3},
             hiredDeveloperIds: const {'kim_minjun'},
           ),
@@ -165,6 +166,7 @@ void main() {
       expect(restored.activeProjectId, 'internal_admin_page');
       expect(restored.progressFor('internal_admin_page'), 80);
       expect(restored.outsourceCompletionCount('landing_page'), 2);
+      expect(restored.productCompletionCount('todo_saas'), 5);
       expect(restored.runningProductCount('todo_saas'), 3);
       expect(restored.hiredDeveloperIds, {'kim_minjun'});
       expect(context.repository.lastRestoredSavedAt, DateTime.utc(2026, 6, 23));

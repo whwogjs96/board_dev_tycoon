@@ -35,6 +35,9 @@ void main() {
 
       final bGrade = await evaluator.evaluate(const [
         'unlock_b_grade',
+      ], GameSessionState(productCompletionCounts: const {'todo_saas': 1}));
+      final runningWithoutCompletion = await evaluator.evaluate(const [
+        'unlock_b_grade',
       ], GameSessionState(runningProductCounts: const {'todo_saas': 1}));
       final aGrade = await evaluator.evaluate(const [
         'unlock_a_grade',
@@ -46,11 +49,12 @@ void main() {
         const ['unlock_s_grade'],
         GameSessionState(
           welfareScore: 100,
-          runningProductCounts: const {'enterprise_tool': 1},
+          productCompletionCounts: const {'enterprise_tool': 1},
         ),
       );
 
       expect(bGrade.isUnlocked, isTrue);
+      expect(runningWithoutCompletion.isUnlocked, isFalse);
       expect(aGrade.isUnlocked, isTrue);
       expect(sGradeLocked.isUnlocked, isFalse);
       expect(sGradeUnlocked.isUnlocked, isTrue);
