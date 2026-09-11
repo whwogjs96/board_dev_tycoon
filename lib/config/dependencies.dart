@@ -140,7 +140,11 @@ class AppDependencies {
       gameSessionRepository,
     );
     grantIncentiveUseCase = GrantIncentiveUseCase(gameSessionRepository);
-    repayPayrollDebtUseCase = RepayPayrollDebtUseCase(gameSessionRepository);
+    repayPayrollDebtUseCase = RepayPayrollDebtUseCase(
+      gameSessionRepository,
+      developerRepository,
+      developerTraitEffectCalculator: developerTraitEffectCalculator,
+    );
     purchaseWelfareUseCase = PurchaseWelfareUseCase(
       welfareRepository,
       gameSessionRepository,

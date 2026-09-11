@@ -274,8 +274,8 @@ class DevelopersViewModel extends ChangeNotifier {
     _setNotice('체불 우선순위를 변경했습니다.');
   }
 
-  RepayPayrollDebtResult repayPayrollDebt(String developerId) {
-    final result = _repayPayrollDebtUseCase.execute(developerId);
+  Future<RepayPayrollDebtResult> repayPayrollDebt(String developerId) async {
+    final result = await _repayPayrollDebtUseCase.execute(developerId);
     final message = switch (result.status) {
       RepayPayrollDebtStatus.paid =>
         '밀린 월급 ${_formatNumber(result.paidAmount)}원을 지급했습니다.',

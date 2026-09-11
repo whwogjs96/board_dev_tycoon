@@ -435,7 +435,7 @@ void main() {
         '밀린 월급 지급으로 체불을 줄일 수 있습니다.',
       );
 
-      final result = viewModel.repayPayrollDebt(hiredDeveloper.id);
+      final result = await viewModel.repayPayrollDebt(hiredDeveloper.id);
 
       expect(result.status, RepayPayrollDebtStatus.paid);
       expect(result.paidAmount, 30);
@@ -455,7 +455,7 @@ void main() {
           hiredDevelopers: {hiredDeveloper.id: hiredDeveloper},
           payrollDebts: {
             hiredDeveloper.id: const PayrollDebtState(
-              unpaidAmount: 210,
+              unpaidAmount: 180,
               resignationCountdownSeconds: 30,
             ),
           },
@@ -467,7 +467,7 @@ void main() {
       final viewModel = context.viewModel;
 
       await viewModel.loadDevelopers();
-      final result = viewModel.repayPayrollDebt(hiredDeveloper.id);
+      final result = await viewModel.repayPayrollDebt(hiredDeveloper.id);
 
       expect(result.status, RepayPayrollDebtStatus.paid);
       expect(result.paidAmount, 20);
@@ -477,7 +477,7 @@ void main() {
             .currentState
             .payrollDebts[hiredDeveloper.id]
             ?.unpaidAmount,
-        190,
+        160,
       );
       expect(
         context
@@ -564,7 +564,13 @@ final class _TestContext {
       ),
       FireDeveloperUseCase(session),
       RefreshDeveloperCandidatesUseCase(session),
-      RepayPayrollDebtUseCase(session),
+      RepayPayrollDebtUseCase(
+        session,
+        developerRepository,
+        developerTraitEffectCalculator: ActiveDeveloperTraitEffectCalculator(
+          _FakeDeveloperTraitRepository(_traits),
+        ),
+      ),
       session,
       developerTraitRepository: _FakeDeveloperTraitRepository(_traits),
       developerRepository: developerRepository,

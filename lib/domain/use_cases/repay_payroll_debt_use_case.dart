@@ -1,5 +1,7 @@
 import '../models/payroll_debt_state.dart';
+import '../repositories/developer_repository.dart';
 import '../repositories/game_session_repository.dart';
+import '../services/developer_trait_effect_calculator.dart';
 
 enum RepayPayrollDebtStatus { paid, noDebt, notEnoughMoney }
 
@@ -18,12 +20,19 @@ class RepayPayrollDebtResult {
 }
 
 class RepayPayrollDebtUseCase {
-  const RepayPayrollDebtUseCase(this._gameSessionRepository);
+  const RepayPayrollDebtUseCase(
+    this._gameSessionRepository,
+    this._developerRepository, {
+    DeveloperTraitEffectCalculator developerTraitEffectCalculator =
+        const NoDeveloperTraitEffectCalculator(),
+  }) : _developerTraitEffectCalculator = developerTraitEffectCalculator;
 
   final GameSessionRepository _gameSessionRepository;
+  final DeveloperRepository _developerRepository;
+  final DeveloperTraitEffectCalculator _developerTraitEffectCalculator;
 
-  RepayPayrollDebtResult execute(String developerId) =>
-      _gameSessionRepository.transactSync((session) {
+  Future<RepayPayrollDebtResult> execute(String developerId) =>
+      _gameSessionRepository.transact((session) async {
         final state = session.currentState;
         final debt = state.payrollDebts[developerId];
         if (debt == null || debt.unpaidAmount <= 0) {
@@ -46,7 +55,12 @@ class RepayPayrollDebtUseCase {
         if (remainingDebt <= 0) {
           debts.remove(developerId);
         } else {
-          final salary = state.hiredDevelopers[developerId]?.salary ?? 0;
+          final developer =
+              state.hiredDevelopers[developerId] ??
+              await _developerRepository.getDeveloperById(developerId);
+          final salary = developer == null
+              ? 0
+              : await _developerTraitEffectCalculator.salaryFor(developer);
           final countdownSeconds =
               _isBelowResignationRisk(remainingDebt, salary)
               ? 0

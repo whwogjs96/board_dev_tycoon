@@ -65,6 +65,13 @@ void main() {
       catalog,
     ),
   );
+  RepayPayrollDebtUseCase repayPayrollDebt() => RepayPayrollDebtUseCase(
+    session,
+    catalog,
+    developerTraitEffectCalculator: ActiveDeveloperTraitEffectCalculator(
+      catalog,
+    ),
+  );
 
   test('새로고침 재계산은 비용을 한 번만 차감하고 실패하면 원본을 보존한다', () async {
     final generator = GenerateDeveloperCandidatesUseCase(
@@ -185,12 +192,35 @@ void main() {
     final service = payroll();
     final pending = service.tick();
     await gate.entered.future;
-    RepayPayrollDebtUseCase(session).execute(_developer.id);
+    await repayPayrollDebt().execute(_developer.id);
     gate.release.complete();
     await pending;
     expect(session.currentState.payrollDebts, isEmpty);
     expect(session.currentState.money, 898);
     service.dispose();
+  });
+
+  test('체불 상환 계산 중 들어온 수익을 보존한다', () async {
+    session.save(
+      GameSessionState(
+        money: 50,
+        hiredDevelopers: {_developer.id: _developer},
+        payrollDebts: {
+          _developer.id: const PayrollDebtState(unpaidAmount: 100),
+        },
+      ),
+    );
+    final gate = catalog.pause('traits');
+    final pending = repayPayrollDebt().execute(_developer.id);
+    await gate.entered.future;
+    session.save(session.currentState.copyWith(money: 150));
+    gate.release.complete();
+
+    final result = await pending;
+
+    expect(result.paidAmount, 100);
+    expect(session.currentState.money, 50);
+    expect(session.currentState.payrollDebts, isEmpty);
   });
 
   test('복지 중단 뒤 급여 계산 중 충돌하면 비용과 알림 모두 재계산한다', () async {

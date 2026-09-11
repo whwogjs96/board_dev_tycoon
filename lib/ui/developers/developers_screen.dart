@@ -177,8 +177,11 @@ class _DevelopersScreenState extends State<DevelopersScreen> {
     ).showSnackBar(SnackBar(content: Text(message)));
   }
 
-  void _repayPayrollDebt(DeveloperListItemUiModel developer) {
-    widget.viewModel.repayPayrollDebt(developer.id);
+  Future<void> _repayPayrollDebt(DeveloperListItemUiModel developer) async {
+    await widget.viewModel.repayPayrollDebt(developer.id);
+    if (!mounted) {
+      return;
+    }
     final message = widget.viewModel.state.noticeMessage ?? '밀린 월급을 지급했습니다.';
     ScaffoldMessenger.of(
       context,
