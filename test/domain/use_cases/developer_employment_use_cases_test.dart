@@ -203,6 +203,10 @@ void main() {
             'park_jihoon': PayrollDebtState(unpaidAmount: 20),
           },
           payrollAccrualRemainders: const {'kim_minjun': 40, 'park_jihoon': 20},
+          payrollDebtReductionRemainders: const {
+            'kim_minjun': 75,
+            'park_jihoon': 25,
+          },
         ),
       );
 
@@ -223,6 +227,9 @@ void main() {
       });
       expect(context.session.currentState.payrollAccrualRemainders, {
         'park_jihoon': 20,
+      });
+      expect(context.session.currentState.payrollDebtReductionRemainders, {
+        'park_jihoon': 25,
       });
 
       context.dispose();

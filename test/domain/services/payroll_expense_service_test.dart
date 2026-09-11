@@ -121,6 +121,75 @@ void main() {
         'beta_dev': 1,
         'gamma_dev': 1,
       });
+      expect(context.session.currentState.payrollDebtReductionRemainders, {
+        'gamma_dev': 50,
+      });
+
+      context.dispose();
+    });
+
+    test('체불 속도 감소 효과는 정산 시간을 나눠도 같은 체불액을 만든다', () async {
+      const welfareEffectCalculator = _FixedWelfareEffectCalculator({
+        WelfareEffectType.payrollDebtSpeedPercent: 50,
+      });
+      final online = _TestContext(
+        initialState: GameSessionState(hiredDeveloperIds: const {'server_dev'}),
+        welfareEffectCalculator: welfareEffectCalculator,
+      );
+      final offline = _TestContext(
+        initialState: GameSessionState(hiredDeveloperIds: const {'server_dev'}),
+        welfareEffectCalculator: welfareEffectCalculator,
+      );
+
+      for (var second = 0; second < 60; second += 1) {
+        await online.service.tick();
+      }
+      await offline.service.settle(const Duration(seconds: 60));
+
+      expect(
+        online.session.currentState.payrollDebts['server_dev']?.unpaidAmount,
+        30,
+      );
+      expect(
+        offline.session.currentState.payrollDebts['server_dev']?.unpaidAmount,
+        30,
+      );
+      expect(
+        online.session.currentState.payrollDebtReductionRemainders,
+        isEmpty,
+      );
+      expect(
+        offline.session.currentState.payrollDebtReductionRemainders,
+        isEmpty,
+      );
+
+      online.dispose();
+      offline.dispose();
+    });
+
+    test('복원된 체불 감면 나머지를 다음 정산에 이어서 사용한다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          hiredDeveloperIds: const {'server_dev'},
+          payrollDebts: const {'server_dev': PayrollDebtState(unpaidAmount: 1)},
+          payrollDebtReductionRemainders: const {'server_dev': 50},
+        ),
+        welfareEffectCalculator: const _FixedWelfareEffectCalculator({
+          WelfareEffectType.payrollDebtSpeedPercent: 50,
+        }),
+      );
+
+      final result = await context.service.tick();
+
+      expect(result.debtIncreases, isEmpty);
+      expect(
+        context.session.currentState.payrollDebts['server_dev']?.unpaidAmount,
+        1,
+      );
+      expect(
+        context.session.currentState.payrollDebtReductionRemainders,
+        isEmpty,
+      );
 
       context.dispose();
     });
@@ -427,6 +496,7 @@ void main() {
           hiredDeveloperIds: const {'web_dev'},
           payrollDebts: const {'web_dev': PayrollDebtState(unpaidAmount: 360)},
           payrollAccrualRemainders: const {'web_dev': 40},
+          payrollDebtReductionRemainders: const {'web_dev': 50},
         ),
       );
 
@@ -436,6 +506,10 @@ void main() {
       expect(context.session.currentState.isDeveloperHired('web_dev'), isFalse);
       expect(context.session.currentState.payrollDebts, isEmpty);
       expect(context.session.currentState.payrollAccrualRemainders, isEmpty);
+      expect(
+        context.session.currentState.payrollDebtReductionRemainders,
+        isEmpty,
+      );
 
       context.dispose();
     });

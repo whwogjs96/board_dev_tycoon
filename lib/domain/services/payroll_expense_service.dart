@@ -145,13 +145,15 @@ class PayrollExpenseService {
     final payrollDebts = Map<String, PayrollDebtState>.of(
       latestState.payrollDebts,
     );
-    final debtIncreases = _applyPayrollDebtSpeedReduction(
+    final debtIncreaseCalculation = _calculatePayrollDebtIncreases(
       _allocateUnpaid(payrollDues, unpaid, latestState.payrollPriorities),
+      latestState.payrollDebtReductionRemainders,
       await _welfareEffectCalculator.percentFor(
         WelfareEffectType.payrollDebtSpeedPercent,
         latestState,
       ),
     );
+    final debtIncreases = debtIncreaseCalculation.debtIncreases;
     for (final entry in debtIncreases.entries) {
       final currentDebt = payrollDebts[entry.key];
       payrollDebts[entry.key] = PayrollDebtState(
@@ -171,15 +173,26 @@ class PayrollExpenseService {
         (developerId, _) =>
             !payrollRiskResult.hiredDeveloperIds.contains(developerId),
       );
+    final payrollDebtReductionRemainders =
+        Map<String, int>.of(debtIncreaseCalculation.nextRemainders)
+          ..removeWhere(
+            (developerId, _) =>
+                !payrollRiskResult.hiredDeveloperIds.contains(developerId),
+          );
     final didChangeAccrualRemainders = !_sameIntMap(
       latestState.payrollAccrualRemainders,
       payrollAccrualRemainders,
+    );
+    final didChangeDebtReductionRemainders = !_sameIntMap(
+      latestState.payrollDebtReductionRemainders,
+      payrollDebtReductionRemainders,
     );
 
     if (paid > 0 ||
         debtIncreases.isNotEmpty ||
         payrollRiskResult.didChangeState ||
-        didChangeAccrualRemainders) {
+        didChangeAccrualRemainders ||
+        didChangeDebtReductionRemainders) {
       session.save(
         latestState.copyWith(
           money: latestState.money - paid,
@@ -188,6 +201,7 @@ class PayrollExpenseService {
           payrollPriorities: payrollRiskResult.payrollPriorities,
           payrollDebts: payrollRiskResult.payrollDebts,
           payrollAccrualRemainders: payrollAccrualRemainders,
+          payrollDebtReductionRemainders: payrollDebtReductionRemainders,
         ),
       );
     }
@@ -326,21 +340,33 @@ class PayrollExpenseService {
     return Map.unmodifiable(allocations);
   }
 
-  Map<String, int> _applyPayrollDebtSpeedReduction(
+  _PayrollDebtIncreaseCalculation _calculatePayrollDebtIncreases(
     Map<String, int> debtIncreases,
+    Map<String, int> currentRemainders,
     int reductionPercent,
   ) {
-    if (debtIncreases.isEmpty || reductionPercent <= 0) {
-      return debtIncreases;
-    }
+    final nextRemainders = Map<String, int>.of(currentRemainders);
+    final clampedPercent = reductionPercent.clamp(0, 100);
     final reduced = <String, int>{};
     for (final entry in debtIncreases.entries) {
-      final amount = applyPercentReduction(entry.value, reductionPercent);
+      final reductionNumerator =
+          (nextRemainders[entry.key] ?? 0) + entry.value * clampedPercent;
+      final reduction = reductionNumerator ~/ 100;
+      final remainder = reductionNumerator % 100;
+      final amount = entry.value - reduction;
       if (amount > 0) {
         reduced[entry.key] = amount;
       }
+      if (remainder > 0) {
+        nextRemainders[entry.key] = remainder;
+      } else {
+        nextRemainders.remove(entry.key);
+      }
     }
-    return Map.unmodifiable(reduced);
+    return _PayrollDebtIncreaseCalculation(
+      debtIncreases: Map.unmodifiable(reduced),
+      nextRemainders: Map.unmodifiable(nextRemainders),
+    );
   }
 
   Future<_PayrollDebtRiskResult> _applyPayrollDebtRisk(
@@ -520,6 +546,16 @@ final class _PayrollAccrualCalculation {
 
   int get totalSalary => dues.fold<int>(0, (sum, due) => sum + due.salary);
   int get expense => dues.fold<int>(0, (sum, due) => sum + due.amount);
+}
+
+final class _PayrollDebtIncreaseCalculation {
+  const _PayrollDebtIncreaseCalculation({
+    required this.debtIncreases,
+    required this.nextRemainders,
+  });
+
+  final Map<String, int> debtIncreases;
+  final Map<String, int> nextRemainders;
 }
 
 final class _PayrollRemainder {

@@ -136,6 +136,51 @@ void main() {
       offline.dispose();
     });
 
+    test('체불 속도 감소 효과는 온라인과 오프라인 정산에서 같은 체불액을 만든다', () async {
+      final initialState = GameSessionState(
+        hiredDeveloperIds: const {'web_dev'},
+        ownedEquipmentItemIds: const {'debt_reduction'},
+        activeEquipmentItemIds: const {'debt_reduction'},
+        equipmentLevels: const {'debt_reduction': 1},
+      );
+      final offline = _TestContext(
+        initialState: initialState,
+        equipmentItems: [_debtReductionEquipment],
+        now: DateTime.utc(2026, 7, 28, 12, 1),
+      );
+      final online = _TestContext(
+        initialState: initialState,
+        equipmentItems: [_debtReductionEquipment],
+        now: DateTime.utc(2026, 7, 28, 12, 1),
+      );
+
+      await offline.service.settleFrom(DateTime.utc(2026, 7, 28, 12));
+      for (var second = 0; second < 60; second += 1) {
+        await online.autoCodeProductionService.tick();
+        await online.economyExpenseSettlementService.settle(
+          const Duration(seconds: 1),
+        );
+      }
+
+      expect(
+        offline.session.currentState.payrollDebts['web_dev']?.unpaidAmount,
+        30,
+      );
+      expect(
+        online.session.currentState.payrollDebts['web_dev']?.unpaidAmount,
+        30,
+      );
+      expect(offline.session.currentState.activeEquipmentItemIds, {
+        'debt_reduction',
+      });
+      expect(online.session.currentState.activeEquipmentItemIds, {
+        'debt_reduction',
+      });
+
+      online.dispose();
+      offline.dispose();
+    });
+
     test('복귀 시 남은 인센티브 시간까지만 생산 보너스를 반영한다', () async {
       final context = _TestContext(
         initialState: GameSessionState(
@@ -294,6 +339,7 @@ final class _TestContext {
     List<Developer>? developers,
     List<Project>? projects,
     List<WelfareItem> welfareItems = const [],
+    List<EquipmentItem> equipmentItems = const [],
   }) {
     session = InMemoryGameSessionRepository(initialState: initialState);
     final developerRepository = _FakeDeveloperRepository(
@@ -301,7 +347,7 @@ final class _TestContext {
     );
     final projectRepository = _FakeProjectRepository(projects ?? _projects);
     final welfareRepository = _FakeWelfareRepository(welfareItems);
-    const equipmentRepository = _FakeEquipmentRepository([]);
+    final equipmentRepository = _FakeEquipmentRepository(equipmentItems);
     final welfareEffectCalculator = ActiveWelfareEffectCalculator(
       session,
       welfareRepository,
@@ -419,6 +465,18 @@ final _codeBoostWelfare = WelfareItem(
   upkeepCostPerSecond: 2,
   effects: [
     WelfareEffect(type: WelfareEffectType.developerCodePercent, value: 100),
+  ],
+);
+
+final _debtReductionEquipment = EquipmentItem(
+  id: 'debt_reduction',
+  name: '체불 완화 장비',
+  description: '',
+  purchaseCost: 100,
+  baseUpgradeCost: 100,
+  maxLevel: 1,
+  effects: [
+    WelfareEffect(type: WelfareEffectType.payrollDebtSpeedPercent, value: 50),
   ],
 );
 

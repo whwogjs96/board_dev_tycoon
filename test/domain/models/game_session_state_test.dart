@@ -73,5 +73,20 @@ void main() {
         throwsArgumentError,
       );
     });
+
+    test('체불 감면 나머지는 0 이상 100 미만이어야 한다', () {
+      expect(
+        () => GameSessionState(
+          payrollDebtReductionRemainders: const {'developer_1': -1},
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => GameSessionState(
+          payrollDebtReductionRemainders: const {'developer_1': 100},
+        ),
+        throwsArgumentError,
+      );
+    });
   });
 }
