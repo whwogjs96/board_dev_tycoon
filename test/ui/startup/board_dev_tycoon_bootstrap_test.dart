@@ -48,7 +48,7 @@ void main() {
     );
     await tester.pump();
     expect(find.byType(BoardDevTycoonApp), findsNothing);
-    expect(attempts.single.autoCodeProductionService.isRunning, isFalse);
+    expect(attempts.single.gameTickService.isRunning, isFalse);
     expect(
       () => attempts.single.gameSessionRepository.save(GameSessionState()),
       throwsStateError,
@@ -65,7 +65,9 @@ void main() {
     }
     expect(find.byType(BoardDevTycoonApp), findsOneWidget);
     expect(attempts.last.gameSessionRepository.currentState.money, 750);
-    expect(attempts.last.autoCodeProductionService.isRunning, isTrue);
+    expect(attempts.last.gameTickService.isRunning, isTrue);
+    expect(attempts.last.autoCodeProductionService.isRunning, isFalse);
+    expect(attempts.last.economyExpenseSettlementService.isRunning, isFalse);
     expect(store.writes, 1);
     await attempts.last.restoreGameSessionAndStartRuntime();
     expect(store.writes, 1);

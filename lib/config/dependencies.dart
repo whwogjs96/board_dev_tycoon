@@ -23,6 +23,7 @@ import '../domain/services/auto_code_production_service.dart';
 import '../domain/services/developer_trait_effect_calculator.dart';
 import '../domain/services/economy_expense_settlement_service.dart';
 import '../domain/services/game_log_service.dart';
+import '../domain/services/game_tick_service.dart';
 import '../domain/services/offline_settlement_service.dart';
 import '../domain/services/payroll_expense_service.dart';
 import '../domain/services/production_flow_calculator.dart';
@@ -125,10 +126,11 @@ class AppDependencies {
       payrollExpenseService,
       welfareExpenseService,
     );
-    offlineSettlementService = OfflineSettlementService(
+    gameTickService = GameTickService(
       autoCodeProductionService,
       economyExpenseSettlementService,
     );
+    offlineSettlementService = OfflineSettlementService(gameTickService);
     hireDeveloperUseCase = HireDeveloperUseCase(
       developerRepository,
       gameSessionRepository,
@@ -198,11 +200,7 @@ class AppDependencies {
     gameRuntimeLifecycleController = GameRuntimeLifecycleController(
       gameSessionRepository: gameSessionRepository,
       offlineSettlementRunner: offlineSettlementService,
-      runtimeServices: [
-        autoCodeProductionService,
-        economyExpenseSettlementService,
-        activeEventSpawnService,
-      ],
+      runtimeServices: [gameTickService, activeEventSpawnService],
       onOfflineSettlement: mainShellViewModel.showOfflineSettlement,
     );
     developersViewModel = DevelopersViewModel(
@@ -374,6 +372,7 @@ class AppDependencies {
   late final PayrollExpenseService payrollExpenseService;
   late final WelfareExpenseService welfareExpenseService;
   late final EconomyExpenseSettlementService economyExpenseSettlementService;
+  late final GameTickService gameTickService;
   late final OfflineSettlementService offlineSettlementService;
   late final HireDeveloperUseCase hireDeveloperUseCase;
   late final FireDeveloperUseCase fireDeveloperUseCase;
@@ -410,6 +409,7 @@ class AppDependencies {
     }
     _runtimeServicesDisposed = true;
     gameRuntimeLifecycleController.dispose();
+    gameTickService.dispose();
     autoCodeProductionService.dispose();
     economyExpenseSettlementService.dispose();
     activeEventSpawnService.dispose();

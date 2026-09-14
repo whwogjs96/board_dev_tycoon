@@ -3,6 +3,7 @@ import '../models/welfare_item.dart';
 import '../repositories/game_session_repository.dart';
 import 'auto_code_production_service.dart';
 import 'economy_expense_settlement_service.dart';
+import 'game_tick_service.dart';
 import 'payroll_expense_service.dart';
 import 'welfare_expense_service.dart';
 
@@ -15,21 +16,12 @@ abstract interface class OfflineSettlementRunner {
 
 class OfflineSettlementService implements OfflineSettlementRunner {
   OfflineSettlementService(
-    this._autoCodeProductionService,
-    this._economyExpenseSettlementService, {
+    this._gameTickService, {
     this.maxSettlementDuration = const Duration(hours: 12),
     DateTime Function()? now,
-  }) : _now = now ?? DateTime.now {
-    if (!identical(
-      _autoCodeProductionService.sessionRepository,
-      _economyExpenseSettlementService.sessionRepository,
-    )) {
-      throw ArgumentError('자동 생산과 경제 정산은 동일한 게임 세션을 사용해야 합니다.');
-    }
-  }
+  }) : _now = now ?? DateTime.now;
 
-  final AutoCodeProductionService _autoCodeProductionService;
-  final EconomyExpenseSettlementService _economyExpenseSettlementService;
+  final GameTickService _gameTickService;
   final Duration maxSettlementDuration;
   final DateTime Function() _now;
 
@@ -55,7 +47,12 @@ class OfflineSettlementService implements OfflineSettlementRunner {
         ? maxSettlementDuration
         : elapsed;
     final calculation = await _settleChronologically(appliedElapsed.inSeconds);
-    _economyExpenseSettlementService.notifyCommitted(calculation.expenseResult);
+    _gameTickService.notifyCommitted(
+      GameTickResult(
+        productionResult: calculation.autoCodeResult,
+        expenseResult: calculation.expenseResult,
+      ),
+    );
     final autoCodeResult = calculation.autoCodeResult;
     final payrollResult = calculation.expenseResult.payrollResult;
     final welfareResult = calculation.expenseResult.welfareResult;
@@ -80,7 +77,7 @@ class OfflineSettlementService implements OfflineSettlementRunner {
   Future<_OfflineSettlementCalculation> _settleChronologically(
     int elapsedSeconds,
   ) {
-    return _autoCodeProductionService.sessionRepository.transact(
+    return _gameTickService.sessionRepository.transact(
       (session) async {
         final accumulator = _OfflineSettlementAccumulator();
         var remainingSeconds = elapsedSeconds;
@@ -106,9 +103,7 @@ class OfflineSettlementService implements OfflineSettlementRunner {
 
         return accumulator.toCalculation();
       },
-      isCancelled: () =>
-          _autoCodeProductionService.isDisposed ||
-          _economyExpenseSettlementService.isDisposed,
+      isCancelled: () => _gameTickService.isDisposed,
       onCancelled: _OfflineSettlementCalculation.skipped,
     );
   }
@@ -139,14 +134,7 @@ class OfflineSettlementService implements OfflineSettlementRunner {
     int elapsedSeconds,
   ) async {
     final simulation = GameSessionTransaction(state);
-    await _autoCodeProductionService.applyTo(
-      simulation,
-      elapsedSeconds: elapsedSeconds,
-    );
-    await _economyExpenseSettlementService.applyTo(
-      simulation,
-      elapsedSeconds: elapsedSeconds,
-    );
+    await _gameTickService.applyTo(simulation, elapsedSeconds: elapsedSeconds);
     return _didChangeProductionFlow(state, simulation.currentState);
   }
 
@@ -155,15 +143,11 @@ class OfflineSettlementService implements OfflineSettlementRunner {
     int elapsedSeconds,
     _OfflineSettlementAccumulator accumulator,
   ) async {
-    final autoCodeResult = await _autoCodeProductionService.applyTo(
+    final result = await _gameTickService.applyTo(
       session,
       elapsedSeconds: elapsedSeconds,
     );
-    final expenseResult = await _economyExpenseSettlementService.applyTo(
-      session,
-      elapsedSeconds: elapsedSeconds,
-    );
-    accumulator.add(autoCodeResult, expenseResult);
+    accumulator.add(result.productionResult, result.expenseResult);
   }
 
   bool _didChangeProductionFlow(

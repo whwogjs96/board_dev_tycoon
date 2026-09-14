@@ -20,6 +20,7 @@ import 'package:board_dev_tycoon/domain/repositories/welfare_repository.dart';
 import 'package:board_dev_tycoon/domain/services/auto_code_production_service.dart';
 import 'package:board_dev_tycoon/domain/services/developer_trait_effect_calculator.dart';
 import 'package:board_dev_tycoon/domain/services/economy_expense_settlement_service.dart';
+import 'package:board_dev_tycoon/domain/services/game_tick_service.dart';
 import 'package:board_dev_tycoon/domain/services/offline_settlement_service.dart';
 import 'package:board_dev_tycoon/domain/services/payroll_expense_service.dart';
 import 'package:board_dev_tycoon/domain/services/production_flow_calculator.dart';
@@ -29,7 +30,34 @@ import 'package:board_dev_tycoon/domain/use_cases/write_code_use_case.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  group('OfflineSettlementService', () {
+  group('GameTickService와 OfflineSettlementService', () {
+    test('온라인 틱은 생산과 수익을 반영한 뒤 복지비와 급여를 정산한다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          money: 0,
+          welfareScore: 10,
+          hiredDeveloperIds: const {'web_dev'},
+          runningProductCounts: const {'small_product': 1},
+          ownedWelfareItemIds: const {'code_boost'},
+          activeWelfareItemIds: const {'code_boost'},
+        ),
+        projects: [_smallProduct],
+        welfareItems: [_codeBoostWelfare],
+        now: DateTime.utc(2026, 7, 28, 12),
+      );
+
+      final result = await context.gameTickService.tick();
+
+      expect(result.productionResult.operatingIncome, 10);
+      expect(result.expenseResult.welfareResult.paid, 2);
+      expect(result.expenseResult.payrollResult.paid, 1);
+      expect(context.session.currentState.money, 7);
+      expect(context.session.currentState.activeWelfareItemIds, {'code_boost'});
+      expect(context.session.currentState.payrollDebts, isEmpty);
+
+      context.dispose();
+    });
+
     test('오프라인 정산은 최대 12시간까지만 반영한다', () async {
       final context = _TestContext(
         initialState: GameSessionState(),
@@ -376,11 +404,11 @@ final class _TestContext {
       payrollExpenseService,
       welfareExpenseService,
     );
-    service = OfflineSettlementService(
+    gameTickService = GameTickService(
       autoCodeProductionService,
       economyExpenseSettlementService,
-      now: () => now,
     );
+    service = OfflineSettlementService(gameTickService, now: () => now);
   }
 
   late final InMemoryGameSessionRepository session;
@@ -388,9 +416,11 @@ final class _TestContext {
   late final PayrollExpenseService payrollExpenseService;
   late final WelfareExpenseService welfareExpenseService;
   late final EconomyExpenseSettlementService economyExpenseSettlementService;
+  late final GameTickService gameTickService;
   late final OfflineSettlementService service;
 
   void dispose() {
+    gameTickService.dispose();
     autoCodeProductionService.dispose();
     economyExpenseSettlementService.dispose();
     payrollExpenseService.dispose();
