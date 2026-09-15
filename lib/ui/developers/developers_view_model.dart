@@ -255,6 +255,12 @@ class DevelopersViewModel extends ChangeNotifier {
         return false;
       }
 
+      final currentPriority =
+          state.payrollPriorities[developerId] ?? PayrollPriority.normal;
+      if (currentPriority == priority) {
+        return true;
+      }
+
       final priorities = Map<String, PayrollPriority>.of(
         state.payrollPriorities,
       );
@@ -263,7 +269,12 @@ class DevelopersViewModel extends ChangeNotifier {
       } else {
         priorities[developerId] = priority;
       }
-      session.save(state.copyWith(payrollPriorities: priorities));
+      session.save(
+        state.copyWith(
+          payrollPriorities: priorities,
+          payrollDebtAllocationCredits: const {},
+        ),
+      );
       return true;
     });
     if (!updated) {

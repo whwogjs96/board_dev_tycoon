@@ -349,6 +349,7 @@ void main() {
           money: 1000,
           welfareScore: 60,
           hiredDevelopers: {hiredDeveloper.id: hiredDeveloper},
+          payrollDebtAllocationCredits: {hiredDeveloper.id: 120},
         ),
         developerRepository: _FakeDeveloperRepository(
           onGetDevelopers: (_) async => _developers,
@@ -363,6 +364,10 @@ void main() {
       expect(result.severance, hiredDeveloper.salary);
       expect(context.session.currentState.money, 900);
       expect(context.session.currentState.hiredDeveloperIds, isEmpty);
+      expect(
+        context.session.currentState.payrollDebtAllocationCredits,
+        isEmpty,
+      );
       expect(viewModel.state.hiredDevelopers, isEmpty);
 
       context.dispose();
@@ -375,6 +380,7 @@ void main() {
           money: 1000,
           welfareScore: 60,
           hiredDevelopers: {hiredDeveloper.id: hiredDeveloper},
+          payrollDebtAllocationCredits: {hiredDeveloper.id: 120},
         ),
         developerRepository: _FakeDeveloperRepository(
           onGetDevelopers: (_) async => _developers,
@@ -396,6 +402,10 @@ void main() {
         PayrollPriority.protected,
       );
       expect(viewModel.state.hiredDevelopers.single.payrollPriorityLabel, '보호');
+      expect(
+        context.session.currentState.payrollDebtAllocationCredits,
+        isEmpty,
+      );
 
       viewModel.setPayrollPriority(hiredDeveloper.id, PayrollPriority.normal);
 

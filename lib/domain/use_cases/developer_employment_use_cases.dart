@@ -105,6 +105,7 @@ class HireDeveloperUseCase {
         developerCandidates: state.developerCandidates
             .where((candidate) => candidate.id != developer.id)
             .toList(growable: false),
+        payrollDebtAllocationCredits: const {},
       ),
     );
 
@@ -169,6 +170,7 @@ class FireDeveloperUseCase {
             payrollDebtReductionRemainders: {
               ...state.payrollDebtReductionRemainders,
             }..remove(developerId),
+            payrollDebtAllocationCredits: const {},
           ),
         );
 

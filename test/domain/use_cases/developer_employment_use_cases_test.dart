@@ -16,7 +16,11 @@ void main() {
   group('HireDeveloperUseCase', () {
     test('조건을 만족하면 고용 비용을 차감하고 개발자를 고용한다', () async {
       final context = _TestContext(
-        initialState: GameSessionState(money: 500, welfareScore: 2),
+        initialState: GameSessionState(
+          money: 500,
+          welfareScore: 2,
+          payrollDebtAllocationCredits: const {'legacy_dev': 120},
+        ),
       );
 
       final result = await context.hireDeveloper.execute('kim_minjun');
@@ -27,6 +31,10 @@ void main() {
       expect(
         context.session.currentState.hiredDevelopers['kim_minjun']?.name,
         '김민준',
+      );
+      expect(
+        context.session.currentState.payrollDebtAllocationCredits,
+        isEmpty,
       );
 
       context.dispose();
@@ -207,6 +215,10 @@ void main() {
             'kim_minjun': 75,
             'park_jihoon': 25,
           },
+          payrollDebtAllocationCredits: const {
+            'kim_minjun': -120,
+            'park_jihoon': 120,
+          },
         ),
       );
 
@@ -231,6 +243,10 @@ void main() {
       expect(context.session.currentState.payrollDebtReductionRemainders, {
         'park_jihoon': 25,
       });
+      expect(
+        context.session.currentState.payrollDebtAllocationCredits,
+        isEmpty,
+      );
 
       context.dispose();
     });

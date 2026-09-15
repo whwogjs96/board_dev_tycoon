@@ -57,7 +57,7 @@ void main() {
       context.dispose();
     });
 
-    test('동일 우선순위의 체불은 직원별 이번 틱 급여 비율로 배분한다', () async {
+    test('동일 우선순위의 체불은 직원별 보정 월급 비율로 배분한다', () async {
       final context = _TestContext(
         initialState: GameSessionState(
           money: 1,
@@ -77,6 +77,93 @@ void main() {
       });
 
       context.dispose();
+    });
+
+    test('동일 우선순위의 직원별 체불액은 정산 시간을 나눠도 같다', () async {
+      final online = _TestContext(
+        initialState: GameSessionState(
+          hiredDeveloperIds: const {'alpha_dev', 'beta_dev', 'gamma_dev'},
+        ),
+        developers: _equalPriorityDevelopers,
+      );
+      final offline = _TestContext(
+        initialState: GameSessionState(
+          money: 60,
+          hiredDeveloperIds: const {'alpha_dev', 'beta_dev', 'gamma_dev'},
+        ),
+        developers: _equalPriorityDevelopers,
+      );
+
+      for (var second = 0; second < 60; second += 1) {
+        online.session.save(
+          online.session.currentState.copyWith(
+            money: online.session.currentState.money + 1,
+          ),
+        );
+        await online.service.tick();
+      }
+      await offline.service.settle(const Duration(seconds: 60));
+
+      final onlineDebts = online.session.currentState.payrollDebts.map(
+        (id, debt) => MapEntry(id, debt.unpaidAmount),
+      );
+      final offlineDebts = offline.session.currentState.payrollDebts.map(
+        (id, debt) => MapEntry(id, debt.unpaidAmount),
+      );
+      expect(onlineDebts, {
+        'alpha_dev': 100,
+        'beta_dev': 100,
+        'gamma_dev': 100,
+      });
+      expect(onlineDebts, offlineDebts);
+
+      online.dispose();
+      offline.dispose();
+    });
+
+    test('복원된 체불 배분 크레딧을 다음 정산에 이어서 사용한다', () async {
+      final beforeRestart = _TestContext(
+        initialState: GameSessionState(
+          money: 1,
+          hiredDeveloperIds: const {'alpha_dev', 'beta_dev', 'gamma_dev'},
+        ),
+        developers: _equalPriorityDevelopers,
+      );
+
+      await beforeRestart.service.tick();
+      final restoredState = beforeRestart.session.currentState;
+      expect(restoredState.payrollDebtAllocationCredits, {
+        'alpha_dev': -120,
+        'beta_dev': -120,
+        'gamma_dev': 240,
+      });
+      beforeRestart.dispose();
+
+      final afterRestart = _TestContext(
+        initialState: restoredState,
+        developers: _equalPriorityDevelopers,
+      );
+      for (var second = 0; second < 2; second += 1) {
+        afterRestart.session.save(
+          afterRestart.session.currentState.copyWith(
+            money: afterRestart.session.currentState.money + 1,
+          ),
+        );
+        await afterRestart.service.tick();
+      }
+
+      expect(
+        afterRestart.session.currentState.payrollDebts.map(
+          (id, debt) => MapEntry(id, debt.unpaidAmount),
+        ),
+        {'alpha_dev': 5, 'beta_dev': 5, 'gamma_dev': 5},
+      );
+      expect(
+        afterRestart.session.currentState.payrollDebtAllocationCredits,
+        isEmpty,
+      );
+
+      afterRestart.dispose();
     });
 
     test('체불 우선순위가 먼저인 직원을 보호 직원보다 먼저 체불 처리한다', () async {
@@ -497,6 +584,7 @@ void main() {
           payrollDebts: const {'web_dev': PayrollDebtState(unpaidAmount: 360)},
           payrollAccrualRemainders: const {'web_dev': 40},
           payrollDebtReductionRemainders: const {'web_dev': 50},
+          payrollDebtAllocationCredits: const {'web_dev': 120},
         ),
       );
 
@@ -508,6 +596,10 @@ void main() {
       expect(context.session.currentState.payrollAccrualRemainders, isEmpty);
       expect(
         context.session.currentState.payrollDebtReductionRemainders,
+        isEmpty,
+      );
+      expect(
+        context.session.currentState.payrollDebtAllocationCredits,
         isEmpty,
       );
 

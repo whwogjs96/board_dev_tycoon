@@ -88,5 +88,23 @@ void main() {
         throwsArgumentError,
       );
     });
+
+    test('체불 배분 크레딧은 양수와 음수를 모두 보존한다', () {
+      final state = GameSessionState(
+        payrollDebtAllocationCredits: const {
+          'developer_1': -120,
+          'developer_2': 120,
+        },
+      );
+
+      expect(state.payrollDebtAllocationCredits, {
+        'developer_1': -120,
+        'developer_2': 120,
+      });
+      expect(
+        () => state.payrollDebtAllocationCredits['developer_1'] = 0,
+        throwsUnsupportedError,
+      );
+    });
   });
 }

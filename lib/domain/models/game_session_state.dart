@@ -35,6 +35,7 @@ class GameSessionState {
     Map<String, PayrollDebtState> payrollDebts = const {},
     Map<String, int> payrollAccrualRemainders = const {},
     Map<String, int> payrollDebtReductionRemainders = const {},
+    Map<String, int> payrollDebtAllocationCredits = const {},
   }) : projectProgress = Map.unmodifiable(projectProgress),
        outsourceCompletionCounts = Map.unmodifiable(outsourceCompletionCounts),
        productCompletionCounts = Map.unmodifiable(productCompletionCounts),
@@ -59,6 +60,9 @@ class GameSessionState {
        payrollAccrualRemainders = Map.unmodifiable(payrollAccrualRemainders),
        payrollDebtReductionRemainders = Map.unmodifiable(
          payrollDebtReductionRemainders,
+       ),
+       payrollDebtAllocationCredits = Map.unmodifiable(
+         payrollDebtAllocationCredits,
        ) {
     if (money < 0) {
       throw ArgumentError.value(money, 'money', '보유 자금은 음수일 수 없습니다.');
@@ -128,6 +132,7 @@ class GameSessionState {
     _validatePayrollDebtReductionRemainders(
       this.payrollDebtReductionRemainders,
     );
+    _validatePayrollDebtAllocationCredits(this.payrollDebtAllocationCredits);
   }
 
   final int money;
@@ -157,6 +162,7 @@ class GameSessionState {
   final Map<String, PayrollDebtState> payrollDebts;
   final Map<String, int> payrollAccrualRemainders;
   final Map<String, int> payrollDebtReductionRemainders;
+  final Map<String, int> payrollDebtAllocationCredits;
 
   int progressFor(String projectId) => projectProgress[projectId] ?? 0;
   int outsourceCompletionCount(String projectId) =>
@@ -196,6 +202,7 @@ class GameSessionState {
     Map<String, PayrollDebtState>? payrollDebts,
     Map<String, int>? payrollAccrualRemainders,
     Map<String, int>? payrollDebtReductionRemainders,
+    Map<String, int>? payrollDebtAllocationCredits,
   }) {
     return GameSessionState(
       money: money ?? this.money,
@@ -239,6 +246,8 @@ class GameSessionState {
           payrollAccrualRemainders ?? this.payrollAccrualRemainders,
       payrollDebtReductionRemainders:
           payrollDebtReductionRemainders ?? this.payrollDebtReductionRemainders,
+      payrollDebtAllocationCredits:
+          payrollDebtAllocationCredits ?? this.payrollDebtAllocationCredits,
     );
   }
 
@@ -477,6 +486,18 @@ class GameSessionState {
           remainders,
           'payrollDebtReductionRemainders',
           '체불 감면 개발자 ID는 비어 있을 수 없고 나머지는 0 이상 100 미만이어야 합니다.',
+        );
+      }
+    }
+  }
+
+  static void _validatePayrollDebtAllocationCredits(Map<String, int> credits) {
+    for (final developerId in credits.keys) {
+      if (developerId.trim().isEmpty) {
+        throw ArgumentError.value(
+          credits,
+          'payrollDebtAllocationCredits',
+          '체불 배분 크레딧 개발자 ID는 비어 있을 수 없습니다.',
         );
       }
     }

@@ -52,6 +52,10 @@ void main() {
         ],
         payrollAccrualRemainders: const {'kim_minjun': 40},
         payrollDebtReductionRemainders: const {'kim_minjun': 75},
+        payrollDebtAllocationCredits: const {
+          'kim_minjun': -120,
+          'park_jihoon': 120,
+        },
       );
       final savedAt = DateTime.utc(2026, 6, 23, 12, 30);
 
@@ -94,6 +98,10 @@ void main() {
       expect(restoredState.gameLogs.first.title, '랜딩 페이지 완료');
       expect(restoredState.payrollAccrualRemainders, {'kim_minjun': 40});
       expect(restoredState.payrollDebtReductionRemainders, {'kim_minjun': 75});
+      expect(restoredState.payrollDebtAllocationCredits, {
+        'kim_minjun': -120,
+        'park_jihoon': 120,
+      });
     });
 
     test('생성형 고용 개발자 스냅샷을 저장하고 복원한다', () {
@@ -254,7 +262,8 @@ void main() {
         ..remove('payrollPriorities')
         ..remove('payrollDebts')
         ..remove('payrollAccrualRemainders')
-        ..remove('payrollDebtReductionRemainders');
+        ..remove('payrollDebtReductionRemainders')
+        ..remove('payrollDebtAllocationCredits');
 
       final restored = GameSaveDto.fromJson(json).toDomain();
 
@@ -278,6 +287,7 @@ void main() {
       expect(restored.payrollDebts, isEmpty);
       expect(restored.payrollAccrualRemainders, isEmpty);
       expect(restored.payrollDebtReductionRemainders, isEmpty);
+      expect(restored.payrollDebtAllocationCredits, isEmpty);
     });
 
     test('완료 이력이 없는 이전 저장 데이터는 운영 개수를 완료 이력으로 승계한다', () {
@@ -414,6 +424,7 @@ Map<String, Object?> _validJson() {
     'payrollDebts': <String, Object?>{},
     'payrollAccrualRemainders': <String, Object?>{},
     'payrollDebtReductionRemainders': <String, Object?>{},
+    'payrollDebtAllocationCredits': <String, Object?>{},
     'lastSavedAt': '2026-06-23T12:00:00.000Z',
   };
 }

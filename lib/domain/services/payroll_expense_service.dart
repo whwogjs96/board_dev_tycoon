@@ -3,7 +3,6 @@ import 'dart:math';
 
 import '../models/developer.dart';
 import '../models/game_session_state.dart';
-import '../models/developer_grade.dart';
 import '../models/payroll_debt_state.dart';
 import '../models/payroll_policy.dart';
 import '../models/payroll_priority.dart';
@@ -11,6 +10,7 @@ import '../models/welfare_effect.dart';
 import '../repositories/developer_repository.dart';
 import '../repositories/game_session_repository.dart';
 import 'developer_trait_effect_calculator.dart';
+import 'payroll_debt_allocation_policy.dart';
 import 'welfare_effect_calculator.dart';
 
 class PayrollExpenseService {
@@ -21,11 +21,14 @@ class PayrollExpenseService {
         const NoWelfareEffectCalculator(),
     DeveloperTraitEffectCalculator developerTraitEffectCalculator =
         const NoDeveloperTraitEffectCalculator(),
+    PayrollDebtAllocationPolicy payrollDebtAllocationPolicy =
+        const PayrollDebtAllocationPolicy(),
     this.tickInterval = const Duration(seconds: 1),
     this.payPeriod = defaultPayrollPeriod,
     this.resignationCountdownDuration = const Duration(seconds: 60),
   }) : _welfareEffectCalculator = welfareEffectCalculator,
-       _developerTraitEffectCalculator = developerTraitEffectCalculator {
+       _developerTraitEffectCalculator = developerTraitEffectCalculator,
+       _payrollDebtAllocationPolicy = payrollDebtAllocationPolicy {
     if (payPeriod.inSeconds <= 0) {
       throw ArgumentError.value(
         payPeriod,
@@ -46,6 +49,7 @@ class PayrollExpenseService {
   final DeveloperRepository _developerRepository;
   final WelfareEffectCalculator _welfareEffectCalculator;
   final DeveloperTraitEffectCalculator _developerTraitEffectCalculator;
+  final PayrollDebtAllocationPolicy _payrollDebtAllocationPolicy;
   final Duration tickInterval;
   final Duration payPeriod;
   final Duration resignationCountdownDuration;
@@ -145,8 +149,23 @@ class PayrollExpenseService {
     final payrollDebts = Map<String, PayrollDebtState>.of(
       latestState.payrollDebts,
     );
+    final allocation = _payrollDebtAllocationPolicy.allocate(
+      dues: payrollDues
+          .map(
+            (due) => PayrollDebtDue(
+              developerId: due.developer.id,
+              grade: due.developer.grade,
+              salary: due.salary,
+              amount: due.amount,
+            ),
+          )
+          .toList(growable: false),
+      shortage: unpaid,
+      priorities: latestState.payrollPriorities,
+      previousCredits: latestState.payrollDebtAllocationCredits,
+    );
     final debtIncreaseCalculation = _calculatePayrollDebtIncreases(
-      _allocateUnpaid(payrollDues, unpaid, latestState.payrollPriorities),
+      allocation.debtIncreases,
       latestState.payrollDebtReductionRemainders,
       await _welfareEffectCalculator.percentFor(
         WelfareEffectType.payrollDebtSpeedPercent,
@@ -179,6 +198,13 @@ class PayrollExpenseService {
             (developerId, _) =>
                 !payrollRiskResult.hiredDeveloperIds.contains(developerId),
           );
+    final payrollDebtAllocationCredits =
+        payrollRiskResult.resignedDeveloperIds.isEmpty
+        ? (Map<String, int>.of(allocation.nextCredits)..removeWhere(
+            (developerId, _) =>
+                !payrollRiskResult.hiredDeveloperIds.contains(developerId),
+          ))
+        : <String, int>{};
     final didChangeAccrualRemainders = !_sameIntMap(
       latestState.payrollAccrualRemainders,
       payrollAccrualRemainders,
@@ -187,12 +213,17 @@ class PayrollExpenseService {
       latestState.payrollDebtReductionRemainders,
       payrollDebtReductionRemainders,
     );
+    final didChangeDebtAllocationCredits = !_sameIntMap(
+      latestState.payrollDebtAllocationCredits,
+      payrollDebtAllocationCredits,
+    );
 
     if (paid > 0 ||
         debtIncreases.isNotEmpty ||
         payrollRiskResult.didChangeState ||
         didChangeAccrualRemainders ||
-        didChangeDebtReductionRemainders) {
+        didChangeDebtReductionRemainders ||
+        didChangeDebtAllocationCredits) {
       session.save(
         latestState.copyWith(
           money: latestState.money - paid,
@@ -202,6 +233,7 @@ class PayrollExpenseService {
           payrollDebts: payrollRiskResult.payrollDebts,
           payrollAccrualRemainders: payrollAccrualRemainders,
           payrollDebtReductionRemainders: payrollDebtReductionRemainders,
+          payrollDebtAllocationCredits: payrollDebtAllocationCredits,
         ),
       );
     }
@@ -251,93 +283,6 @@ class PayrollExpenseService {
       dues: List.unmodifiable(dues),
       nextRemainders: Map.unmodifiable(nextRemainders),
     );
-  }
-
-  Map<String, int> _allocateUnpaid(
-    List<_PayrollDue> dues,
-    int unpaid,
-    Map<String, PayrollPriority> priorities,
-  ) {
-    if (unpaid <= 0 || dues.isEmpty) {
-      return const {};
-    }
-
-    var remaining = unpaid;
-    final allocations = <String, int>{};
-    for (final priority in _debtPriorityOrder) {
-      if (remaining <= 0) {
-        break;
-      }
-      final group = dues
-          .where(
-            (due) =>
-                (priorities[due.developer.id] ?? PayrollPriority.normal) ==
-                priority,
-          )
-          .toList(growable: false);
-      if (group.isEmpty) {
-        continue;
-      }
-      final groupDue = group.fold<int>(0, (sum, due) => sum + due.amount);
-      final amount = min(remaining, groupDue);
-      final groupAllocations = _allocateWithinSamePriority(group, amount);
-      for (final entry in groupAllocations.entries) {
-        allocations.update(
-          entry.key,
-          (value) => value + entry.value,
-          ifAbsent: () => entry.value,
-        );
-      }
-      remaining -= amount;
-    }
-    return Map.unmodifiable(allocations);
-  }
-
-  Map<String, int> _allocateWithinSamePriority(
-    List<_PayrollDue> dues,
-    int amount,
-  ) {
-    if (amount <= 0 || dues.isEmpty) {
-      return const {};
-    }
-
-    final totalDue = dues.fold<int>(0, (sum, due) => sum + due.amount);
-    final allocations = <String, int>{};
-    final remainders = <_PayrollRemainder>[];
-    var assigned = 0;
-    for (final due in dues) {
-      final numerator = amount * due.amount;
-      final base = min(due.amount, numerator ~/ totalDue);
-      allocations[due.developer.id] = base;
-      assigned += base;
-      remainders.add(
-        _PayrollRemainder(due: due, remainder: numerator % totalDue),
-      );
-    }
-
-    remainders.sort(_compareRemainder);
-    var remaining = amount - assigned;
-    while (remaining > 0) {
-      var changed = false;
-      for (final remainder in remainders) {
-        if (remaining <= 0) {
-          break;
-        }
-        final id = remainder.due.developer.id;
-        final current = allocations[id] ?? 0;
-        if (current >= remainder.due.amount) {
-          continue;
-        }
-        allocations[id] = current + 1;
-        remaining -= 1;
-        changed = true;
-      }
-      if (!changed) {
-        break;
-      }
-    }
-    allocations.removeWhere((_, amount) => amount <= 0);
-    return Map.unmodifiable(allocations);
   }
 
   _PayrollDebtIncreaseCalculation _calculatePayrollDebtIncreases(
@@ -517,12 +462,6 @@ int _payrollDebtRatioPercent(int unpaidAmount, int salary) {
   return unpaidAmount * 100 ~/ salary;
 }
 
-final _debtPriorityOrder = <PayrollPriority>[
-  PayrollPriority.early,
-  PayrollPriority.normal,
-  PayrollPriority.protected,
-];
-
 final class _PayrollDue {
   const _PayrollDue({
     required this.developer,
@@ -558,13 +497,6 @@ final class _PayrollDebtIncreaseCalculation {
   final Map<String, int> nextRemainders;
 }
 
-final class _PayrollRemainder {
-  const _PayrollRemainder({required this.due, required this.remainder});
-
-  final _PayrollDue due;
-  final int remainder;
-}
-
 final class _PayrollDebtRiskResult {
   const _PayrollDebtRiskResult({
     required this.payrollDebts,
@@ -581,38 +513,6 @@ final class _PayrollDebtRiskResult {
   final Map<String, PayrollPriority> payrollPriorities;
   final List<String> resignedDeveloperIds;
   final bool didChangeState;
-}
-
-int _compareRemainder(_PayrollRemainder a, _PayrollRemainder b) {
-  final remainder = b.remainder.compareTo(a.remainder);
-  if (remainder != 0) {
-    return remainder;
-  }
-  return _comparePayrollDueTie(a.due, b.due);
-}
-
-int _comparePayrollDueTie(_PayrollDue a, _PayrollDue b) {
-  final grade = _gradeRank(
-    a.developer.grade,
-  ).compareTo(_gradeRank(b.developer.grade));
-  if (grade != 0) {
-    return grade;
-  }
-  final salary = a.salary.compareTo(b.salary);
-  if (salary != 0) {
-    return salary;
-  }
-  return a.developer.id.compareTo(b.developer.id);
-}
-
-int _gradeRank(DeveloperGrade grade) {
-  return switch (grade) {
-    DeveloperGrade.d => 0,
-    DeveloperGrade.c => 1,
-    DeveloperGrade.b => 2,
-    DeveloperGrade.a => 3,
-    DeveloperGrade.s => 4,
-  };
 }
 
 bool _sameIntMap(Map<String, int> a, Map<String, int> b) {
