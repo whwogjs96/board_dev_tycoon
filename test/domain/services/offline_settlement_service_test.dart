@@ -255,6 +255,7 @@ void main() {
       );
 
       expect(result.producedCode, 25);
+      expect(result.maintainedCode, 3);
       expect(result.appliedCode, 10);
       expect(result.operatingIncome, 30);
       expect(result.payrollExpense, 5);

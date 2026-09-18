@@ -196,6 +196,7 @@ final class _FakeOfflineSettlementRunner implements OfflineSettlementRunner {
     elapsed: Duration(seconds: 10),
     appliedElapsed: Duration(seconds: 10),
     producedCode: 10,
+    maintainedCode: 0,
     appliedCode: 10,
     operatingIncome: 0,
     completedProject: false,

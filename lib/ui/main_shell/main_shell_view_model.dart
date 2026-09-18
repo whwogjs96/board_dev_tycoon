@@ -477,9 +477,7 @@ class MainShellViewModel extends ChangeNotifier {
       welfarePaidLabel: '-${_formatNumber(result.welfarePaid)}',
       producedCodeLabel: _formatNumber(result.producedCode),
       appliedCodeLabel: _formatNumber(result.appliedCode),
-      maintainedCodeLabel: _formatNumber(
-        result.producedCode - result.appliedCode,
-      ),
+      maintainedCodeLabel: _formatNumber(result.maintainedCode),
       payrollUnpaidLabel: _formatNumber(result.payrollUnpaid),
       disabledWelfareCountLabel: '${result.disabledWelfareItemIds.length}개',
       resignedDeveloperCountLabel: '${result.resignedDeveloperIds.length}명',

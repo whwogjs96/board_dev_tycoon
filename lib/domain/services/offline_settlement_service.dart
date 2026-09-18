@@ -61,6 +61,7 @@ class OfflineSettlementService implements OfflineSettlementRunner {
       elapsed: elapsed,
       appliedElapsed: appliedElapsed,
       producedCode: autoCodeResult.producedCode,
+      maintainedCode: autoCodeResult.maintainedCode,
       appliedCode: autoCodeResult.appliedCode,
       operatingIncome: autoCodeResult.operatingIncome,
       completedProject: autoCodeResult.completedProject,
@@ -289,6 +290,7 @@ class OfflineSettlementResult {
     required this.elapsed,
     required this.appliedElapsed,
     required this.producedCode,
+    required this.maintainedCode,
     required this.appliedCode,
     required this.operatingIncome,
     required this.completedProject,
@@ -305,6 +307,7 @@ class OfflineSettlementResult {
     : elapsed = Duration.zero,
       appliedElapsed = Duration.zero,
       producedCode = 0,
+      maintainedCode = 0,
       appliedCode = 0,
       operatingIncome = 0,
       completedProject = false,
@@ -319,6 +322,7 @@ class OfflineSettlementResult {
   final Duration elapsed;
   final Duration appliedElapsed;
   final int producedCode;
+  final int maintainedCode;
   final int appliedCode;
   final int operatingIncome;
   final bool completedProject;

@@ -29,6 +29,7 @@ void main() {
           elapsed: Duration(hours: 13),
           appliedElapsed: Duration(hours: 12),
           producedCode: 1200,
+          maintainedCode: 200,
           appliedCode: 300,
           operatingIncome: 5000,
           completedProject: true,
@@ -50,7 +51,7 @@ void main() {
       expect(settlement.welfarePaidLabel, '-600');
       expect(settlement.producedCodeLabel, '1.2K');
       expect(settlement.appliedCodeLabel, '300');
-      expect(settlement.maintainedCodeLabel, '900');
+      expect(settlement.maintainedCodeLabel, '200');
       expect(settlement.payrollUnpaidLabel, '300');
       expect(settlement.disabledWelfareCountLabel, '1개');
       expect(settlement.resignedDeveloperCountLabel, '1명');
@@ -68,6 +69,7 @@ void main() {
           elapsed: Duration(hours: 13),
           appliedElapsed: Duration(hours: 12),
           producedCode: 1200,
+          maintainedCode: 200,
           appliedCode: 300,
           operatingIncome: 5000,
           completedProject: true,
