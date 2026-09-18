@@ -85,6 +85,7 @@ class CompanyViewModel extends ChangeNotifier {
   List<EquipmentItem> _equipmentItems = const [];
   bool _isLoading = false;
   bool _isDisposed = false;
+  int _refreshVersion = 0;
 
   CompanyUiState get state => _state;
 
@@ -97,6 +98,7 @@ class CompanyViewModel extends ChangeNotifier {
     }
 
     _isLoading = true;
+    _refreshVersion++;
     _state = const CompanyUiState(status: CompanyStatus.loading);
     _notifyListeners();
 
@@ -107,12 +109,14 @@ class CompanyViewModel extends ChangeNotifier {
       _equipmentItems = await _equipmentRepository.getEquipmentItems(
         forceRefresh: forceRefresh,
       );
-      await _rebuildSuccessState();
+      await _rebuildLatestSuccessState();
     } on Object {
-      _state = const CompanyUiState(
-        status: CompanyStatus.error,
-        errorMessage: '복지 데이터를 불러오지 못했습니다.',
-      );
+      if (!_isDisposed) {
+        _state = const CompanyUiState(
+          status: CompanyStatus.error,
+          errorMessage: '복지 데이터를 불러오지 못했습니다.',
+        );
+      }
     } finally {
       _isLoading = false;
       _notifyListeners();
@@ -249,55 +253,86 @@ class CompanyViewModel extends ChangeNotifier {
 
   void _onSessionChanged(GameSessionState session) {
     _session = session;
+    final refreshVersion = ++_refreshVersion;
     if (_state.status == CompanyStatus.success) {
-      unawaited(_refreshSuccessState());
+      unawaited(_rebuildSuccessState(session, refreshVersion));
     }
   }
 
-  Future<void> _refreshSuccessState() async {
-    await _rebuildSuccessState();
-    _notifyListeners();
+  Future<void> _rebuildLatestSuccessState() async {
+    while (!_isDisposed) {
+      final refreshVersion = ++_refreshVersion;
+      final didCommit = await _rebuildSuccessState(_session, refreshVersion);
+      if (didCommit) {
+        return;
+      }
+    }
   }
 
-  Future<void> _rebuildSuccessState() async {
-    final currentNetIncome = await _netIncomeForState(_session);
-    _state = CompanyUiState(
+  Future<bool> _rebuildSuccessState(
+    GameSessionState session,
+    int refreshVersion,
+  ) async {
+    final currentNetIncome = await _netIncomeForState(session);
+    final nextState = CompanyUiState(
       status: CompanyStatus.success,
       welfareItems: List.unmodifiable(
         await Future.wait(
           _welfareItems.map(
-            (item) => _mapWelfareItem(item, currentNetIncome: currentNetIncome),
+            (item) => _mapWelfareItem(
+              item,
+              session: session,
+              currentNetIncome: currentNetIncome,
+            ),
           ),
         ),
       ),
       equipmentItems: List.unmodifiable(
-        await Future.wait(_equipmentItems.map(_mapEquipmentItem)),
+        await Future.wait(
+          _equipmentItems.map((item) => _mapEquipmentItem(item, session)),
+        ),
       ),
       incentiveItems: List.unmodifiable(
-        _grantIncentiveUseCase.items.map(_mapIncentiveItem),
+        _grantIncentiveUseCase.items.map(
+          (item) => _mapIncentiveItem(item, session),
+        ),
       ),
-      activeEffectSummaryLabels: _activeEffectSummaryLabels(),
-      equipmentSummaryEffectLabels: _activeEquipmentSummaryEffectLabels(),
+      activeEffectSummaryLabels: _activeEffectSummaryLabels(session),
+      equipmentSummaryEffectLabels: _activeEquipmentSummaryEffectLabels(
+        session,
+      ),
       currentNetIncome: currentNetIncome.wholeValue,
       currentNetIncomeLabel: currentNetIncome.label,
-      totalWelfareScoreLabel: _formatNumber(_session.welfareScore),
-      totalUpkeepCostLabel: _formatNumber(_activeUpkeepCostPerSecond()),
+      totalWelfareScoreLabel: _formatNumber(session.welfareScore),
+      totalUpkeepCostLabel: _formatNumber(_activeUpkeepCostPerSecond(session)),
       activeEquipmentCountLabel: _formatNumber(
-        _session.activeEquipmentItemIds.length,
+        session.activeEquipmentItemIds.length,
       ),
-      totalEquipmentLevelLabel: _formatNumber(_totalOwnedEquipmentLevel()),
+      totalEquipmentLevelLabel: _formatNumber(
+        _totalOwnedEquipmentLevel(session),
+      ),
       noticeMessage: _state.noticeMessage,
     );
+
+    if (_isDisposed || refreshVersion != _refreshVersion) {
+      return false;
+    }
+    _state = nextState;
+    _notifyListeners();
+    return true;
   }
 
-  Future<EquipmentItemUiModel> _mapEquipmentItem(EquipmentItem item) async {
-    final isOwned = _session.ownedEquipmentItemIds.contains(item.id);
-    final isActive = _session.activeEquipmentItemIds.contains(item.id);
+  Future<EquipmentItemUiModel> _mapEquipmentItem(
+    EquipmentItem item,
+    GameSessionState session,
+  ) async {
+    final isOwned = session.ownedEquipmentItemIds.contains(item.id);
+    final isActive = session.activeEquipmentItemIds.contains(item.id);
     final unlockResult = await _unlockConditionEvaluator.evaluate(
       item.unlockConditionIds,
-      _session,
+      session,
     );
-    final level = isOwned ? (_session.equipmentLevels[item.id] ?? 1) : 0;
+    final level = isOwned ? (session.equipmentLevels[item.id] ?? 1) : 0;
     final isMaxLevel = isOwned && level >= item.maxLevel;
     final upgradeCost = isOwned ? item.upgradeCostForLevel(level) : 0;
     return EquipmentItemUiModel(
@@ -342,29 +377,30 @@ class CompanyViewModel extends ChangeNotifier {
       canPurchase:
           !isOwned &&
           unlockResult.isUnlocked &&
-          _session.money >= item.purchaseCost,
+          session.money >= item.purchaseCost,
       unlockConditionLabels: unlockResult.unmetConditionLabels,
-      canUpgrade: isOwned && !isMaxLevel && _session.money >= upgradeCost,
+      canUpgrade: isOwned && !isMaxLevel && session.money >= upgradeCost,
       isMaxLevel: isMaxLevel,
     );
   }
 
   Future<WelfareItemUiModel> _mapWelfareItem(
     WelfareItem item, {
+    required GameSessionState session,
     required _NetIncomeRate currentNetIncome,
   }) async {
-    final isOwned = _session.ownedWelfareItemIds.contains(item.id);
-    final isActive = _session.activeWelfareItemIds.contains(item.id);
+    final isOwned = session.ownedWelfareItemIds.contains(item.id);
+    final isActive = session.activeWelfareItemIds.contains(item.id);
     final unlockResult = await _unlockConditionEvaluator.evaluate(
       item.unlockConditionIds,
-      _session,
+      session,
     );
     final priority =
-        _session.welfareShutdownPriorities[item.id] ??
+        session.welfareShutdownPriorities[item.id] ??
         WelfareShutdownPriority.normal;
     final activationNetIncome = isActive || !isOwned
         ? currentNetIncome
-        : await _activationNetIncome(item);
+        : await _activationNetIncome(item, session);
     return WelfareItemUiModel(
       id: item.id,
       name: item.name,
@@ -396,15 +432,18 @@ class CompanyViewModel extends ChangeNotifier {
       canPurchase:
           !isOwned &&
           unlockResult.isUnlocked &&
-          _session.money >= item.purchaseCost,
+          session.money >= item.purchaseCost,
       unlockConditionLabels: unlockResult.unmetConditionLabels,
       shutdownPriority: priority,
       shutdownPriorityLabel: _priorityLabel(priority),
     );
   }
 
-  IncentiveItemUiModel _mapIncentiveItem(IncentiveItem item) {
-    final active = _session.activeIncentives[item.id];
+  IncentiveItemUiModel _mapIncentiveItem(
+    IncentiveItem item,
+    GameSessionState session,
+  ) {
+    final active = session.activeIncentives[item.id];
     return IncentiveItemUiModel(
       id: item.id,
       name: item.name,
@@ -416,35 +455,35 @@ class CompanyViewModel extends ChangeNotifier {
           ? ''
           : _formatDuration(active.remainingSeconds),
       isActive: active != null,
-      canGrant: _session.money >= item.cost,
+      canGrant: session.money >= item.cost,
     );
   }
 
-  int _activeUpkeepCostPerSecond() {
+  int _activeUpkeepCostPerSecond(GameSessionState session) {
     var total = 0;
     for (final item in _welfareItems) {
-      if (_session.activeWelfareItemIds.contains(item.id)) {
+      if (session.activeWelfareItemIds.contains(item.id)) {
         total += item.upkeepCostPerSecond;
       }
     }
     return total;
   }
 
-  int _totalOwnedEquipmentLevel() {
+  int _totalOwnedEquipmentLevel(GameSessionState session) {
     var total = 0;
-    for (final equipmentId in _session.ownedEquipmentItemIds) {
-      total += _session.equipmentLevels[equipmentId] ?? 1;
+    for (final equipmentId in session.ownedEquipmentItemIds) {
+      total += session.equipmentLevels[equipmentId] ?? 1;
     }
     return total;
   }
 
-  List<String> _activeEquipmentSummaryEffectLabels() {
+  List<String> _activeEquipmentSummaryEffectLabels(GameSessionState session) {
     final totals = <WelfareEffectType, int>{};
     for (final item in _equipmentItems) {
-      if (!_session.activeEquipmentItemIds.contains(item.id)) {
+      if (!session.activeEquipmentItemIds.contains(item.id)) {
         continue;
       }
-      final level = _session.equipmentLevels[item.id] ?? 1;
+      final level = session.equipmentLevels[item.id] ?? 1;
       for (final effect in item.effects) {
         totals.update(
           effect.type,
@@ -461,10 +500,10 @@ class CompanyViewModel extends ChangeNotifier {
     );
   }
 
-  List<String> _activeEffectSummaryLabels() {
+  List<String> _activeEffectSummaryLabels(GameSessionState session) {
     final totals = <WelfareEffectType, int>{};
     for (final item in _welfareItems) {
-      if (!_session.activeWelfareItemIds.contains(item.id)) {
+      if (!session.activeWelfareItemIds.contains(item.id)) {
         continue;
       }
       for (final effect in item.effects) {
@@ -476,10 +515,10 @@ class CompanyViewModel extends ChangeNotifier {
       }
     }
     for (final item in _equipmentItems) {
-      if (!_session.activeEquipmentItemIds.contains(item.id)) {
+      if (!session.activeEquipmentItemIds.contains(item.id)) {
         continue;
       }
-      final level = _session.equipmentLevels[item.id] ?? 1;
+      final level = session.equipmentLevels[item.id] ?? 1;
       for (final effect in item.effects) {
         totals.update(
           effect.type,
@@ -496,12 +535,12 @@ class CompanyViewModel extends ChangeNotifier {
     );
   }
 
-  Future<_NetIncomeRate> _activationNetIncome(WelfareItem item) {
-    final nextActiveWelfareItemIds = {
-      ..._session.activeWelfareItemIds,
-      item.id,
-    };
-    final nextState = _session.copyWith(
+  Future<_NetIncomeRate> _activationNetIncome(
+    WelfareItem item,
+    GameSessionState session,
+  ) {
+    final nextActiveWelfareItemIds = {...session.activeWelfareItemIds, item.id};
+    final nextState = session.copyWith(
       activeWelfareItemIds: nextActiveWelfareItemIds,
       welfareScore: _welfareScoreForActiveWelfare(nextActiveWelfareItemIds),
     );
@@ -793,6 +832,7 @@ class CompanyViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _isDisposed = true;
+    _refreshVersion++;
     _sessionSubscription.cancel();
     super.dispose();
   }

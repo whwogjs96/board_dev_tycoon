@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:board_dev_tycoon/data/repositories/in_memory_game_session_repository.dart';
 import 'package:board_dev_tycoon/domain/models/developer.dart';
 import 'package:board_dev_tycoon/domain/models/developer_grade.dart';
@@ -227,15 +229,47 @@ void main() {
 
       context.dispose();
     });
+
+    test('느리게 완료된 이전 세션 갱신이 최신 화면을 덮어쓰지 않는다', () async {
+      final developerRepository = _ControlledDeveloperRepository();
+      final context = _TestContext(
+        initialState: GameSessionState(),
+        developerRepository: developerRepository,
+      );
+
+      await context.viewModel.loadCompany();
+
+      context.session.save(
+        GameSessionState(hiredDeveloperIds: const {'delayed_developer'}),
+      );
+      await _waitUntil(() => developerRepository.requestCount == 1);
+
+      context.session.save(GameSessionState());
+      await _settleAsync();
+      expect(context.viewModel.state.currentNetIncomeLabel, '+0/s');
+
+      developerRepository.completeRequest(0, _delayedDeveloper);
+      await _waitUntil(() => developerRepository.requestCount == 2);
+      developerRepository.completeRequest(1, _delayedDeveloper);
+      await _settleAsync();
+
+      expect(context.viewModel.state.currentNetIncomeLabel, '+0/s');
+
+      context.dispose();
+    });
   });
 }
 
 final class _TestContext {
-  _TestContext({required GameSessionState initialState}) {
+  _TestContext({
+    required GameSessionState initialState,
+    DeveloperRepository? developerRepository,
+  }) {
     session = InMemoryGameSessionRepository(initialState: initialState);
     final welfareRepository = _FakeWelfareRepository(_welfareItems);
     final equipmentRepository = _FakeEquipmentRepository(_equipmentItems);
-    final developerRepository = _FakeDeveloperRepository();
+    final resolvedDeveloperRepository =
+        developerRepository ?? const _FakeDeveloperRepository();
     final projectRepository = _FakeProjectRepository(_projects);
     final unlockConditionEvaluator = UnlockConditionEvaluator(
       projectRepository,
@@ -243,7 +277,7 @@ final class _TestContext {
     viewModel = CompanyViewModel(
       welfareRepository,
       equipmentRepository,
-      developerRepository,
+      resolvedDeveloperRepository,
       projectRepository,
       unlockConditionEvaluator,
       session,
@@ -275,6 +309,51 @@ final class _TestContext {
     session.dispose();
   }
 }
+
+final class _ControlledDeveloperRepository implements DeveloperRepository {
+  final List<Completer<Developer?>> _requests = [];
+
+  int get requestCount => _requests.length;
+
+  void completeRequest(int index, Developer? developer) {
+    _requests[index].complete(developer);
+  }
+
+  @override
+  Future<List<Developer>> getDevelopers({bool forceRefresh = false}) async =>
+      const [];
+
+  @override
+  Future<Developer?> getDeveloperById(String id) {
+    final completer = Completer<Developer?>();
+    _requests.add(completer);
+    return completer.future;
+  }
+}
+
+Future<void> _waitUntil(bool Function() condition) async {
+  for (var attempt = 0; attempt < 100 && !condition(); attempt++) {
+    await Future<void>.delayed(Duration.zero);
+  }
+  expect(condition(), isTrue);
+}
+
+Future<void> _settleAsync() async {
+  for (var i = 0; i < 10; i++) {
+    await Future<void>.delayed(Duration.zero);
+  }
+}
+
+final _delayedDeveloper = Developer(
+  id: 'delayed_developer',
+  name: '김지훈',
+  grade: DeveloperGrade.d,
+  parts: const {DeveloperPart.web},
+  codePerSecond: 1,
+  salary: 120,
+  stress: 0,
+  hireCost: 300,
+);
 
 final _welfareItems = <WelfareItem>[
   WelfareItem(

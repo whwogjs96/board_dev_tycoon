@@ -61,6 +61,7 @@ class ProjectsViewModel extends ChangeNotifier {
   List<Project> _projects = const [];
   bool _isLoading = false;
   bool _isDisposed = false;
+  int _refreshVersion = 0;
 
   ProjectsUiState get state => _state;
 
@@ -70,6 +71,7 @@ class ProjectsViewModel extends ChangeNotifier {
     }
 
     _isLoading = true;
+    _refreshVersion++;
     _state = const ProjectsUiState(status: ProjectsStatus.loading);
     _notifyListeners();
 
@@ -77,12 +79,14 @@ class ProjectsViewModel extends ChangeNotifier {
       _projects = await _projectRepository.getProjects(
         forceRefresh: forceRefresh,
       );
-      await _rebuildSuccessState(_gameSessionRepository.currentState);
+      await _rebuildLatestSuccessState();
     } on Object {
-      _state = const ProjectsUiState(
-        status: ProjectsStatus.error,
-        errorMessage: '프로젝트 데이터를 불러오지 못했습니다.',
-      );
+      if (!_isDisposed) {
+        _state = const ProjectsUiState(
+          status: ProjectsStatus.error,
+          errorMessage: '프로젝트 데이터를 불러오지 못했습니다.',
+        );
+      }
     } finally {
       _isLoading = false;
       _notifyListeners();
@@ -120,13 +124,30 @@ class ProjectsViewModel extends ChangeNotifier {
   }
 
   void _onSessionChanged(GameSessionState session) {
+    final refreshVersion = ++_refreshVersion;
     if (_state.status != ProjectsStatus.success) {
       return;
     }
-    unawaited(_rebuildSuccessState(session));
+    unawaited(_rebuildSuccessState(session, refreshVersion));
   }
 
-  Future<void> _rebuildSuccessState(GameSessionState session) async {
+  Future<void> _rebuildLatestSuccessState() async {
+    while (!_isDisposed) {
+      final refreshVersion = ++_refreshVersion;
+      final didCommit = await _rebuildSuccessState(
+        _gameSessionRepository.currentState,
+        refreshVersion,
+      );
+      if (didCommit) {
+        return;
+      }
+    }
+  }
+
+  Future<bool> _rebuildSuccessState(
+    GameSessionState session,
+    int refreshVersion,
+  ) async {
     final operatingSummary = await _operatingSummary(session);
     final outsourceProjects = await Future.wait(
       _projects.whereType<OutsourceProject>().map(
@@ -152,6 +173,9 @@ class ProjectsViewModel extends ChangeNotifier {
           ),
     );
 
+    if (_isDisposed || refreshVersion != _refreshVersion) {
+      return false;
+    }
     _state = ProjectsUiState(
       status: ProjectsStatus.success,
       outsourceProjects: List.unmodifiable(outsourceProjects),
@@ -159,6 +183,7 @@ class ProjectsViewModel extends ChangeNotifier {
       operatingProjects: List.unmodifiable(operatingProjects),
     );
     _notifyListeners();
+    return true;
   }
 
   Future<ProjectListItemUiModel> _mapOperatingProject(
@@ -223,6 +248,7 @@ class ProjectsViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _isDisposed = true;
+    _refreshVersion++;
     _sessionSubscription.cancel();
     super.dispose();
   }

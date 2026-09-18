@@ -225,12 +225,57 @@ void main() {
       viewModel.dispose();
       context.gameSessionRepository.dispose();
     });
+
+    test('느리게 완료된 이전 세션 갱신이 최신 화면을 덮어쓰지 않는다', () async {
+      final projectRepository = _FakeProjectRepository(
+        onGetProjects: (_) async => _projects,
+      );
+      final developerRepository = _ControlledDeveloperRepository();
+      final context = _TestContext(
+        projectRepository,
+        developerRepository: developerRepository,
+      );
+      final viewModel = context.viewModel;
+
+      await viewModel.loadProjects();
+
+      context.gameSessionRepository.save(
+        GameSessionState(
+          hiredDeveloperIds: const {'web_developer', 'server_developer'},
+        ),
+      );
+      await _waitUntil(() => developerRepository.requestCount == 1);
+
+      context.gameSessionRepository.save(GameSessionState());
+      await _settleAsync();
+      expect(viewModel.state.productProjects.single.canStart, isFalse);
+
+      developerRepository.completeRequest(0, _webDeveloper);
+      await _waitUntil(() => developerRepository.requestCount == 2);
+      developerRepository.completeRequest(1, _serverDeveloper);
+      await _settleAsync();
+
+      expect(viewModel.state.productProjects.single.canStart, isFalse);
+
+      viewModel.dispose();
+      context.gameSessionRepository.dispose();
+    });
   });
 }
 
 final class _TestContext {
-  _TestContext(ProjectRepository projectRepository) {
+  _TestContext(
+    ProjectRepository projectRepository, {
+    DeveloperRepository? developerRepository,
+  }) {
     gameSessionRepository = InMemoryGameSessionRepository();
+    final resolvedDeveloperRepository =
+        developerRepository ??
+        _FakeDeveloperRepository([
+          _webDeveloper,
+          _serverDeveloper,
+          _efficientDeveloper,
+        ]);
     viewModel = ProjectsViewModel(
       projectRepository,
       gameSessionRepository,
@@ -243,11 +288,7 @@ final class _TestContext {
         projectRepository,
         gameSessionRepository,
       ),
-      developerRepository: _FakeDeveloperRepository([
-        _webDeveloper,
-        _serverDeveloper,
-        _efficientDeveloper,
-      ]),
+      developerRepository: resolvedDeveloperRepository,
     );
   }
 
@@ -272,6 +313,40 @@ final class _FakeDeveloperRepository implements DeveloperRepository {
       }
     }
     return null;
+  }
+}
+
+final class _ControlledDeveloperRepository implements DeveloperRepository {
+  final List<Completer<Developer?>> _requests = [];
+
+  int get requestCount => _requests.length;
+
+  void completeRequest(int index, Developer? developer) {
+    _requests[index].complete(developer);
+  }
+
+  @override
+  Future<List<Developer>> getDevelopers({bool forceRefresh = false}) async =>
+      const [];
+
+  @override
+  Future<Developer?> getDeveloperById(String id) {
+    final completer = Completer<Developer?>();
+    _requests.add(completer);
+    return completer.future;
+  }
+}
+
+Future<void> _waitUntil(bool Function() condition) async {
+  for (var attempt = 0; attempt < 100 && !condition(); attempt++) {
+    await Future<void>.delayed(Duration.zero);
+  }
+  expect(condition(), isTrue);
+}
+
+Future<void> _settleAsync() async {
+  for (var i = 0; i < 10; i++) {
+    await Future<void>.delayed(Duration.zero);
   }
 }
 
