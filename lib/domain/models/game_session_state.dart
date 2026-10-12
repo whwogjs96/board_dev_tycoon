@@ -419,11 +419,11 @@ class GameSessionState {
   }
 
   static void _validateActivePlayStats(ActivePlayStats stats) {
-    if (stats.recentClickCount < 0) {
+    if (stats.recentClickTimes.length > activePlayRequiredClicks) {
       throw ArgumentError.value(
         stats,
         'activePlayStats',
-        '최근 클릭 수는 음수일 수 없습니다.',
+        '최근 클릭 시각은 $activePlayRequiredClicks개까지만 보관할 수 있습니다.',
       );
     }
   }

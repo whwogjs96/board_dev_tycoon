@@ -308,10 +308,9 @@ class GameSaveDto {
         }),
       ),
       'activePlayStats': {
-        'recentClickCount': activePlayStats.recentClickCount,
-        'lastClickedAt': activePlayStats.lastClickedAt
-            ?.toUtc()
-            .toIso8601String(),
+        'recentClickTimes': activePlayStats.recentClickTimes
+            .map((time) => time.toUtc().toIso8601String())
+            .toList(growable: false),
       },
       'gameLogs': gameLogs
           .map(
@@ -533,16 +532,24 @@ ActivePlayStats _readOptionalActivePlayStats(
   if (value is! Map<String, Object?>) {
     throw FormatException('"$key"는 객체여야 합니다.');
   }
-  final lastClickedAt = value['lastClickedAt'] == null
-      ? null
-      : _readDateTime(value, 'lastClickedAt');
+  // 이전 형식(recentClickCount/lastClickedAt)은 30초짜리 일시 데이터라 변환하지 않고 비운다.
+  final rawTimes = value['recentClickTimes'];
+  if (rawTimes == null) {
+    return const ActivePlayStats();
+  }
+  if (rawTimes is! List<Object?>) {
+    throw const FormatException('"recentClickTimes"는 배열이어야 합니다.');
+  }
+  final times = rawTimes
+      .map(
+        (raw) => _readDateTime({'recentClickTimes': raw}, 'recentClickTimes'),
+      )
+      .toList();
+  final overflow = times.length - activePlayRequiredClicks;
   return ActivePlayStats(
-    recentClickCount: _readOptionalInt(
-      value,
-      'recentClickCount',
-      defaultValue: 0,
+    recentClickTimes: List.unmodifiable(
+      overflow > 0 ? times.sublist(overflow) : times,
     ),
-    lastClickedAt: lastClickedAt,
   );
 }
 

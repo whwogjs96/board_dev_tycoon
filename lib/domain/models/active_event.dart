@@ -26,35 +26,41 @@ final class ActiveEvent {
   bool isExpiredAt(DateTime now) => !endsAt.isAfter(now);
 }
 
+const activePlayWindow = Duration(seconds: 30);
+const activePlayRequiredClicks = 10;
+
+/// 최근 [activePlayWindow] 안의 클릭 시각. 판정에 필요한 최근 [activePlayRequiredClicks]개까지만 보관한다.
 final class ActivePlayStats {
-  const ActivePlayStats({this.recentClickCount = 0, this.lastClickedAt});
+  const ActivePlayStats({this.recentClickTimes = const []});
 
-  final int recentClickCount;
-  final DateTime? lastClickedAt;
+  final List<DateTime> recentClickTimes;
 
-  ActivePlayStats recordClick(
-    DateTime now, {
-    Duration activeWindow = const Duration(seconds: 30),
-  }) {
-    final last = lastClickedAt;
-    if (last == null || now.difference(last) > activeWindow) {
-      return ActivePlayStats(recentClickCount: 1, lastClickedAt: now);
-    }
+  DateTime? get lastClickedAt =>
+      recentClickTimes.isEmpty ? null : recentClickTimes.last;
+
+  ActivePlayStats recordClick(DateTime now) {
+    final times = [
+      ...recentClickTimes.where((time) => _isWithinWindow(time, now)),
+      now,
+    ];
+    final overflow = times.length - activePlayRequiredClicks;
     return ActivePlayStats(
-      recentClickCount: recentClickCount + 1,
-      lastClickedAt: now,
+      recentClickTimes: List.unmodifiable(
+        overflow > 0 ? times.sublist(overflow) : times,
+      ),
     );
   }
 
-  bool isActiveAt(
-    DateTime now, {
-    Duration activeWindow = const Duration(seconds: 30),
-    int requiredClicks = 10,
-  }) {
-    final last = lastClickedAt;
-    if (last == null || recentClickCount < requiredClicks) {
-      return false;
-    }
-    return now.difference(last) <= activeWindow;
+  /// 최근 30초 안에 클릭이 10회 이상이면 클릭 플레이 중이다.
+  bool isActiveAt(DateTime now) {
+    final count = recentClickTimes
+        .where((time) => _isWithinWindow(time, now))
+        .length;
+    return count >= activePlayRequiredClicks;
+  }
+
+  static bool _isWithinWindow(DateTime time, DateTime now) {
+    final elapsed = now.difference(time);
+    return !elapsed.isNegative && elapsed <= activePlayWindow;
   }
 }

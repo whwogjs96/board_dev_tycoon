@@ -450,7 +450,7 @@ void main() {
     gate.release.complete();
     expect((await pending).status, ActiveEventSpawnStatus.spawned);
     expect(session.currentState.money, 1500);
-    expect(session.currentState.activePlayStats.recentClickCount, 1);
+    expect(session.currentState.activePlayStats.recentClickTimes, hasLength(1));
     service.dispose();
   });
 

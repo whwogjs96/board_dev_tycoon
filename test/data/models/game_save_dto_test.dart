@@ -206,8 +206,10 @@ void main() {
           ),
         },
         activePlayStats: ActivePlayStats(
-          recentClickCount: 12,
-          lastClickedAt: DateTime.utc(2026, 8, 1, 10, 1, 5),
+          recentClickTimes: [
+            DateTime.utc(2026, 8, 1, 10, 1, 4),
+            DateTime.utc(2026, 8, 1, 10, 1, 5),
+          ],
         ),
       );
 
@@ -223,11 +225,10 @@ void main() {
         restored.activeEvents['quick_sync']?.endsAt,
         DateTime.utc(2026, 8, 1, 10, 2),
       );
-      expect(restored.activePlayStats.recentClickCount, 12);
-      expect(
-        restored.activePlayStats.lastClickedAt,
+      expect(restored.activePlayStats.recentClickTimes, [
+        DateTime.utc(2026, 8, 1, 10, 1, 4),
         DateTime.utc(2026, 8, 1, 10, 1, 5),
-      );
+      ]);
     });
 
     test('활성 프로젝트가 없는 상태를 복원한다', () {
@@ -281,7 +282,7 @@ void main() {
       expect(restored.activeIncentives, isEmpty);
       expect(restored.pendingActiveEvent, isNull);
       expect(restored.activeEvents, isEmpty);
-      expect(restored.activePlayStats.recentClickCount, 0);
+      expect(restored.activePlayStats.recentClickTimes, isEmpty);
       expect(restored.gameLogs, isEmpty);
       expect(restored.payrollPriorities, isEmpty);
       expect(restored.payrollDebts, isEmpty);

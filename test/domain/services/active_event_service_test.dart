@@ -16,8 +16,7 @@ void main() {
       final session = InMemoryGameSessionRepository(
         initialState: GameSessionState(
           activePlayStats: ActivePlayStats(
-            recentClickCount: 10,
-            lastClickedAt: now,
+            recentClickTimes: List.filled(activePlayRequiredClicks, now),
           ),
         ),
       );
@@ -82,8 +81,7 @@ void main() {
       final session = InMemoryGameSessionRepository(
         initialState: GameSessionState(
           activePlayStats: ActivePlayStats(
-            recentClickCount: 10,
-            lastClickedAt: now,
+            recentClickTimes: List.filled(activePlayRequiredClicks, now),
           ),
         ),
       );
@@ -150,10 +148,59 @@ void main() {
       useCase.recordClick();
       useCase.recordClick();
 
-      expect(session.currentState.activePlayStats.recentClickCount, 2);
+      expect(session.currentState.activePlayStats.recentClickTimes, [now, now]);
       expect(session.currentState.activePlayStats.lastClickedAt, now);
 
       session.dispose();
+    });
+  });
+
+  group('ActivePlayStats', () {
+    final start = DateTime.utc(2026, 8, 1, 10);
+
+    ActivePlayStats clicksEvery(Duration interval, int count) {
+      var stats = const ActivePlayStats();
+      for (var i = 0; i < count; i++) {
+        stats = stats.recordClick(start.add(interval * i));
+      }
+      return stats;
+    }
+
+    test('최근 30초 안에 10회 클릭하면 클릭 플레이 중이다', () {
+      final stats = clicksEvery(const Duration(seconds: 3), 10);
+
+      expect(stats.isActiveAt(start.add(const Duration(seconds: 27))), isTrue);
+    });
+
+    test('간격이 30초 이내여도 최근 30초 안의 클릭이 10회 미만이면 아니다', () {
+      final stats = clicksEvery(const Duration(seconds: 25), 20);
+      final lastClick = start.add(const Duration(seconds: 25 * 19));
+
+      expect(stats.isActiveAt(lastClick), isFalse);
+    });
+
+    test('연타 후 30초가 지나면 클릭 플레이가 끝난다', () {
+      final stats = clicksEvery(const Duration(milliseconds: 100), 50);
+      final lastClick = start.add(const Duration(milliseconds: 4900));
+
+      expect(
+        stats.isActiveAt(lastClick.add(const Duration(seconds: 1))),
+        isTrue,
+      );
+      expect(
+        stats.isActiveAt(lastClick.add(const Duration(seconds: 31))),
+        isFalse,
+      );
+    });
+
+    test('판정에 필요한 최근 10회까지만 보관한다', () {
+      final stats = clicksEvery(const Duration(milliseconds: 100), 50);
+
+      expect(stats.recentClickTimes, hasLength(activePlayRequiredClicks));
+      expect(
+        stats.lastClickedAt,
+        start.add(const Duration(milliseconds: 4900)),
+      );
     });
   });
 
