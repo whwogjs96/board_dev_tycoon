@@ -102,6 +102,7 @@ void main() {
       );
       final context = _TestContext(
         initialState: GameSessionState(
+          welfareScore: 10,
           activeProjectId: 'landing_page',
           hiredDevelopers: {generatedDeveloper.id: generatedDeveloper},
         ),
@@ -237,6 +238,7 @@ void main() {
       final context = _TestContext(
         initialState: GameSessionState(
           money: 100,
+          welfareScore: 10,
           activeProjectId: 'landing_page',
           runningProductCounts: const {'todo_saas': 1},
           hiredDeveloperIds: const {'web_dev', 'server_dev'},
@@ -255,6 +257,53 @@ void main() {
       expect(result.operatingIncome, 30);
       expect(result.appliedCode, 20);
       expect(context.session.currentState.money, 130);
+
+      context.dispose();
+    });
+
+    test('복지 점수가 스트레스보다 낮은 재직자는 부족분 1점당 5%씩 생산량이 줄어든다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          welfareScore: 22,
+          activeProjectId: 'landing_page',
+          hiredDevelopers: {_stressedDeveloper.id: _stressedDeveloper},
+        ),
+      );
+
+      final result = await context.service.tick();
+
+      expect(result.producedCode, 34);
+
+      context.dispose();
+    });
+
+    test('복지 부족 생산량 감소는 최대 50%까지만 적용한다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          activeProjectId: 'landing_page',
+          hiredDevelopers: {_stressedDeveloper.id: _stressedDeveloper},
+        ),
+      );
+
+      final result = await context.service.tick();
+
+      expect(result.producedCode, 20);
+
+      context.dispose();
+    });
+
+    test('복지 점수가 스트레스 이상이면 생산량을 줄이지 않는다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          welfareScore: 25,
+          activeProjectId: 'landing_page',
+          hiredDevelopers: {_stressedDeveloper.id: _stressedDeveloper},
+        ),
+      );
+
+      final result = await context.service.tick();
+
+      expect(result.producedCode, 40);
 
       context.dispose();
     });
@@ -400,6 +449,17 @@ final class _FixedDeveloperTraitCalculator
     return operatingIncomePercent;
   }
 }
+
+final _stressedDeveloper = Developer(
+  id: 'stressed_dev',
+  name: '최유진',
+  grade: DeveloperGrade.b,
+  parts: const {DeveloperPart.web},
+  codePerSecond: 40,
+  salary: 1000,
+  stress: 25,
+  hireCost: 2000,
+);
 
 final _developers = <Developer>[
   Developer(

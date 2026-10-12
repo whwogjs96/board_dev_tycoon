@@ -207,7 +207,7 @@ void main() {
       context.dispose();
     });
 
-    test('개발자 상세용 현재 보정 수치를 계산한다', () async {
+    test('개발자 상세용 현재 보정 수치와 복지 부족 페널티를 계산한다', () async {
       final hiredDeveloper = _developers[2];
       final context = _TestContext(
         developerRepository: _FakeDeveloperRepository(
@@ -234,9 +234,10 @@ void main() {
       final developer = viewModel.state.hiredDevelopers.single;
 
       expect(developer.codePerSecondLabel, '140 코드/s');
-      expect(developer.currentCodePerSecondLabel, '265 코드/s');
+      expect(developer.currentCodePerSecondLabel, '199 코드/s');
       expect(developer.codeAdjustmentLabels, [
         '특성 +15%',
+        '복지 부족 -25%',
         '복지/장비 +10%',
         '인센티브 +50%',
       ]);

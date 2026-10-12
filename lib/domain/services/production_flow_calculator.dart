@@ -14,6 +14,7 @@ import '../repositories/welfare_repository.dart';
 import '../use_cases/incentive_use_case.dart';
 import 'developer_trait_effect_calculator.dart';
 import 'welfare_effect_calculator.dart';
+import 'welfare_shortage_penalty.dart';
 
 class ProductionFlowCalculator {
   const ProductionFlowCalculator(
@@ -138,9 +139,13 @@ class ProductionFlowCalculator {
   }) async {
     var total = 0;
     for (final developer in hiredDevelopers) {
-      total += await _developerTraitEffectCalculator.codePerSecondFor(
-        developer,
+      final traitAdjusted = await _developerTraitEffectCalculator
+          .codePerSecondFor(developer);
+      final penaltyPercent = welfareShortagePenaltyPercent(
+        stress: await _developerTraitEffectCalculator.stressFor(developer),
+        welfareScore: state.welfareScore,
       );
+      total += applyPercentReduction(traitAdjusted, penaltyPercent);
     }
     final welfarePercent = await _totalWelfareEffectPercent(
       WelfareEffectType.developerCodePercent,

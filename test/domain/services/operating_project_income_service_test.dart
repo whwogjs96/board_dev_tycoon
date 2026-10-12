@@ -24,6 +24,7 @@ void main() {
       final context = _TestContext(
         initialState: GameSessionState(
           money: 100,
+          welfareScore: 10,
           runningProductCounts: const {'todo_saas': 2, 'bug_tracker': 1},
           hiredDeveloperIds: const {'senior_dev'},
         ),

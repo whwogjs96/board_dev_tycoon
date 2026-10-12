@@ -15,6 +15,7 @@ import '../../domain/repositories/developer_trait_repository.dart';
 import '../../domain/repositories/developer_repository.dart';
 import '../../domain/repositories/game_session_repository.dart';
 import '../../domain/services/welfare_effect_calculator.dart';
+import '../../domain/services/welfare_shortage_penalty.dart';
 import '../../domain/services/game_log_service.dart';
 import '../../domain/use_cases/developer_employment_use_cases.dart';
 import '../../domain/use_cases/generate_developer_candidates_use_case.dart';
@@ -727,13 +728,28 @@ class DevelopersViewModel extends ChangeNotifier {
       developer.codePerSecond,
       _totalTraitEffect(developer, (effects) => effects.codeProductionPercent),
     );
-    final welfareAdjusted = applyPercentBonus(
+    final penaltyAdjusted = applyPercentReduction(
       traitAdjusted,
+      _welfareShortagePenaltyPercent(developer),
+    );
+    final welfareAdjusted = applyPercentBonus(
+      penaltyAdjusted,
       _developerCodeBonusPercent,
     );
     return applyPercentBonus(
       welfareAdjusted,
       _activeDeveloperCodePercent(_session),
+    );
+  }
+
+  /// 재직 중인 개발자에게만 적용한다. 후보는 복지가 부족하면 고용할 수 없다.
+  int _welfareShortagePenaltyPercent(Developer developer) {
+    if (!_session.isDeveloperHired(developer.id)) {
+      return 0;
+    }
+    return welfareShortagePenaltyPercent(
+      stress: _currentStress(developer),
+      welfareScore: _session.welfareScore,
     );
   }
 
@@ -759,8 +775,12 @@ class DevelopersViewModel extends ChangeNotifier {
       (effects) => effects.codeProductionPercent,
     );
     final incentivePercent = _activeDeveloperCodePercent(_session);
+    final penaltyPercent = _welfareShortagePenaltyPercent(developer);
     if (traitCodePercent != 0) {
       labels.add('특성 ${_formatSignedPercent(traitCodePercent)}');
+    }
+    if (penaltyPercent != 0) {
+      labels.add('복지 부족 ${_formatSignedPercent(-penaltyPercent)}');
     }
     if (_developerCodeBonusPercent != 0) {
       labels.add('복지/장비 ${_formatSignedPercent(_developerCodeBonusPercent)}');
