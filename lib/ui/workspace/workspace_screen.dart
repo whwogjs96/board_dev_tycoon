@@ -41,14 +41,29 @@ class WorkspaceScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 12),
                   ],
-                  if (state.pendingEvent case final event?) ...[
-                    _ActiveEventCard(
-                      event: event,
-                      onAccept: viewModel.acceptActiveEvent,
-                      onDismiss: viewModel.dismissActiveEvent,
+                  AnimatedSize(
+                    duration: const Duration(milliseconds: 250),
+                    curve: Curves.easeOut,
+                    alignment: Alignment.topCenter,
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 250),
+                      child: switch (state.pendingEvent) {
+                        final event? => Padding(
+                          key: ValueKey(event.id),
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: _ActiveEventCard(
+                            event: event,
+                            onAccept: viewModel.acceptActiveEvent,
+                            onDismiss: viewModel.dismissActiveEvent,
+                          ),
+                        ),
+                        null => const SizedBox(
+                          key: ValueKey('no-pending-event'),
+                          width: double.infinity,
+                        ),
+                      },
                     ),
-                    const SizedBox(height: 12),
-                  ],
+                  ),
                   if (state.activeEventLabels.isNotEmpty) ...[
                     _ActiveEventBuffRow(labels: state.activeEventLabels),
                     const SizedBox(height: 12),

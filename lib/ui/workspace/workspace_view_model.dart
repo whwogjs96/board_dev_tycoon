@@ -75,6 +75,7 @@ class WorkspaceViewModel extends ChangeNotifier {
   final ProductionFlowCalculator? _productionFlowCalculator;
 
   late final StreamSubscription<GameSessionState> _sessionSubscription;
+  Timer? _eventCountdownTimer;
   WorkspaceUiState _state = const WorkspaceUiState.loading();
   bool _isProcessingWrites = false;
   bool _isDisposed = false;
@@ -206,6 +207,7 @@ class WorkspaceViewModel extends ChangeNotifier {
         activeEventLabels: activeEventLabels,
         noticeMessage: _noticeMessage,
       );
+      _syncEventCountdownTimer();
       _notifyListeners();
       return;
     }
@@ -239,6 +241,43 @@ class WorkspaceViewModel extends ChangeNotifier {
         errorMessage: '작업실 데이터를 불러오지 못했습니다.',
       );
     }
+    _syncEventCountdownTimer();
+    _notifyListeners();
+  }
+
+  /// 이벤트 남은 시간은 게임 상태가 바뀌지 않아도 흘러야 하므로, 이벤트가 있는 동안만 1초마다 다시 계산한다.
+  void _syncEventCountdownTimer() {
+    final hasEvent =
+        _state.pendingEvent != null || _state.activeEventLabels.isNotEmpty;
+    if (!hasEvent || _isDisposed) {
+      _eventCountdownTimer?.cancel();
+      _eventCountdownTimer = null;
+      return;
+    }
+    _eventCountdownTimer ??= Timer.periodic(
+      const Duration(seconds: 1),
+      (_) => unawaited(_refreshEventCountdown()),
+    );
+  }
+
+  Future<void> _refreshEventCountdown() async {
+    final refreshVersion = _refreshVersion;
+    final session = _gameSessionRepository.currentState;
+    final pendingEvent = await _mapPendingEvent(session);
+    final activeEventLabels = await _mapActiveEventLabels(session);
+    if (_isDisposed || refreshVersion != _refreshVersion) {
+      return;
+    }
+    _state = WorkspaceUiState(
+      status: _state.status,
+      codeFlow: _state.codeFlow,
+      activeProject: _state.activeProject,
+      pendingEvent: pendingEvent,
+      activeEventLabels: activeEventLabels,
+      noticeMessage: _state.noticeMessage,
+      errorMessage: _state.errorMessage,
+    );
+    _syncEventCountdownTimer();
     _notifyListeners();
   }
 
@@ -344,10 +383,12 @@ class WorkspaceViewModel extends ChangeNotifier {
     if (definition == null) {
       return null;
     }
-    final remainingSeconds = pending.expiresAt
-        .difference(DateTime.now().toUtc())
-        .inSeconds
-        .clamp(0, 999);
+    // 수락 제한이 지난 이벤트는 정리 전이라도 카드를 숨긴다.
+    final remaining = pending.expiresAt.difference(DateTime.now().toUtc());
+    if (remaining <= Duration.zero) {
+      return null;
+    }
+    final remainingSeconds = _ceilSeconds(remaining).clamp(1, 999);
     return ActiveEventUiModel(
       id: definition.id,
       name: definition.name,
@@ -375,14 +416,16 @@ class WorkspaceViewModel extends ChangeNotifier {
       if (definition == null) {
         continue;
       }
-      final remainingSeconds = event.endsAt
-          .difference(now)
-          .inSeconds
-          .clamp(0, 999);
+      final remainingSeconds = _ceilSeconds(
+        event.endsAt.difference(now),
+      ).clamp(1, 999);
       labels.add('${definition.name} ${remainingSeconds}s');
     }
     return List.unmodifiable(labels);
   }
+
+  int _ceilSeconds(Duration duration) =>
+      (duration.inMilliseconds + 999) ~/ 1000;
 
   String _effectLabel(ActiveEventDefinition definition) {
     return definition.effects
@@ -492,6 +535,7 @@ class WorkspaceViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _isDisposed = true;
+    _eventCountdownTimer?.cancel();
     _sessionSubscription.cancel();
     super.dispose();
   }

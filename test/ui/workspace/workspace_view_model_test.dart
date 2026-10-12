@@ -1,4 +1,7 @@
 import 'package:board_dev_tycoon/data/repositories/in_memory_game_session_repository.dart';
+import 'package:board_dev_tycoon/domain/models/active_event.dart';
+import 'package:board_dev_tycoon/domain/models/active_event_definition.dart';
+import 'package:board_dev_tycoon/domain/models/active_event_effect.dart';
 import 'package:board_dev_tycoon/domain/models/developer.dart';
 import 'package:board_dev_tycoon/domain/models/developer_grade.dart';
 import 'package:board_dev_tycoon/domain/models/developer_part.dart';
@@ -8,6 +11,7 @@ import 'package:board_dev_tycoon/domain/models/project_difficulty.dart';
 import 'package:board_dev_tycoon/domain/models/project_grade.dart';
 import 'package:board_dev_tycoon/domain/models/welfare_effect.dart';
 import 'package:board_dev_tycoon/domain/models/welfare_item.dart';
+import 'package:board_dev_tycoon/domain/repositories/active_event_repository.dart';
 import 'package:board_dev_tycoon/domain/repositories/developer_repository.dart';
 import 'package:board_dev_tycoon/domain/repositories/project_repository.dart';
 import 'package:board_dev_tycoon/domain/repositories/welfare_repository.dart';
@@ -18,6 +22,52 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('WorkspaceViewModel', () {
+    test('게임 상태가 바뀌지 않아도 이벤트 남은 시간을 1초마다 갱신한다', () async {
+      final now = DateTime.now().toUtc();
+      final context = _TestContext(
+        initialState: GameSessionState(
+          pendingActiveEvent: PendingActiveEvent(
+            definitionId: _quietEvent.id,
+            createdAt: now,
+            expiresAt: now.add(const Duration(seconds: 20)),
+          ),
+        ),
+      );
+      await _pumpAsync();
+      final before = context.viewModel.state.pendingEvent?.remainingLabel;
+
+      await Future<void>.delayed(const Duration(milliseconds: 2100));
+      await _pumpAsync();
+
+      expect(before, '20s');
+      expect(context.viewModel.state.pendingEvent?.remainingLabel, '18s');
+
+      context.dispose();
+    });
+
+    test('수락 제한 시간이 지나면 정리 전이라도 이벤트 카드를 숨긴다', () async {
+      final now = DateTime.now().toUtc();
+      final context = _TestContext(
+        initialState: GameSessionState(
+          pendingActiveEvent: PendingActiveEvent(
+            definitionId: _quietEvent.id,
+            createdAt: now.subtract(const Duration(seconds: 19)),
+            expiresAt: now.add(const Duration(milliseconds: 800)),
+          ),
+        ),
+      );
+      await _pumpAsync();
+      expect(context.viewModel.state.pendingEvent?.remainingLabel, '1s');
+
+      await Future<void>.delayed(const Duration(milliseconds: 1100));
+      await _pumpAsync();
+
+      expect(context.viewModel.state.pendingEvent, isNull);
+      expect(context.session.currentState.pendingActiveEvent, isNotNull);
+
+      context.dispose();
+    });
+
     test('코드 생산 흐름에 생산, 유지, 프로젝트 투입, 수익을 표시한다', () async {
       final context = _TestContext(
         initialState: GameSessionState(
@@ -114,6 +164,7 @@ final class _TestContext {
       _FakeWelfareRepository(_welfareItems),
       session,
       WriteCodeUseCase(projectRepository, session),
+      activeEventRepository: const _FakeActiveEventRepository([_quietEvent]),
       welfareEffectCalculator: welfareEffectCalculator,
     );
   }
@@ -272,6 +323,43 @@ final class _FakeWelfareRepository implements WelfareRepository {
     for (final item in items) {
       if (item.id == id) {
         return item;
+      }
+    }
+    return null;
+  }
+}
+
+const _quietEvent = ActiveEventDefinition(
+  id: 'quiet_morning',
+  name: '조용한 오전',
+  description: '',
+  trigger: ActiveEventTrigger.always,
+  acceptLimit: Duration(seconds: 20),
+  duration: Duration(seconds: 50),
+  weight: 1,
+  effects: [
+    ActiveEventEffect(
+      type: ActiveEventEffectType.developerCodePercent,
+      value: 10,
+    ),
+  ],
+);
+
+final class _FakeActiveEventRepository implements ActiveEventRepository {
+  const _FakeActiveEventRepository(this.events);
+
+  final List<ActiveEventDefinition> events;
+
+  @override
+  Future<List<ActiveEventDefinition>> getActiveEvents({
+    bool forceRefresh = false,
+  }) async => events;
+
+  @override
+  Future<ActiveEventDefinition?> getActiveEventById(String id) async {
+    for (final event in events) {
+      if (event.id == id) {
+        return event;
       }
     }
     return null;
