@@ -464,6 +464,9 @@ class DevelopersViewModel extends ChangeNotifier {
       resignationCountdownSeconds,
     );
     final isHired = _session.isDeveloperHired(developer.id);
+    final currentCodePerSecond = _currentCodePerSecond(developer);
+    final currentStress = _currentStress(developer);
+    final welfarePenaltyPercent = _welfareShortagePenaltyPercent(developer);
     return DeveloperListItemUiModel(
       id: developer.id,
       name: developer.name,
@@ -475,15 +478,20 @@ class DevelopersViewModel extends ChangeNotifier {
       codePerSecondLabel: '${_formatNumber(developer.codePerSecond)} 코드/s',
       salaryLabel: _formatNumber(developer.salary),
       stressLabel: _formatNumber(developer.stress),
-      currentCodePerSecondLabel:
-          '${_formatNumber(_currentCodePerSecond(developer))} 코드/s',
+      currentCodePerSecond: currentCodePerSecond,
+      currentSalary: currentSalary,
+      currentStress: currentStress,
+      currentCodePerSecondLabel: '${_formatNumber(currentCodePerSecond)} 코드/s',
       codeAdjustmentLabels: _codeAdjustmentLabels(developer),
       currentSalaryLabel: _formatNumber(currentSalary),
       currentPayrollCostPerSecondLabel: formatAveragePerSecond(
         currentSalary,
         periodSeconds: defaultPayrollPeriodSeconds,
       ),
-      currentStressLabel: _formatNumber(_currentStress(developer)),
+      currentStressLabel: _formatNumber(currentStress),
+      welfarePenaltyLabel: welfarePenaltyPercent > 0
+          ? '복지 부족 ${_formatSignedPercent(-welfarePenaltyPercent)}'
+          : null,
       welfareComparison: _welfareComparison(developer),
       hireCostLabel: _formatNumber(developer.hireCost),
       traits: List.unmodifiable(developer.traitIds.map(_mapTrait)),

@@ -90,6 +90,7 @@ class _DevelopersScreenState extends State<DevelopersScreen> {
             onFire: _fireDeveloper,
             onPayrollPriorityChanged: widget.viewModel.setPayrollPriority,
             onRepayPayrollDebt: _repayPayrollDebt,
+            onDeveloperTap: _showDeveloperDetails,
           ),
           Column(
             children: [
@@ -127,7 +128,9 @@ class _DevelopersScreenState extends State<DevelopersScreen> {
       showDragHandle: true,
       builder: (context) => _DeveloperDetailsSheet(
         developer: developer,
-        onHire: developer.canHire ? () => _hireDeveloper(developer.id) : null,
+        onHire: !developer.isHired && developer.canHire
+            ? () => _hireDeveloper(developer.id)
+            : null,
       ),
     );
   }
@@ -301,6 +304,7 @@ class _HiredDeveloperList extends StatelessWidget {
     required this.onFire,
     required this.onPayrollPriorityChanged,
     required this.onRepayPayrollDebt,
+    required this.onDeveloperTap,
   });
 
   final List<DeveloperListItemUiModel> developers;
@@ -311,6 +315,7 @@ class _HiredDeveloperList extends StatelessWidget {
   final void Function(String developerId, PayrollPriority priority)
   onPayrollPriorityChanged;
   final ValueChanged<DeveloperListItemUiModel> onRepayPayrollDebt;
+  final ValueChanged<DeveloperListItemUiModel> onDeveloperTap;
 
   @override
   Widget build(BuildContext context) {
@@ -346,6 +351,7 @@ class _HiredDeveloperList extends StatelessWidget {
         final developer = developers[index - (hasRiskBanner ? 1 : 0)];
         return _DeveloperListItem(
           developer: developer,
+          onTap: () => onDeveloperTap(developer),
           trailing: FilledButton.tonalIcon(
             onPressed: () => onFire(developer),
             icon: const Icon(Icons.person_remove_alt_1_rounded),
@@ -970,6 +976,13 @@ class _DeveloperListItem extends StatelessWidget {
                             ),
                             for (final part in developer.parts)
                               Pill(label: part, color: AppColors.progress),
+                            if (developer.welfarePenaltyLabel
+                                case final penaltyLabel?)
+                              Pill(
+                                key: Key('welfare-penalty-${developer.id}'),
+                                label: penaltyLabel,
+                                color: AppColors.danger,
+                              ),
                           ],
                         ),
                       ],
@@ -992,14 +1005,18 @@ class _DeveloperListItem extends StatelessWidget {
               const SizedBox(height: 12),
               Row(
                 children: [
-                  const Icon(
-                    Icons.handshake_outlined,
+                  Icon(
+                    developer.isHired
+                        ? Icons.payments_outlined
+                        : Icons.handshake_outlined,
                     size: 17,
                     color: AppColors.textSecondary,
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    '고용 비용 ${developer.hireCostLabel}',
+                    developer.isHired
+                        ? '인건비 ${developer.currentPayrollCostPerSecondLabel}'
+                        : '고용 비용 ${developer.hireCostLabel}',
                     style: const TextStyle(
                       color: AppColors.textPrimary,
                       fontSize: 12,
@@ -1047,24 +1064,24 @@ class _DeveloperStatBars extends StatelessWidget {
       children: [
         _DeveloperStatBar(
           label: '코드 생산량',
-          valueLabel: developer.codePerSecondLabel,
-          value: developer.codePerSecond,
+          valueLabel: developer.currentCodePerSecondLabel,
+          value: developer.currentCodePerSecond,
           maxValue: maxValues.codePerSecond,
           color: AppColors.code,
         ),
         const SizedBox(height: 7),
         _DeveloperStatBar(
           label: '월급 부담',
-          valueLabel: developer.salaryLabel,
-          value: developer.salary,
+          valueLabel: developer.currentSalaryLabel,
+          value: developer.currentSalary,
           maxValue: maxValues.salary,
           color: AppColors.money,
         ),
         const SizedBox(height: 7),
         _DeveloperStatBar(
           label: '스트레스',
-          valueLabel: developer.stressLabel,
-          value: developer.stress,
+          valueLabel: developer.currentStressLabel,
+          value: developer.currentStress,
           maxValue: maxValues.stress,
           color: AppColors.warning,
         ),
@@ -1225,7 +1242,8 @@ class _DeveloperDetailsSheet extends StatelessWidget {
             _DetailRow(label: '기본 코드 생산량', value: developer.codePerSecondLabel),
             _DetailRow(label: '기본 월급', value: developer.salaryLabel),
             _DetailRow(label: '기본 필요 복지', value: developer.stressLabel),
-            _DetailRow(label: '고용 비용', value: developer.hireCostLabel),
+            if (!developer.isHired)
+              _DetailRow(label: '고용 비용', value: developer.hireCostLabel),
             const SizedBox(height: 18),
             Text('특성', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
@@ -1243,25 +1261,27 @@ class _DeveloperDetailsSheet extends StatelessWidget {
                     ),
                 ],
               ),
-            const SizedBox(height: 24),
-            if (developer.disabledReason != null) ...[
-              Text(
-                developer.disabledReason!,
-                style: const TextStyle(
-                  color: AppColors.danger,
-                  fontWeight: FontWeight.w700,
+            if (!developer.isHired) ...[
+              const SizedBox(height: 24),
+              if (developer.disabledReason != null) ...[
+                Text(
+                  developer.disabledReason!,
+                  style: const TextStyle(
+                    color: AppColors.danger,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: onHire,
+                  icon: const Icon(Icons.person_add_alt_1_rounded),
+                  label: const Text('고용'),
                 ),
               ),
-              const SizedBox(height: 10),
             ],
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: onHire,
-                icon: const Icon(Icons.person_add_alt_1_rounded),
-                label: const Text('고용'),
-              ),
-            ),
           ],
         ),
       ),

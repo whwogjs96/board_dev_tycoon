@@ -52,6 +52,9 @@ class DeveloperListItemUiModel {
     required this.codePerSecondLabel,
     required this.salaryLabel,
     required this.stressLabel,
+    required this.currentCodePerSecond,
+    required this.currentSalary,
+    required this.currentStress,
     required this.currentCodePerSecondLabel,
     required this.codeAdjustmentLabels,
     required this.currentSalaryLabel,
@@ -74,6 +77,7 @@ class DeveloperListItemUiModel {
     required this.payrollResignationCountdownLabel,
     required this.isPayrollResignationRisk,
     required this.canRepayPayrollDebt,
+    this.welfarePenaltyLabel,
     this.disabledReason,
     this.fireDisabledReason,
   });
@@ -88,6 +92,9 @@ class DeveloperListItemUiModel {
   final String codePerSecondLabel;
   final String salaryLabel;
   final String stressLabel;
+  final int currentCodePerSecond;
+  final int currentSalary;
+  final int currentStress;
   final String currentCodePerSecondLabel;
   final List<String> codeAdjustmentLabels;
   final String currentSalaryLabel;
@@ -110,6 +117,9 @@ class DeveloperListItemUiModel {
   final String payrollResignationCountdownLabel;
   final bool isPayrollResignationRisk;
   final bool canRepayPayrollDebt;
+
+  /// 재직 중 복지 부족으로 생산량이 줄어든 경우의 표시 문구. 예: `복지 부족 -25%`
+  final String? welfarePenaltyLabel;
   final String? disabledReason;
   final String? fireDisabledReason;
 }
