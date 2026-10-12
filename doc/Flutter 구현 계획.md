@@ -201,8 +201,8 @@ MVP는 Flutter SDK의 `ChangeNotifier`와 `ListenableBuilder`를 사용합니다
 
 ## 이후 확장
 
-- 액티브 이벤트
-- 개발자 특성
+액티브 이벤트와 개발자 특성은 MVP 이후 구현을 마쳤습니다.
+
 - 인센티브 종류 확장
 - 오프라인 정산 고도화
 - 업적
