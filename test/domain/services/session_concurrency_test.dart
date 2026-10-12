@@ -170,11 +170,11 @@ void main() {
     final service = payroll();
     final pending = service.tick();
     await gate.entered.future;
-    FireDeveloperUseCase(session).execute(_developer.id);
+    await FireDeveloperUseCase(session, catalog).execute(_developer.id);
     gate.release.complete();
     expect((await pending).expense, 0);
     expect(session.currentState.hiredDeveloperIds, isEmpty);
-    expect(session.currentState.money, 1000);
+    expect(session.currentState.money, 880);
     service.dispose();
   });
 
@@ -384,7 +384,7 @@ void main() {
       session,
     ).execute(_product.id);
     await gate.entered.future;
-    FireDeveloperUseCase(session).execute(_developer.id);
+    await FireDeveloperUseCase(session, catalog).execute(_developer.id);
     gate.release.complete();
     expect((await pending).status, StartProjectStatus.requiresDevelopers);
     expect(session.currentState.activeProjectId, isNull);

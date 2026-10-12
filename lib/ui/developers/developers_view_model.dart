@@ -225,13 +225,12 @@ class DevelopersViewModel extends ChangeNotifier {
     return result;
   }
 
-  FireDeveloperResult fireDeveloper(String developerId) {
-    final developer = _session.hiredDevelopers[developerId];
-    final severance = developer == null ? 0 : severanceFor(developer);
-    final result = _fireDeveloperUseCase.execute(
-      developerId,
-      severance: severance,
-    );
+  Future<FireDeveloperResult> fireDeveloper(String developerId) async {
+    final developer =
+        _session.hiredDevelopers[developerId] ??
+        _hiredDeveloperSnapshots[developerId];
+    final result = await _fireDeveloperUseCase.execute(developerId);
+    final severance = result.severance;
     if (result.isFired) {
       final name = developer?.name ?? '개발자';
       _setNotice('개발자를 해고했습니다. 퇴직금 ${_formatNumber(severance)}원 지급');
@@ -305,8 +304,6 @@ class DevelopersViewModel extends ChangeNotifier {
     }
     return result;
   }
-
-  int severanceFor(Developer developer) => developer.salary;
 
   void selectGrade(DeveloperGrade? grade) {
     if (_state.selectedGrade == grade) {
@@ -562,7 +559,8 @@ class DevelopersViewModel extends ChangeNotifier {
     if (!_session.isDeveloperHired(developer.id)) {
       return '재직 중인 개발자가 아닙니다.';
     }
-    final severance = severanceFor(developer);
+    // 표시용 예상 퇴직금. 실제 차감액은 FireDeveloperUseCase가 같은 기준으로 계산한다.
+    final severance = _currentSalary(developer);
     if (_session.money < severance) {
       return '퇴직금 ${_formatNumber(severance)}원이 부족합니다.';
     }

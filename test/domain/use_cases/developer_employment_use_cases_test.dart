@@ -197,7 +197,7 @@ void main() {
   });
 
   group('FireDeveloperUseCase', () {
-    test('고용된 개발자를 해고한다', () {
+    test('고용된 개발자를 해고하고 월급 1회분을 퇴직금으로 차감한다', () async {
       final context = _TestContext(
         initialState: GameSessionState(
           money: 500,
@@ -222,10 +222,7 @@ void main() {
         ),
       );
 
-      final result = context.fireDeveloper.execute(
-        'kim_minjun',
-        severance: 120,
-      );
+      final result = await context.fireDeveloper.execute('kim_minjun');
 
       expect(result.status, FireDeveloperStatus.fired);
       expect(result.severance, 120);
@@ -251,7 +248,7 @@ void main() {
       context.dispose();
     });
 
-    test('퇴직금이 부족하면 해고하지 않는다', () {
+    test('퇴직금이 부족하면 해고하지 않는다', () async {
       final context = _TestContext(
         initialState: GameSessionState(
           money: 119,
@@ -259,22 +256,40 @@ void main() {
         ),
       );
 
-      final result = context.fireDeveloper.execute(
-        'kim_minjun',
-        severance: 120,
-      );
+      final result = await context.fireDeveloper.execute('kim_minjun');
 
       expect(result.status, FireDeveloperStatus.notEnoughMoney);
+      expect(result.severance, 120);
       expect(context.session.currentState.money, 119);
       expect(context.session.currentState.hiredDeveloperIds, {'kim_minjun'});
 
       context.dispose();
     });
 
-    test('고용되지 않은 개발자는 해고하지 않는다', () {
+    test('특성으로 낮아진 현재 월급을 퇴직금 기준으로 사용한다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          money: 500,
+          hiredDeveloperIds: const {'kim_minjun'},
+        ),
+        developerTraitEffectCalculator: const _FixedDeveloperTraitCalculator(
+          salaryPercent: -15,
+        ),
+      );
+
+      final result = await context.fireDeveloper.execute('kim_minjun');
+
+      expect(result.status, FireDeveloperStatus.fired);
+      expect(result.severance, 102);
+      expect(context.session.currentState.money, 398);
+
+      context.dispose();
+    });
+
+    test('고용되지 않은 개발자는 해고하지 않는다', () async {
       final context = _TestContext();
 
-      final result = context.fireDeveloper.execute('kim_minjun');
+      final result = await context.fireDeveloper.execute('kim_minjun');
 
       expect(result.status, FireDeveloperStatus.notHired);
       expect(context.session.currentState.hiredDeveloperIds, isEmpty);
@@ -326,7 +341,11 @@ final class _TestContext {
       developerTraitEffectCalculator: developerTraitEffectCalculator,
       welfareEffectCalculator: welfareEffectCalculator,
     );
-    fireDeveloper = FireDeveloperUseCase(session);
+    fireDeveloper = FireDeveloperUseCase(
+      session,
+      developerRepository,
+      developerTraitEffectCalculator: developerTraitEffectCalculator,
+    );
   }
 
   late final DeveloperRepository developerRepository;
@@ -348,16 +367,21 @@ final class _FixedWelfareEffectCalculator implements WelfareEffectCalculator {
 
 final class _FixedDeveloperTraitCalculator
     implements DeveloperTraitEffectCalculator {
-  const _FixedDeveloperTraitCalculator({this.stressBonus = 0});
+  const _FixedDeveloperTraitCalculator({
+    this.stressBonus = 0,
+    this.salaryPercent = 0,
+  });
 
   final int stressBonus;
+  final int salaryPercent;
 
   @override
   Future<int> codePerSecondFor(Developer developer) async =>
       developer.codePerSecond;
 
   @override
-  Future<int> salaryFor(Developer developer) async => developer.salary;
+  Future<int> salaryFor(Developer developer) async =>
+      developer.salary * (100 + salaryPercent) ~/ 100;
 
   @override
   Future<int> stressFor(Developer developer) async {

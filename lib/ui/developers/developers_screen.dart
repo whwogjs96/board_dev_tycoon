@@ -170,7 +170,10 @@ class _DevelopersScreenState extends State<DevelopersScreen> {
       return;
     }
 
-    widget.viewModel.fireDeveloper(developer.id);
+    await widget.viewModel.fireDeveloper(developer.id);
+    if (!mounted) {
+      return;
+    }
     final message = widget.viewModel.state.noticeMessage ?? '개발자를 해고했습니다.';
     ScaffoldMessenger.of(
       context,
@@ -718,7 +721,10 @@ class _FireDeveloperDialog extends StatelessWidget {
         children: [
           Text('${developer.name} 개발자를 해고할까요?'),
           const SizedBox(height: 12),
-          _DialogCostRow(label: '퇴직금', value: '${developer.salaryLabel}원'),
+          _DialogCostRow(
+            label: '퇴직금',
+            value: '${developer.currentSalaryLabel}원',
+          ),
           const SizedBox(height: 8),
           const Text('직원 평판이나 만족도 패널티는 없습니다.'),
           if (developer.fireDisabledReason != null) ...[

@@ -137,7 +137,11 @@ class AppDependencies {
       developerTraitEffectCalculator: developerTraitEffectCalculator,
       welfareEffectCalculator: welfareEffectCalculator,
     );
-    fireDeveloperUseCase = FireDeveloperUseCase(gameSessionRepository);
+    fireDeveloperUseCase = FireDeveloperUseCase(
+      gameSessionRepository,
+      developerRepository,
+      developerTraitEffectCalculator: developerTraitEffectCalculator,
+    );
     refreshDeveloperCandidatesUseCase = RefreshDeveloperCandidatesUseCase(
       gameSessionRepository,
     );

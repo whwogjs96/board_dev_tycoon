@@ -138,16 +138,30 @@ class FireDeveloperResult {
 }
 
 class FireDeveloperUseCase {
-  const FireDeveloperUseCase(this._gameSessionRepository);
+  const FireDeveloperUseCase(
+    this._gameSessionRepository,
+    this._developerRepository, {
+    DeveloperTraitEffectCalculator developerTraitEffectCalculator =
+        const NoDeveloperTraitEffectCalculator(),
+  }) : _developerTraitEffectCalculator = developerTraitEffectCalculator;
 
   final GameSessionRepository _gameSessionRepository;
+  final DeveloperRepository _developerRepository;
+  final DeveloperTraitEffectCalculator _developerTraitEffectCalculator;
 
-  FireDeveloperResult execute(String developerId, {int severance = 0}) =>
-      _gameSessionRepository.transactSync((session) {
+  /// 퇴직금은 특성 효과가 반영된 현재 월급 1회분이다.
+  Future<FireDeveloperResult> execute(String developerId) =>
+      _gameSessionRepository.transact((session) async {
         final state = session.currentState;
         if (!state.isDeveloperHired(developerId)) {
           return const FireDeveloperResult(FireDeveloperStatus.notHired);
         }
+        final developer =
+            state.hiredDevelopers[developerId] ??
+            await _developerRepository.getDeveloperById(developerId);
+        final severance = developer == null
+            ? 0
+            : await _developerTraitEffectCalculator.salaryFor(developer);
         if (state.money < severance) {
           return FireDeveloperResult(
             FireDeveloperStatus.notEnoughMoney,

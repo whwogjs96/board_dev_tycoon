@@ -342,7 +342,7 @@ void main() {
       context.dispose();
     });
 
-    test('재직자를 해고하면 퇴직금을 차감하고 목록에서 제거한다', () async {
+    test('재직자를 해고하면 특성이 반영된 월급만큼 퇴직금을 차감하고 목록에서 제거한다', () async {
       final hiredDeveloper = _developers.first;
       final context = _TestContext(
         initialState: GameSessionState(
@@ -358,11 +358,11 @@ void main() {
       final viewModel = context.viewModel;
 
       await viewModel.loadDevelopers();
-      final result = viewModel.fireDeveloper(hiredDeveloper.id);
+      final result = await viewModel.fireDeveloper(hiredDeveloper.id);
 
       expect(result.status, FireDeveloperStatus.fired);
-      expect(result.severance, hiredDeveloper.salary);
-      expect(context.session.currentState.money, 900);
+      expect(result.severance, 85);
+      expect(context.session.currentState.money, 915);
       expect(context.session.currentState.hiredDeveloperIds, isEmpty);
       expect(
         context.session.currentState.payrollDebtAllocationCredits,
@@ -572,7 +572,13 @@ final class _TestContext {
         ),
         welfareEffectCalculator: welfareEffectCalculator,
       ),
-      FireDeveloperUseCase(session),
+      FireDeveloperUseCase(
+        session,
+        developerRepository,
+        developerTraitEffectCalculator: ActiveDeveloperTraitEffectCalculator(
+          _FakeDeveloperTraitRepository(_traits),
+        ),
+      ),
       RefreshDeveloperCandidatesUseCase(session),
       RepayPayrollDebtUseCase(
         session,
