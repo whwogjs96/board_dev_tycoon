@@ -135,7 +135,11 @@ class OfflineSettlementService implements OfflineSettlementRunner {
     int elapsedSeconds,
   ) async {
     final simulation = GameSessionTransaction(state);
-    await _gameTickService.applyTo(simulation, elapsedSeconds: elapsedSeconds);
+    await _gameTickService.applyTo(
+      simulation,
+      elapsedSeconds: elapsedSeconds,
+      includeActiveEvents: false,
+    );
     return _didChangeProductionFlow(state, simulation.currentState);
   }
 
@@ -144,9 +148,11 @@ class OfflineSettlementService implements OfflineSettlementRunner {
     int elapsedSeconds,
     _OfflineSettlementAccumulator accumulator,
   ) async {
+    // 액티브 이벤트는 앱 실행 중에만 이익을 주므로 오프라인 구간에는 효과를 적용하지 않는다.
     final result = await _gameTickService.applyTo(
       session,
       elapsedSeconds: elapsedSeconds,
+      includeActiveEvents: false,
     );
     accumulator.add(result.productionResult, result.expenseResult);
   }

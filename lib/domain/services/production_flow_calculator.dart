@@ -34,9 +34,17 @@ class ProductionFlowCalculator {
   final DeveloperTraitEffectCalculator _developerTraitEffectCalculator;
   final DateTime Function()? _now;
 
-  Future<ProductionFlowSummary> calculate(GameSessionState state) async {
+  /// [includeActiveEvents]가 false면 액티브 이벤트 효과를 제외한다. 이벤트는 앱 실행 중에만 이익을 주므로 오프라인 정산에서 사용한다.
+  Future<ProductionFlowSummary> calculate(
+    GameSessionState state, {
+    bool includeActiveEvents = true,
+  }) async {
     final hiredDevelopers = await _hiredDevelopers(state);
-    final production = await _totalCodePerSecond(state, hiredDevelopers);
+    final production = await _totalCodePerSecond(
+      state,
+      hiredDevelopers,
+      includeActiveEvents: includeActiveEvents,
+    );
     final maintenance = await _totalMaintenanceCodePerSecond(
       state,
       hiredDevelopers,
@@ -125,8 +133,9 @@ class ProductionFlowCalculator {
 
   Future<int> _totalCodePerSecond(
     GameSessionState state,
-    List<Developer> hiredDevelopers,
-  ) async {
+    List<Developer> hiredDevelopers, {
+    required bool includeActiveEvents,
+  }) async {
     var total = 0;
     for (final developer in hiredDevelopers) {
       total += await _developerTraitEffectCalculator.codePerSecondFor(
@@ -137,10 +146,12 @@ class ProductionFlowCalculator {
       WelfareEffectType.developerCodePercent,
       state,
     );
-    final eventPercent = await _totalActiveEventPercent(
-      ActiveEventEffectType.developerCodePercent,
-      state,
-    );
+    final eventPercent = includeActiveEvents
+        ? await _totalActiveEventPercent(
+            ActiveEventEffectType.developerCodePercent,
+            state,
+          )
+        : 0;
     final incentivePercent = _activeDeveloperCodePercent(state);
     final welfareAdjusted = applyPercentBonus(
       total,

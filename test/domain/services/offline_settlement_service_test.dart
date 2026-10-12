@@ -1,5 +1,7 @@
 import 'package:board_dev_tycoon/data/repositories/in_memory_game_session_repository.dart';
+import 'package:board_dev_tycoon/domain/models/active_event.dart';
 import 'package:board_dev_tycoon/domain/models/active_event_definition.dart';
+import 'package:board_dev_tycoon/domain/models/active_event_effect.dart';
 import 'package:board_dev_tycoon/domain/models/active_incentive.dart';
 import 'package:board_dev_tycoon/domain/models/developer.dart';
 import 'package:board_dev_tycoon/domain/models/developer_grade.dart';
@@ -341,6 +343,36 @@ void main() {
       context.dispose();
     });
 
+    test('액티브 이벤트는 온라인 틱에만 적용하고 오프라인 정산에는 적용하지 않는다', () async {
+      final context = _TestContext(
+        initialState: GameSessionState(
+          activeProjectId: 'landing_page',
+          hiredDeveloperIds: const {'web_dev'},
+          activeEvents: {
+            _codeRushEvent.id: ActiveEvent(
+              definitionId: _codeRushEvent.id,
+              startedAt: DateTime.utc(2026, 7, 28, 12),
+              endsAt: DateTime.utc(2100),
+            ),
+          },
+        ),
+        activeEvents: [_codeRushEvent],
+        now: DateTime.utc(2026, 7, 28, 12, 0, 10),
+      );
+
+      final online = await context.gameTickService.tick();
+      final offline = await context.service.settleFrom(
+        DateTime.utc(2026, 7, 28, 12),
+      );
+
+      expect(online.productionResult.producedCode, 10);
+      expect(offline.producedCode, 50);
+      expect(context.session.currentState.progressFor('landing_page'), 60);
+      expect(context.session.currentState.activeEvents, hasLength(1));
+
+      context.dispose();
+    });
+
     test('저장 시각이 없거나 미래면 정산하지 않는다', () async {
       final context = _TestContext(
         initialState: GameSessionState(money: 100),
@@ -369,6 +401,7 @@ final class _TestContext {
     List<Project>? projects,
     List<WelfareItem> welfareItems = const [],
     List<EquipmentItem> equipmentItems = const [],
+    List<ActiveEventDefinition> activeEvents = const [],
   }) {
     session = InMemoryGameSessionRepository(initialState: initialState);
     final developerRepository = _FakeDeveloperRepository(
@@ -391,7 +424,7 @@ final class _TestContext {
         projectRepository,
         welfareRepository,
         equipmentRepository,
-        const _FakeActiveEventRepository([]),
+        _FakeActiveEventRepository(activeEvents),
         const NoDeveloperTraitEffectCalculator(),
       ),
     );
@@ -429,6 +462,22 @@ final class _TestContext {
     session.dispose();
   }
 }
+
+const _codeRushEvent = ActiveEventDefinition(
+  id: 'code_rush',
+  name: '몰입 코딩',
+  description: '',
+  trigger: ActiveEventTrigger.always,
+  acceptLimit: Duration(seconds: 20),
+  duration: Duration(seconds: 60),
+  weight: 1,
+  effects: [
+    ActiveEventEffect(
+      type: ActiveEventEffectType.developerCodePercent,
+      value: 100,
+    ),
+  ],
+);
 
 final _developers = <Developer>[
   Developer(

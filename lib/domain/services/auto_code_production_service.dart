@@ -117,6 +117,7 @@ class AutoCodeProductionService implements RuntimeLoopService {
   Future<AutoCodeProductionResult> applyTo(
     GameSessionTransaction session, {
     required int elapsedSeconds,
+    bool includeActiveEvents = true,
   }) async {
     if (elapsedSeconds <= 0) {
       return const AutoCodeProductionResult.skipped();
@@ -132,6 +133,7 @@ class AutoCodeProductionService implements RuntimeLoopService {
       final segmentResult = await _applySegment(
         session,
         elapsedSeconds: segmentSeconds,
+        includeActiveEvents: includeActiveEvents,
       );
       result = result._merge(segmentResult);
       remainingSeconds -= segmentSeconds;
@@ -142,9 +144,13 @@ class AutoCodeProductionService implements RuntimeLoopService {
   Future<AutoCodeProductionResult> _applySegment(
     GameSessionTransaction session, {
     required int elapsedSeconds,
+    required bool includeActiveEvents,
   }) async {
     final state = session.currentState;
-    final flow = await _calculateFlow(state);
+    final flow = await _productionFlowCalculator.calculate(
+      state,
+      includeActiveEvents: includeActiveEvents,
+    );
     final codePerSecond = flow.producedCode;
     final activeIncentives = _decreaseActiveIncentives(state, elapsedSeconds);
     if (codePerSecond <= 0) {
@@ -208,10 +214,6 @@ class AutoCodeProductionService implements RuntimeLoopService {
       }
     }
     return segmentSeconds;
-  }
-
-  Future<ProductionFlowSummary> _calculateFlow(GameSessionState state) async {
-    return _productionFlowCalculator.calculate(state);
   }
 
   Map<String, ActiveIncentive> _decreaseActiveIncentives(

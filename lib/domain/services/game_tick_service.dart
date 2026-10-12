@@ -77,6 +77,7 @@ final class GameTickService implements RuntimeLoopService {
   Future<GameTickResult> applyTo(
     GameSessionTransaction session, {
     required int elapsedSeconds,
+    bool includeActiveEvents = true,
   }) async {
     if (elapsedSeconds <= 0) {
       return const GameTickResult.skipped();
@@ -85,6 +86,7 @@ final class GameTickService implements RuntimeLoopService {
     final productionResult = await _autoCodeProductionService.applyTo(
       session,
       elapsedSeconds: elapsedSeconds,
+      includeActiveEvents: includeActiveEvents,
     );
     final expenseResult = await _economyExpenseSettlementService.applyTo(
       session,
